@@ -35,12 +35,14 @@ import { SurveyStep2 } from './components/SurveyStep2';
 import { SurveyStep3 } from './components/SurveyStep3';
 
 const sizes = {
-  artworkRatio: 0.8,
+  artworkRatio: 0.78,
   gutterRatio: 0.055,
   logoRatio: 0.125,
   maxArtworkRatio: 0.45,
   maxLogo: 60,
   maxWidth: 520,
+  minControlsHeight: 290,
+  minImageHeight: 160,
   shortHeight: 610,
 };
 
@@ -56,7 +58,7 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
   const verticalPadding =
     available < sizes.shortHeight
       ? { paddingBottom: 16, paddingTop: 8 }
-      : { paddingBottom: 36, paddingTop: 14 };
+      : { paddingBottom: 44, paddingTop: 14 };
   const userId = getUser<{ id: number | string }>()?.id;
   const studyGoalsMutation = useUpdateStudyGoals();
   const [step, setStep] = useState(1);
@@ -144,6 +146,7 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
     imageHeight: Math.min(
       frameWidth * sizes.artworkRatio,
       available * sizes.maxArtworkRatio,
+      Math.max(sizes.minImageHeight, available - sizes.minControlsHeight),
     ),
   };
 

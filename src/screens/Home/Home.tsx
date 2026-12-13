@@ -1,159 +1,141 @@
-// @refresh reset
-import React, { useRef } from 'react';
+import type { RecommendedLessonTarget } from '@/services/education/types';
+
 import { useScrollToTop } from '@react-navigation/native';
-import { View, Text, TouchableOpacity, ScrollView, Image, useWindowDimensions } from 'react-native';
+import { useRef } from 'react';
+import { ScrollView, View } from 'react-native';
 
-import { Logo, UserAvatar } from '@/components/atoms';
-import { SafeScreen } from '@/components/templates';
 import { Paths } from '@/navigation/paths';
-import type { RootScreenProps } from '@/navigation/types';
-import { useTheme, hs, vs, ms } from '@/theme';
+import type { RootScreenProps, RootTabParamList } from '@/navigation/types';
+import { useTheme } from '@/theme';
 
-import {
-  DailyProgressCard,
-  ContinueLearningCard,
-  VocabularyStatsCard,
-  RecommendedLessonsCard,
-  StreakCard,
-  HomeLeaderboardCard,
-} from './components';
-
-export interface HomeContentProps {
-  onSwitchTab: (tab: 'home' | 'learn' | 'game' | 'stats' | 'profile', params?: any) => void;
-  onNavigateToProfile: () => void;
-}
+import { SafeScreen } from '@/components/templates';
 
 import { useProfile } from '@/services/auth/useAuth';
 
-export function HomeContent({ onSwitchTab, onNavigateToProfile }: HomeContentProps) {
-  const scroll = useRef<ScrollView>(null);
-  useScrollToTop(scroll);
-  const { data: profile } = useProfile();
-  const { colors, layout } = useTheme();
-  const { width: screenWidth } = useWindowDimensions();
-  const bannerWidth = screenWidth - 32;
-  const bannerHeight = (bannerWidth * 484) / 804;
+import {
+  ContinueLearningCard,
+  DailyProgressCard,
+  HomeLeaderboardCard,
+  RecommendedLessonsCard,
+  StreakCard,
+  VocabularyStatsCard,
+} from './components';
+import { useHomeLessons } from './useHomeLessons';
 
+export type HomeContentProps = {
+  readonly onNavigateToProfile: () => void;
+  readonly onSwitchTab: (...destination: HomeDestination) => void;
+};
+
+type HomeDestination =
+  | ['game', RootTabParamList[Paths.Game]?]
+  | ['home' | 'profile' | 'stats']
+  | ['learn', RootTabParamList[Paths.Learn]?];
+
+export function Home({ navigation }: RootScreenProps<Paths.Home>) {
+  const { backgrounds } = useTheme();
   return (
-    <ScrollView
-      ref={scroll}
-      contentContainerStyle={{ paddingBottom: vs(24) }}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* ================= HEADER ================= */}
-      <View
-        style={[
-          layout.row,
-          layout.justifyBetween,
-          layout.itemsCenter,
-          {
-            paddingHorizontal: hs(16),
-            paddingTop: vs(8),
-            paddingBottom: vs(12),
-          },
-        ]}
-      >
-        <Logo variant="primary" />
-
-        {/* Right actions */}
-        <View style={[layout.row, layout.itemsCenter, { columnGap: hs(10) }]}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            delayPressIn={0}
-            onPress={onNavigateToProfile}
-            style={{
-              alignItems: 'center',
-              borderColor: '#D0D7DE',
-              borderRadius: ms(20),
-              borderWidth: 1,
-              flexDirection: 'row',
-              paddingHorizontal: hs(8),
-              paddingVertical: vs(3),
-            }}
-          >
-            <UserAvatar photoUrl={profile?.photo?.path} size={ms(22)} style={{ marginRight: hs(6) }} />
-            <Text style={{ color: '#212121', fontSize: ms(14), fontWeight: '600' }}>
-              {profile?.fullName || profile?.username || 'Người dùng'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* ================= HERO BANNER ================= */}
-      <View style={{ alignItems: 'center', marginTop: vs(4), paddingHorizontal: hs(16) }}>
-        <Image
-          resizeMode="contain"
-          source={require('@/theme/assets/images/banner.png')}
-          style={{
-            borderRadius: ms(16),
-            height: bannerHeight,
-            width: bannerWidth,
-          }}
-        />
-      </View>
-
-      {/* ================= SLOGAN ================= */}
-      <View style={{ alignItems: 'center', marginBottom: vs(20), marginTop: vs(24) }}>
-        <Text
-          style={{
-            color: '#111827',
-            fontSize: ms(28),
-            fontWeight: '700',
-            letterSpacing: 0.5,
-            lineHeight: ms(40),
-            textAlign: 'center',
-          }}
-        >
-          Công cụ học và luyện viết{'\n'}chữ Hán & tiếng Trung{'\n'}
-          <Text style={{ color: colors.primaryAction }}>cho người Việt</Text>
-        </Text>
-      </View>
-
-      {/* ================= CÁC CARD CHÍNH ================= */}
-      {/* Card 1: Tiến độ hàng ngày */}
-      <DailyProgressCard userName={profile?.fullName || profile?.username || 'Bạn'} onStartLearning={() => onSwitchTab('learn')} />
-
-      {/* Card 2: Tiếp tục học */}
-      <ContinueLearningCard onContinue={() => onSwitchTab('learn')} />
-
-      {/* Card 3: Thống kê từ vựng */}
-      <View style={{ paddingHorizontal: hs(16), marginBottom: vs(20) }}>
-        <VocabularyStatsCard onPressDetail={() => onSwitchTab('stats')} />
-      </View>
-
-      {/* Card 4: Bài học đề xuất */}
-      <RecommendedLessonsCard
-        onSeeAll={() => onSwitchTab('learn', { targetView: 'skills', recommendedLesson: undefined, timestamp: Date.now() })}
-        onOpenLesson={(lesson) => onSwitchTab('learn', { recommendedLesson: lesson, timestamp: Date.now() })}
+    <SafeScreen style={backgrounds.white}>
+      <HomeContent
+        onNavigateToProfile={() => {
+          navigation.navigate(Paths.Profile);
+        }}
+        onSwitchTab={(...destination) => {
+          const [tab, parameters] = destination;
+          switch (tab) {
+            case 'game': {
+              navigation.navigate(Paths.Game, parameters);
+              break;
+            }
+            case 'learn': {
+              navigation.navigate(Paths.Learn, parameters);
+              break;
+            }
+            case 'profile': {
+              navigation.navigate(Paths.Profile);
+              break;
+            }
+            case 'stats': {
+              navigation.navigate(Paths.Statistics);
+              break;
+            }
+            default: {
+              navigation.navigate(Paths.Home);
+            }
+          }
+        }}
       />
-
-      {/* Card 5: Streak & Điểm danh */}
-      <StreakCard />
-
-      {/* Card 6: Bảng xếp hạng */}
-      <HomeLeaderboardCard
-        onSeeAll={() =>
-          onSwitchTab('game', { targetView: 'leaderboard', timestamp: Date.now() })
-        }
-      />
-    </ScrollView>
+    </SafeScreen>
   );
 }
 
-export function Home({ navigation }: RootScreenProps<Paths.Home>) {
+export function HomeContent({
+  onNavigateToProfile,
+  onSwitchTab,
+}: HomeContentProps) {
+  const scroll = useRef<ScrollView>(null);
+  useScrollToTop(scroll);
+  const { data: profile } = useProfile();
+  const { backgrounds, layout } = useTheme();
+  const level = profile?.currentHskLevel ?? 1;
+  const { nextLesson, query } = useHomeLessons(level, profile?.id);
+  const openLesson = (lesson: RecommendedLessonTarget) => {
+    onSwitchTab('learn', { recommendedLesson: lesson, timestamp: Date.now() });
+  };
+  const openSkills = () => {
+    onSwitchTab('learn', {
+      recommendedLesson: undefined,
+      targetView: 'skills',
+      timestamp: Date.now(),
+    });
+  };
+  const openStats = () => {
+    onSwitchTab('stats');
+  };
   return (
-    <SafeScreen style={{ backgroundColor: '#FFFFFF' }}>
-      <HomeContent 
-        onSwitchTab={(tab, params) => {
-          if (tab === 'learn') navigation.navigate(Paths.Learn, params as any);
-          else if (tab === 'game') navigation.navigate(Paths.Game, params as any);
-          else if (tab === 'stats') navigation.navigate(Paths.Statistics, params as any);
-          else if (tab === 'profile') navigation.navigate(Paths.Profile, params as any);
-          else navigation.navigate(Paths.Home, params as any);
-        }}
-        onNavigateToProfile={() => navigation.navigate(Paths.Profile)} 
-      />
-    </SafeScreen>
+    <ScrollView
+      contentContainerStyle={[layout.itemsCenter, { paddingBottom: 28 }]}
+      ref={scroll}
+      showsVerticalScrollIndicator={false}
+      style={backgrounds.white}
+    >
+      <View style={[layout.fullWidth, { maxWidth: 560 }]}>
+        <DailyProgressCard
+          onProfile={onNavigateToProfile}
+          photoUrl={profile?.photo?.path}
+          userName={
+            [profile?.fullName?.trim(), profile?.username?.trim()].find(
+              Boolean,
+            ) ?? 'bạn'
+          }
+        />
+        <View style={{ gap: 12, paddingHorizontal: 12 }}>
+          <ContinueLearningCard
+            onContinue={() => {
+              if (nextLesson) openLesson(nextLesson);
+              else openSkills();
+            }}
+            title={nextLesson?.title ?? `Luyện tập HSK ${level}`}
+          />
+          <VocabularyStatsCard onPressDetail={openStats} />
+          <RecommendedLessonsCard
+            level={level}
+            onOpenLesson={openLesson}
+            onSeeAll={openSkills}
+            query={query}
+          />
+          <StreakCard onRecord={openStats} />
+          <HomeLeaderboardCard
+            onSeeAll={() => {
+              onSwitchTab('game', {
+                targetView: 'leaderboard',
+                timestamp: Date.now(),
+              });
+            }}
+          />
+        </View>
+      </View>
+    </ScrollView>
   );
 }
 

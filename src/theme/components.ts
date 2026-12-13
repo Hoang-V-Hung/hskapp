@@ -6,6 +6,7 @@ type AllStyle = {} & Record<string, ImageStyle | TextStyle | ViewStyle>;
 
 const generateComponentStyles = ({
   backgrounds,
+  colors,
   fonts,
   layout,
 }: ComponentTheme) => {
@@ -28,6 +29,26 @@ const generateComponentStyles = ({
       borderRadius: 140,
       height: 250,
       width: 250,
+    },
+    homePanel: {
+      ...backgrounds.white,
+      borderColor: colors.panelBorder,
+      borderRadius: 16,
+      borderWidth: 1,
+      elevation: 2,
+      padding: 9,
+      shadowColor: colors.primaryAction,
+      shadowOffset: { height: 3, width: 0 },
+      shadowOpacity: 0.07,
+      shadowRadius: 7,
+    },
+    homeTitle: {
+      ...fonts.inkNavy,
+      ...fonts.weight_800,
+      fontSize: 17,
+      includeFontPadding: false,
+      letterSpacing: -0.35,
+      lineHeight: 22,
     },
     surveyAction: {
       ...fonts.size_16,

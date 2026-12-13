@@ -1,82 +1,120 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, AppState } from 'react-native';
-import { AppAlert } from '@/services/feedback/appAlert';
-import Svg, { Path } from 'react-native-svg';
-import { useTheme, hs, vs, ms } from '@/theme';
-import { useProfile } from '@/services/auth';
-import { useStreakLeaderboard } from '@/services/leaderboard';
-import { useDashboardStats, useCheckIn } from '@/services/analytics';
-import { getLastCheckInDate } from '@/services/storage';
 import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  AppState,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
+import { useTheme } from '@/theme';
+
+import { useCheckIn, useDashboardStats } from '@/services/analytics';
+import { useProfile } from '@/services/auth';
+import { AppAlert } from '@/services/feedback/appAlert';
+import { useStreakLeaderboard } from '@/services/leaderboard';
+import { getLastCheckInDate } from '@/services/storage';
+
+import { HomeIcon } from '../HomeIcon';
+
+const unauthorized = 401;
+const dayCheckInterval = 30_000;
+const secondsPerHour = 3600;
 const studyDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  day: '2-digit',
+  month: '2-digit',
   timeZone: 'Asia/Ho_Chi_Minh',
   year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
 });
 
 const studyDateKey = (date = new Date()) => studyDateFormatter.format(date);
 
 const getCheckInError = async (error: unknown): Promise<string> => {
   const response = (error as { response?: Response } | null)?.response;
-  if (response?.status === 401) {
+  if (response?.status === unauthorized) {
     return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
   }
   if (response) {
     try {
-      const data = await response.clone().json();
+      const data = (await response.clone().json()) as {
+        errors?: { durationInSeconds?: unknown; module?: unknown };
+        message?: unknown;
+      };
       if (data.errors?.durationInSeconds || data.errors?.module) {
         return 'Dữ liệu điểm danh chưa hợp lệ. Vui lòng cập nhật ứng dụng và thử lại.';
       }
       if (typeof data.message === 'string' && data.message) return data.message;
       if (Array.isArray(data.message)) {
-        const messages = data.message.filter((value: unknown) => typeof value === 'string');
-        if (messages.length) return messages.join('\n');
+        const messages = (data.message as unknown[]).filter(
+          (value: unknown) => typeof value === 'string',
+        );
+        if (messages.length > 0) return messages.join('\n');
       }
     } catch {
       // A non-JSON error response still needs a readable message.
     }
   }
-  if (error instanceof Error && error.message.startsWith('Phiên đăng nhập')) return error.message;
+  if (error instanceof Error && error.message.startsWith('Phiên đăng nhập'))
+    return error.message;
   return 'Không thể điểm danh. Vui lòng kiểm tra kết nối và thử lại.';
 };
 
-interface StreakCardProps {
-  days?: Array<{ label: string; active: boolean }>;
-  streakCount?: string | number;
-  recordCount?: string | number;
-  onCheckIn?: () => void;
-}
+type StreakCardProps = {
+  readonly days?: { active: boolean; label: string }[];
+  readonly onCheckIn?: () => void;
+  readonly onRecord: () => void;
+  readonly recordCount?: number | string;
+  readonly streakCount?: number | string;
+};
 
-export const StreakCard = ({
-  days: propDays,
-  streakCount: propStreakCount,
-  recordCount: propRecordCount,
-  onCheckIn: propOnCheckIn,
-}: StreakCardProps) => {
-  const { layout } = useTheme();
+export function StreakCard({
+  days: propertyDays = undefined,
+  onCheckIn: propertyOnCheckIn = undefined,
+  onRecord,
+  recordCount: propertyRecordCount = undefined,
+  streakCount: propertyStreakCount = undefined,
+}: StreakCardProps) {
+  const { backgrounds, colors, components, fonts, layout } = useTheme();
   const { data: profile } = useProfile();
   const { data: leaderboardData } = useStreakLeaderboard();
-  const { data: dashboardData, dataUpdatedAt: dashboardUpdatedAt, refetch: refetchDashboard } = useDashboardStats();
+  const {
+    data: dashboardData,
+    dataUpdatedAt: dashboardUpdatedAt,
+    refetch: refetchDashboard,
+  } = useDashboardStats();
   const busy = useRef(false);
   const [localDate, setLocalDate] = useState(() => studyDateKey());
-  const snapshotIsCurrent = studyDateKey(new Date(dashboardUpdatedAt)) === localDate;
-  const todayKey = snapshotIsCurrent && dashboardData?.studyDate ? dashboardData.studyDate : localDate;
+  const snapshotIsCurrent =
+    studyDateKey(new Date(dashboardUpdatedAt)) === localDate;
+  const todayKey =
+    snapshotIsCurrent && dashboardData?.studyDate
+      ? dashboardData.studyDate
+      : localDate;
   const checkInMutation = useCheckIn();
 
   useEffect(() => {
-    const timer = setInterval(() => setLocalDate(studyDateKey()), 30000);
-    const subscription = AppState.addEventListener('change', state => {
+    const timer = setInterval(() => {
+      setLocalDate(studyDateKey());
+    }, dayCheckInterval);
+    const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         setLocalDate(studyDateKey());
         void refetchDashboard();
       }
     });
-    return () => { clearInterval(timer); subscription.remove(); };
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
   }, [refetchDashboard]);
 
-  useFocusEffect(useCallback(() => { if (localDate) void refetchDashboard(); }, [localDate, refetchDashboard]));
+  useFocusEffect(
+    useCallback(() => {
+      if (localDate) void refetchDashboard();
+    }, [localDate, refetchDashboard]),
+  );
 
   // Tìm thông tin của user hiện tại từ leaderboard và dashboard
   const currentUserItem = leaderboardData?.leaderboard?.find(
@@ -84,285 +122,316 @@ export const StreakCard = ({
   );
 
   const currentStreak =
-    propStreakCount !== undefined
-      ? Number(propStreakCount) || 0
-      : currentUserItem?.currentStreak ?? 0;
+    propertyStreakCount === undefined
+      ? (currentUserItem?.currentStreak ?? 0)
+      : Number(propertyStreakCount) || 0;
 
   const longestStreak =
-    propRecordCount !== undefined
-      ? propRecordCount
-      : currentUserItem?.longestStreak ?? dashboardData?.longestStreak ?? 0;
+    propertyRecordCount ??
+    currentUserItem?.longestStreak ??
+    dashboardData?.longestStreak ??
+    0;
 
   // Learning maintains the streak; only the server check-in flag confirms the bonus.
-  const hasCurrentCheckInStatus = snapshotIsCurrent && typeof dashboardData?.checkedInToday === 'boolean';
+  const hasCurrentCheckInStatus =
+    snapshotIsCurrent && typeof dashboardData?.checkedInToday === 'boolean';
   const isCheckedInToday = hasCurrentCheckInStatus
     ? dashboardData.checkedInToday
     : !!profile?.id && getLastCheckInDate(profile.id) === localDate;
-  const isTodayStudied = isCheckedInToday || currentUserItem?.lastStudyDate === todayKey ||
-    (snapshotIsCurrent && (dashboardData?.timeTodaySeconds ?? (dashboardData?.timeToday ?? 0) * 3600) > 0);
+  const isTodayStudied =
+    isCheckedInToday ||
+    currentUserItem?.lastStudyDate === todayKey ||
+    (snapshotIsCurrent &&
+      (dashboardData?.timeTodaySeconds ??
+        (dashboardData?.timeToday ?? 0) * secondsPerHour) > 0);
 
   // Tính toán 7 ngày trong tuần hiện tại (T2 -> CN)
   const currentDayOfWeek = new Date(`${todayKey}T00:00:00Z`).getUTCDay(); // 0: CN, 1: T2, ..., 6: T7
   const currentWeekDayIndex = currentDayOfWeek === 0 ? 6 : currentDayOfWeek - 1; // 0: T2, ..., 6: CN
 
   const weekDayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-  const computedDays = propDays ?? weekDayLabels.map((label, idx) => {
-    let active = false;
-    if (idx === currentWeekDayIndex) {
-      active = isTodayStudied;
-    } else if (idx < currentWeekDayIndex) {
-      const daysAgo = currentWeekDayIndex - idx;
-      if (daysAgo < currentStreak + (isTodayStudied ? 0 : 1)) {
-        active = true;
-      }
-      if (!active && dashboardData?.chart7Days) {
-        const chartIndex = 6 - daysAgo;
-        if (chartIndex >= 0 && (dashboardData.chart7Days[chartIndex] ?? 0) > 0) {
+  const computedDays =
+    propertyDays ??
+    weekDayLabels.map((label, index) => {
+      let active = false;
+      if (index === currentWeekDayIndex) {
+        active = isTodayStudied;
+      } else if (index < currentWeekDayIndex) {
+        const daysAgo = currentWeekDayIndex - index;
+        if (daysAgo < currentStreak + (isTodayStudied ? 0 : 1)) {
           active = true;
         }
+        if (!active && dashboardData?.chart7Days) {
+          const chartIndex = 6 - daysAgo;
+          if (
+            chartIndex >= 0 &&
+            (dashboardData.chart7Days[chartIndex] ?? 0) > 0
+          ) {
+            active = true;
+          }
+        }
       }
-    }
-    return { label, active };
-  });
+      return { active, label };
+    });
 
   const handleCheckIn = () => {
-    if (propOnCheckIn) {
-      propOnCheckIn();
+    if (propertyOnCheckIn) {
+      propertyOnCheckIn();
       return;
     }
 
     if (busy.current || checkInMutation.isPending) return;
     // The server decides eligibility, including a new day while this screen was cached.
     busy.current = true;
-    checkInMutation.mutate(
-      undefined,
-      {
-        onSuccess: (response) => {
-          AppAlert.success(
-            response.alreadyCheckedIn ? 'Đã điểm danh' : 'Điểm danh thành công! 🎉',
-            response.alreadyCheckedIn
-              ? 'Hôm nay đã được ghi nhận. Hãy quay lại vào ngày mai nhé.'
-              : `Đã ghi nhận điểm danh hôm nay. Bạn nhận +${(response.expAwarded ?? 0).toLocaleString('vi-VN')} EXP.`,
-          );
-        },
-        onError: async (error: unknown) => {
-          AppAlert.error('Lỗi', await getCheckInError(error));
-        },
-        onSettled: () => { busy.current = false; },
+    checkInMutation.mutate(undefined, {
+      onError: (error: unknown) => {
+        void getCheckInError(error).then((message) => {
+          AppAlert.error('Lỗi', message);
+        });
       },
-    );
+      onSettled: () => {
+        busy.current = false;
+      },
+      onSuccess: (response) => {
+        AppAlert.success(
+          response.alreadyCheckedIn
+            ? 'Đã điểm danh'
+            : 'Điểm danh thành công! 🎉',
+          response.alreadyCheckedIn
+            ? 'Hôm nay đã được ghi nhận. Hãy quay lại vào ngày mai nhé.'
+            : `Đã ghi nhận điểm danh hôm nay. Bạn nhận +${response.expAwarded.toLocaleString('vi-VN')} EXP.`,
+        );
+      },
+    });
   };
 
+  const actionInk = isCheckedInToday ? colors.success : colors.primaryAction;
+
   return (
-    <View style={{ paddingHorizontal: hs(16), marginBottom: vs(20) }}>
+    <View style={components.homePanel}>
       <View
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderColor: '#F0F2F5',
-          borderRadius: ms(16),
-          borderWidth: 1,
-          elevation: 1.5,
-          padding: ms(16),
-          shadowColor: '#000',
-          shadowOffset: { width: hs(0), height: vs(2) },
-          shadowOpacity: 0.05,
-          shadowRadius: 5,
-        }}
+        pointerEvents="none"
+        style={[
+          layout.absolute,
+          layout.right0,
+          {
+            borderTopRightRadius: 16,
+            height: 74,
+            overflow: 'hidden',
+            top: 0,
+            width: '36%',
+          },
+        ]}
       >
-        {/* Header */}
-        <View style={[layout.row, layout.itemsCenter, { marginBottom: vs(14) }]}>
-          <View
-            style={{
-              alignItems: 'center',
-              backgroundColor: '#FFF3E0',
-              borderRadius: ms(21),
-              height: vs(42),
-              justifyContent: 'center',
-              width: hs(42),
-            }}
-          >
-            <Text style={{ fontSize: ms(22) }}>🔥</Text>
-          </View>
-          <Text style={{ color: '#111827', fontSize: ms(16), fontWeight: '700', marginLeft: hs(12) }}>
-            Streak của bạn
-          </Text>
-        </View>
-
-        {/* Streak number info */}
-        <View style={[layout.row, layout.itemsCenter, { marginBottom: vs(16) }]}>
-          <View
-            style={{
-              alignItems: 'center',
-              backgroundColor: '#FFE0B2',
-              borderRadius: ms(18),
-              height: vs(36),
-              justifyContent: 'center',
-              marginRight: hs(10),
-              width: hs(36),
-            }}
-          >
-            <Text style={{ fontSize: ms(18) }}>⚡</Text>
-          </View>
-          <View>
-            <Text style={{ color: '#111827', fontSize: ms(16), fontWeight: '700' }}>
-              {currentStreak} ngày liên tiếp
-            </Text>
-            <Text
-              style={{
-                color: currentStreak > 0 ? '#E53935' : '#6B7280',
-                fontSize: ms(14),
-                fontWeight: '700',
-                marginTop: vs(1),
-              }}
-            >
-              {currentStreak > 0
-                ? isTodayStudied
-                  ? 'Duy trì rất tốt!'
-                  : 'Cố gắng quá!'
-                : 'Bắt đầu chuỗi học ngay!'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Weekly Day Circles (T2 -> CN) */}
-        <View style={[layout.row, layout.justifyBetween, { marginBottom: vs(14), paddingHorizontal: hs(4) }]}>
-          {computedDays.map((item, index) => (
-            <View key={index} style={{ alignItems: 'center' }}>
-              <Text
-                style={{
-                  color: item.active ? '#E53935' : '#9E9E9E',
-                  fontSize: ms(11),
-                  fontWeight: '600',
-                  marginBottom: vs(6),
-                }}
-              >
-                {item.label}
-              </Text>
-              <View
-                style={{
-                  alignItems: 'center',
-                  backgroundColor: item.active ? '#FFEBEE' : '#F9FAFB',
-                  borderColor: item.active ? '#E53935' : '#E0E0E0',
-                  borderRadius: ms(14),
-                  borderWidth: 1.5,
-                  height: vs(28),
-                  justifyContent: 'center',
-                  width: hs(28),
-                }}
-              >
-                {item.active ? (
-                  <View
-                    style={{
-                      backgroundColor: '#E53935',
-                      borderRadius: ms(5),
-                      height: vs(10),
-                      width: hs(10),
-                    }}
-                  />
-                ) : null}
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {/* Daily Check-in Button */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          disabled={checkInMutation.isPending}
-          onPress={handleCheckIn}
-          style={{
-            alignItems: 'center',
-            backgroundColor: isCheckedInToday ? '#F0FDF4' : '#FFF5F5',
-            borderColor: isCheckedInToday ? '#BBF7D0' : '#FFCDD2',
-            borderRadius: ms(12),
-            borderWidth: 1,
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            marginBottom: vs(10),
-            paddingHorizontal: hs(14),
-            paddingVertical: vs(10),
-          }}
+        <Svg
+          height="100%"
+          preserveAspectRatio="none"
+          viewBox="0 0 140 72"
+          width="100%"
         >
-          <View style={[layout.row, layout.itemsCenter]}>
-            <Svg height="20" style={{ marginRight: hs(10) }} viewBox="0 0 24 24" width="20">
-              <Path
-                d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 002 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"
-                fill={isCheckedInToday ? '#16A34A' : '#E53935'}
-              />
-            </Svg>
-            <View>
-              <Text
-                style={{
-                  color: isCheckedInToday ? '#16A34A' : '#E53935',
-                  fontSize: ms(15),
-                  fontWeight: '700',
-                }}
-              >
-                {isCheckedInToday ? 'Đã điểm danh hôm nay' : 'Điểm danh hôm nay'}
-              </Text>
-              <Text
-                style={{
-                  color: isCheckedInToday ? '#15803D' : '#757575',
-                  fontSize: ms(12),
-                  marginTop: vs(1),
-                }}
-              >
-                {isCheckedInToday ? 'Chuỗi ngày học đã duy trì' : 'Điểm danh hôm nay'}
-              </Text>
-            </View>
-          </View>
-          {checkInMutation.isPending ? (
-            <ActivityIndicator color={isCheckedInToday ? '#16A34A' : '#E53935'} size="small" />
-          ) : (
-            <Svg height="14" viewBox="0 0 24 24" width="14">
-              <Path
-                d={isCheckedInToday ? 'M5 13l4 4L19 7' : 'M9 5l7 7-7 7'}
-                fill="none"
-                stroke={isCheckedInToday ? '#16A34A' : '#E53935'}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2.5"
-              />
-            </Svg>
-          )}
-        </TouchableOpacity>
-
-        {/* Record info */}
+          <Defs>
+            <LinearGradient id="heat" x1="0%" x2="100%" y1="100%" y2="0%">
+              <Stop offset="0" stopColor={colors.orange} stopOpacity={0} />
+              <Stop offset="1" stopColor={colors.orange} stopOpacity={0.46} />
+            </LinearGradient>
+            <LinearGradient id="warmGlow" x1="0%" x2="0%" y1="0%" y2="100%">
+              <Stop offset="0" stopColor={colors.orange} stopOpacity={0.18} />
+              <Stop offset="1" stopColor={colors.orange} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Path d="M0 61C70 63 80 11 140 10V72H0Z" fill="url(#warmGlow)" />
+          <Path
+            d="M0 61C70 63 80 11 140 10V28C82 28 68 71 0 61Z"
+            fill="url(#heat)"
+          />
+        </Svg>
+      </View>
+      <View style={[layout.row, { gap: 12, paddingHorizontal: 3 }]}>
         <View
-          style={{
-            alignItems: 'center',
-            backgroundColor: '#F9FAFB',
-            borderRadius: ms(10),
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            paddingHorizontal: hs(12),
-            paddingVertical: vs(8),
-          }}
+          style={[
+            layout.itemsCenter,
+            layout.justifyCenter,
+            backgrounds.orangeLight,
+            { borderRadius: 13, height: 42, width: 44 },
+          ]}
         >
-          <View style={[layout.row, layout.itemsCenter]}>
-            <Svg height="16" style={{ marginRight: hs(8) }} viewBox="0 0 24 24" width="16">
-              <Path
-                d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0011 15.9V19H7v2h10v-2h-4v-3.1a5.01 5.01 0 003.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"
-                fill="#F5A623"
-              />
-            </Svg>
-            <Text style={{ color: '#4B5563', fontSize: ms(14), fontWeight: '600' }}>
-              Kỷ lục: {longestStreak} ngày
-            </Text>
-          </View>
-          <Svg height="14" viewBox="0 0 24 24" width="14">
+          <Svg height={30} viewBox="0 0 32 36" width={27}>
+            <Defs>
+              <LinearGradient id="flame" x1="0%" x2="0%" y1="0%" y2="100%">
+                <Stop offset="0" stopColor={colors.streakRed} />
+                <Stop offset="0.55" stopColor={colors.orange} />
+                <Stop offset="1" stopColor={colors.amber} />
+              </LinearGradient>
+            </Defs>
             <Path
-              d="M9 5l7 7-7 7"
-              fill="none"
-              stroke="#9CA3AF"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2.5"
+              d="M16 35C2 35-1 21 8 12Q7 17 10 18C9 12 20 9 15 0Q27 7 24 19Q27 18 27 14C35 28 25 35 16 35Z"
+              fill="url(#flame)"
+            />
+            <Path
+              d="M16 35C7 33 9 25 13 22Q12 26 15 27Q19 23 18 17C25 23 24 33 16 35Z"
+              fill={colors.amberLight}
             />
           </Svg>
         </View>
+        <View style={[layout.flex_1, { paddingTop: 6 }]}>
+          <Text accessibilityRole="header" style={components.homeTitle}>
+            Streak của bạn
+          </Text>
+          <Text
+            style={[
+              fonts.inkNavy,
+              fonts.weight_800,
+              {
+                fontSize: 21,
+                letterSpacing: -0.4,
+                lineHeight: 26,
+                marginTop: 8,
+              },
+            ]}
+          >
+            {currentStreak} ngày liên tiếp
+          </Text>
+          <Text
+            style={[
+              fonts.weight_700,
+              fonts.streakRed,
+              { fontSize: 17, lineHeight: 22 },
+            ]}
+          >
+            {currentStreak > 0
+              ? isTodayStudied
+                ? 'Duy trì rất tốt!'
+                : 'Giữ vững chuỗi học nhé!'
+              : 'Bắt đầu chuỗi học ngay!'}
+          </Text>
+        </View>
       </View>
+      <View style={[layout.row, { marginBottom: 14, marginTop: 10 }]}>
+        {computedDays.map(({ active, label }, index) => (
+          <View
+            accessibilityLabel={`${label}, ${active ? 'đã học' : 'chưa ghi nhận'}`}
+            accessible
+            key={label}
+            style={[layout.itemsCenter, layout.flex_1, { gap: 6 }]}
+          >
+            <Text style={[fonts.inkMuted, fonts.weight_700, { fontSize: 13 }]}>
+              {label}
+            </Text>
+            {index > 0 && (
+              <View
+                style={[
+                  layout.absolute,
+                  {
+                    backgroundColor:
+                      active && computedDays[index - 1].active
+                        ? colors.orangeSoft
+                        : colors.primaryLight,
+                    bottom: 10,
+                    height: 3,
+                    right: '50%',
+                    width: '100%',
+                  },
+                ]}
+              />
+            )}
+            <View
+              style={[
+                layout.justifyCenter,
+                layout.itemsCenter,
+                active ? backgrounds.orange : backgrounds.primaryLight,
+                {
+                  borderColor: colors.white,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  height: 24,
+                  width: 24,
+                  zIndex: 1,
+                },
+              ]}
+            >
+              {active ? (
+                <HomeIcon color={colors.white} name="check" size={19} />
+              ) : undefined}
+            </View>
+          </View>
+        ))}
+      </View>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityState={{
+          busy: checkInMutation.isPending,
+          disabled: checkInMutation.isPending || isCheckedInToday,
+        }}
+        activeOpacity={0.8}
+        disabled={checkInMutation.isPending || isCheckedInToday}
+        onPress={handleCheckIn}
+        style={[
+          layout.row,
+          layout.itemsCenter,
+          isCheckedInToday ? backgrounds.greenTint : backgrounds.blueTint,
+          {
+            borderColor: isCheckedInToday
+              ? colors.greenBorder
+              : colors.blueBorder,
+            borderRadius: 11,
+            borderWidth: 1,
+            gap: 16,
+            minHeight: 40,
+            paddingHorizontal: 14,
+          },
+        ]}
+      >
+        <HomeIcon color={actionInk} name="calendar" size={21} />
+        <Text
+          style={[
+            layout.flex_1,
+            fonts.weight_700,
+            { color: actionInk, fontSize: 15 },
+          ]}
+        >
+          {isCheckedInToday ? 'Đã điểm danh hôm nay' : 'Điểm danh hôm nay'}
+        </Text>
+        {checkInMutation.isPending ? (
+          <ActivityIndicator color={actionInk} size="small" />
+        ) : (
+          <HomeIcon
+            color={actionInk}
+            name={isCheckedInToday ? 'check' : 'arrow'}
+            size={20}
+          />
+        )}
+      </TouchableOpacity>
+      <TouchableOpacity
+        accessibilityRole="button"
+        hitSlop={4}
+        onPress={onRecord}
+        style={[
+          layout.row,
+          layout.itemsCenter,
+          backgrounds.primaryLight,
+          {
+            borderRadius: 10,
+            gap: 16,
+            marginTop: 7,
+            minHeight: 36,
+            paddingHorizontal: 14,
+          },
+        ]}
+      >
+        <HomeIcon color={colors.amber} name="trophy" size={21} />
+        <Text
+          style={[
+            fonts.inkMuted,
+            fonts.weight_600,
+            layout.flex_1,
+            { fontSize: 14 },
+          ]}
+        >
+          Kỷ lục: {longestStreak} ngày
+        </Text>
+        <HomeIcon color={colors.inkMuted} name="chevron" size={16} />
+      </TouchableOpacity>
     </View>
   );
-};
+}
 export default StreakCard;

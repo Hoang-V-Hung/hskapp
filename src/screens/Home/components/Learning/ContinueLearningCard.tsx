@@ -1,95 +1,140 @@
-import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { hs, vs, ms, useTheme } from '@/theme';
+import { Text, TouchableOpacity, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-interface ContinueLearningCardProps {
-  onContinue: () => void;
-}
+import { useTheme } from '@/theme';
 
-export const ContinueLearningCard = ({ onContinue }: ContinueLearningCardProps) => {
-  const { colors, layout } = useTheme();
+import { HomeIcon } from '../HomeIcon';
+import { StudyBook } from './StudyBook';
 
+type ContinueLearningCardProps = {
+  readonly onContinue: () => void;
+  readonly title: string;
+};
+
+export function ContinueLearningCard({
+  onContinue,
+  title,
+}: ContinueLearningCardProps) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
   return (
-    <View style={{ paddingHorizontal: hs(16), marginBottom: vs(16) }}>
+    <TouchableOpacity
+      accessibilityLabel={`Bắt đầu học, ${title}`}
+      accessibilityRole="button"
+      activeOpacity={0.9}
+      onPress={onContinue}
+      style={[
+        backgrounds.primaryAction,
+        {
+          borderRadius: 16,
+          overflow: 'hidden',
+        },
+      ]}
+    >
       <View
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderColor: '#F0F2F5',
-          borderRadius: ms(16),
-          borderWidth: 1,
-          elevation: 1.5,
-          padding: ms(16),
-          shadowColor: '#000',
-          shadowOffset: { width: hs(0), height: vs(2) },
-          shadowOpacity: 0.05,
-          shadowRadius: 5,
-        }}
+        pointerEvents="none"
+        style={[
+          layout.absolute,
+          layout.left0,
+          layout.right0,
+          layout.bottom0,
+          { top: 0 },
+        ]}
       >
-        {/* Card Title */}
-        <View style={[layout.row, layout.itemsCenter, { marginBottom: vs(16) }]}>
+        <Svg
+          height="100%"
+          preserveAspectRatio="none"
+          viewBox="0 0 370 130"
+          width="100%"
+        >
+          <Defs>
+            <LinearGradient id="hero" x1="25%" x2="88%" y1="0%" y2="100%">
+              <Stop offset="0" stopColor={colors.primaryAction} />
+              <Stop offset="1" stopColor={colors.heroBlue} />
+            </LinearGradient>
+          </Defs>
+          <Rect fill="url(#hero)" height={130} width={370} />
+          <Path d="M255 131C295 87 322 135 371 84V131Z" fill={colors.primary} />
+          <Path
+            d="M298 131C324 108 345 114 371 99V131Z"
+            fill={colors.accentCyan}
+            fillOpacity={0.35}
+          />
+        </Svg>
+      </View>
+      <View
+        pointerEvents="none"
+        style={[
+          layout.absolute,
+          { height: '67%', right: '3.5%', top: '13%', width: '32.5%' },
+        ]}
+      >
+        <StudyBook />
+      </View>
+      <View
+        style={{ gap: 8, marginLeft: '6%', paddingVertical: 13, width: '56%' }}
+      >
+        <Text
+          style={[
+            fonts.white,
+            fonts.weight_800,
+            {
+              fontSize: 24,
+              includeFontPadding: false,
+              letterSpacing: -0.4,
+              lineHeight: 29,
+            },
+          ]}
+        >
+          Tiếp tục học
+        </Text>
+        <View style={[layout.row, layout.itemsCenter, { gap: 10 }]}>
           <View
-            style={{
-              alignItems: 'center',
-              backgroundColor: '#DFF3FF',
-              borderRadius: ms(21),
-              height: vs(42),
-              justifyContent: 'center',
-              width: hs(42),
-            }}
-          >
-            <Svg height="22" viewBox="6 4 14 16" width="22">
-              <Path
-                d="M8 6.82v10.36c0 1.54 1.68 2.49 3 1.57l7.4-5.18c1.17-.82 1.17-2.54 0-3.36l-7.4-5.18c-1.32-.92-3 .03-3 1.57z"
-                fill={colors.primaryAction}
-              />
-            </Svg>
-          </View>
+            style={[
+              backgrounds.accentCyan,
+              { borderRadius: 2, height: 18, width: 4 },
+            ]}
+          />
           <Text
-            style={{
-              color: '#111827',
-              fontSize: ms(16),
-              fontWeight: '700',
-              marginLeft: hs(12),
-            }}
+            numberOfLines={2}
+            style={[
+              layout.flex_1,
+              fonts.white,
+              fonts.weight_500,
+              { fontSize: 15, lineHeight: 20 },
+            ]}
           >
-            Tiếp tục học
+            {title}
           </Text>
         </View>
-
-        {/* Action Button */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={onContinue}
-          style={{
-            alignItems: 'center',
-            alignSelf: 'center',
-            backgroundColor: colors.primaryAction,
-            borderRadius: ms(999),
-            flexDirection: 'row',
-            justifyContent: 'center',
-            paddingVertical: vs(16),
-            width: '90%',
-          }}
+        <View
+          style={[
+            layout.row,
+            layout.itemsCenter,
+            layout.justifyCenter,
+            backgrounds.white,
+            {
+              borderRadius: 14,
+              gap: 8,
+              marginTop: 2,
+              minHeight: 39,
+              paddingHorizontal: 6,
+            },
+          ]}
         >
-          <Svg height="18" style={{ marginRight: hs(8), marginTop: vs(1) }} viewBox="6 4 14 16" width="18">
-            <Path
-              d="M8 6.82v10.36c0 1.54 1.68 2.49 3 1.57l7.4-5.18c1.17-.82 1.17-2.54 0-3.36l-7.4-5.18c-1.32-.92-3 .03-3 1.57z"
-              fill="#FFFFFF"
-            />
-          </Svg>
+          <HomeIcon color={colors.primaryAction} name="play" size={17} />
           <Text
-            style={{
-              color: '#FFFFFF',
-              fontSize: ms(18),
-              fontWeight: '700',
-              letterSpacing: 0.5,
-            }}
+            style={[
+              fonts.primaryAction,
+              fonts.weight_800,
+              fonts.alignCenter,
+              { flexShrink: 1, fontSize: 17 },
+            ]}
           >
-            BẮT ĐẦU HỌC
+            Bắt đầu học
           </Text>
-        </TouchableOpacity>
+          <HomeIcon color={colors.primaryAction} name="arrow" size={19} />
+        </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
-};
+}

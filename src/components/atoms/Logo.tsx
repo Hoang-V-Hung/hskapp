@@ -10,7 +10,9 @@ type LogoProps = {
 
 const brandName = 'TriceHSK';
 const sizes = {
+  brandGap: 4,
   brandRatio: 0.48,
+  defaultGap: 8,
   defaultSize: 56,
   minText: 16,
   nameRatio: 0.36,
@@ -19,6 +21,11 @@ const sizes = {
 function Logo({ size = sizes.defaultSize, variant = 'primary' }: LogoProps) {
   const { fonts, layout } = useTheme();
   const branded = variant === 'brand';
+  const nameColor = {
+    brand: fonts.inkNavy,
+    light: fonts.white,
+    primary: fonts.ink,
+  }[variant];
   const nameRatio = branded ? sizes.brandRatio : sizes.nameRatio;
 
   return (
@@ -26,7 +33,11 @@ function Logo({ size = sizes.defaultSize, variant = 'primary' }: LogoProps) {
       accessibilityLabel={brandName}
       accessibilityRole="image"
       accessible
-      style={[layout.row, layout.itemsCenter, { gap: branded ? 4 : 8 }]}
+      style={[
+        layout.row,
+        layout.itemsCenter,
+        { gap: branded ? sizes.brandGap : sizes.defaultGap },
+      ]}
     >
       <Image
         accessible={false}
@@ -37,11 +48,7 @@ function Logo({ size = sizes.defaultSize, variant = 'primary' }: LogoProps) {
       <Text
         allowFontScaling={false}
         style={[
-          branded
-            ? fonts.inkNavy
-            : variant === 'light'
-              ? fonts.white
-              : fonts.ink,
+          nameColor,
           fonts.weight_800,
           {
             fontSize: Math.max(sizes.minText, size * nameRatio),

@@ -1,96 +1,121 @@
-import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { SectionCard } from '@/components/molecules';
-import { useTheme, hs, vs, ms } from '@/theme';
+import { Text, View } from 'react-native';
+
+import { useTheme } from '@/theme';
 
 import { useDashboardStats } from '@/services/analytics/useAnalytics';
 
-interface VocabularyStatsCardProps {
-  onPressDetail?: () => void;
-  learnedCount?: number;
-  masteredCount?: number;
-  learningCount?: number;
-  reviewCount?: number;
-}
+import { HomeIcon } from '../HomeIcon';
+import { HomeSection } from '../HomeSection';
+
+type VocabularyStatsCardProps = {
+  readonly learnedCount?: number;
+  readonly learningCount?: number;
+  readonly masteredCount?: number;
+  readonly onPressDetail?: () => void;
+  readonly reviewCount?: number;
+};
 
 export function VocabularyStatsCard({
-  onPressDetail,
-  learnedCount,
-  masteredCount,
-  learningCount,
-  reviewCount,
+  learnedCount = undefined,
+  learningCount = undefined,
+  masteredCount = undefined,
+  onPressDetail = undefined,
+  reviewCount = undefined,
 }: VocabularyStatsCardProps) {
-  const { colors, layout } = useTheme();
+  const { colors, fonts, layout } = useTheme();
   const { data, isError } = useDashboardStats();
   const stats = data?.vocabularyStats;
-  const missing = isError ? 'Không tải được' : !data ? 'Đang tải…' : 'Chưa có dữ liệu';
-  const formatCount = (count?: number) => count === undefined ? missing : count + ' từ';
-  const displayLearned = formatCount(learnedCount ?? stats?.learnedCount);
-  const displayMastered = formatCount(masteredCount ?? stats?.masteredCount);
-  const displayLearning = formatCount(learningCount ?? stats?.learningCount);
-  const displayReview = formatCount(reviewCount ?? stats?.reviewCount);
-
+  const missing = isError ? 'Lỗi tải' : data ? 'Chưa có' : 'Đang tải…';
+  const items = [
+    {
+      count: learnedCount ?? stats?.learnedCount,
+      icon: 'book',
+      ink: colors.blueAccent,
+      label: 'Đã học',
+      tint: colors.blueTint,
+    },
+    {
+      count: masteredCount ?? stats?.masteredCount,
+      icon: 'done',
+      ink: colors.greenAccent,
+      label: 'Đã thuộc',
+      tint: colors.greenTint,
+    },
+    {
+      count: learningCount ?? stats?.learningCount,
+      icon: 'repeat',
+      ink: colors.orange,
+      label: 'Đang học',
+      tint: colors.orangeLight,
+    },
+    {
+      count: reviewCount ?? stats?.reviewCount,
+      icon: 'target',
+      ink: colors.violet,
+      label: 'Cần ôn',
+      tint: colors.violetLight,
+    },
+  ] as const;
   return (
-    <SectionCard
-      containerStyle={{ paddingHorizontal: 0, marginBottom: 0 }}
-      icon={
-        <View style={{ alignItems: 'center', backgroundColor: '#DFF0FE', borderRadius: ms(21), height: vs(42), justifyContent: 'center', width: hs(42) }}>
-          <Svg width={ms(22)} height={ms(22)} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M12 5v16m0-16C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 1Z"
-              stroke={colors.primaryAction}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.8}
-            />
-          </Svg>
-        </View>
-      }
-      title="Thống kê học tập từ vựng"
-      headerStyle={{ marginBottom: vs(14) }}
+    <HomeSection
+      action="Xem chi tiết"
+      actionLabel="Xem chi tiết thống kê từ vựng"
+      icon="bars"
+      onPress={onPressDetail}
+      title="Thống kê từ vựng"
     >
-      <View style={{ rowGap: vs(8) }}>
-        <View style={[layout.row, { columnGap: hs(8) }]}>
-          <View style={{ alignItems: 'center', backgroundColor: '#F5F6F8', borderRadius: ms(10), flex: 1, paddingVertical: vs(12) }}>
-            <Text style={{ color: '#000000', fontSize: ms(14), fontWeight: '700' }}>{displayLearned}</Text>
-            <Text style={{ color: '#000000', fontSize: ms(16), fontWeight: '800', marginTop: vs(2) }}>Đã học</Text>
+      <View style={[layout.row, layout.wrap, { gap: 8 }]}>
+        {items.map(({ count, icon, ink, label, tint }) => (
+          <View
+            key={label}
+            style={[
+              layout.row,
+              layout.itemsCenter,
+              {
+                backgroundColor: tint,
+                borderRadius: 12,
+                flexBasis: '45%',
+                flexGrow: 1,
+                gap: 14,
+                minHeight: 54,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+              },
+            ]}
+          >
+            <HomeIcon color={ink} name={icon} size={28} />
+            <View style={layout.flex_1}>
+              <Text
+                style={[
+                  fonts.ink,
+                  fonts.weight_800,
+                  { fontSize: 17, lineHeight: 22 },
+                ]}
+              >
+                {count === undefined
+                  ? missing
+                  : `${count.toLocaleString('vi-VN')} từ`}
+              </Text>
+              <Text style={[fonts.inkMuted, { fontSize: 14, lineHeight: 19 }]}>
+                {label}
+              </Text>
+            </View>
           </View>
-          <View style={{ alignItems: 'center', backgroundColor: '#F5F6F8', borderRadius: ms(10), flex: 1, paddingVertical: vs(12) }}>
-            <Text style={{ color: '#000000', fontSize: ms(14), fontWeight: '700' }}>{displayMastered}</Text>
-            <Text style={{ color: '#000000', fontSize: ms(16), fontWeight: '800', marginTop: vs(2) }}>Đã thuộc</Text>
-          </View>
-        </View>
-
-        <View style={[layout.row, { columnGap: hs(8) }]}>
-          <View style={{ alignItems: 'center', backgroundColor: '#F5F6F8', borderRadius: ms(10), flex: 1, paddingVertical: vs(12) }}>
-            <Text style={{ color: '#000000', fontSize: ms(14), fontWeight: '700' }}>{displayLearning}</Text>
-            <Text style={{ color: '#000000', fontSize: ms(16), fontWeight: '800', marginTop: vs(2) }}>Đang học</Text>
-          </View>
-          <View style={{ alignItems: 'center', backgroundColor: '#F5F6F8', borderRadius: ms(10), flex: 1, paddingVertical: vs(12) }}>
-            <Text style={{ color: '#000000', fontSize: ms(14), fontWeight: '700' }}>{displayReview}</Text>
-            <Text style={{ color: '#000000', fontSize: ms(16), fontWeight: '800', marginTop: vs(2) }}>Cần ôn</Text>
-          </View>
-        </View>
+        ))}
       </View>
-
-      {onPressDetail && (
-        <TouchableOpacity
-          activeOpacity={0.7}
-          delayPressIn={0}
-          onPress={onPressDetail}
-          style={{ alignItems: 'center', backgroundColor: '#F5F6F8', borderRadius: ms(10), flexDirection: 'row', justifyContent: 'space-between', marginTop: vs(12), paddingHorizontal: hs(14), paddingVertical: vs(10) }}
+      {!onPressDetail && (
+        <Text
+          style={[
+            fonts.inkMuted,
+            { fontSize: 12, lineHeight: 18, marginTop: 12 },
+          ]}
         >
-          <Text style={{ color: '#000000', fontSize: ms(16), fontWeight: '700' }}>Xem thống kê chi tiết</Text>
-          <Svg height="14" viewBox="0 0 24 24" width="14">
-            <Path d="M9 5l7 7-7 7" fill="none" stroke="#000000" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
-          </Svg>
-        </TouchableOpacity>
+          Đã học gồm các từ đã ôn hoặc tập viết có ghi nhận. Đã thuộc là những
+          từ bạn chọn “Đã nhớ”. Cần ôn là những từ chọn “Chưa nhớ” trong nhóm
+          Đang học.
+        </Text>
       )}
-      <Text style={{ color: '#6B7280', fontSize: ms(12), lineHeight: ms(18), marginTop: vs(12) }}>
-        Đã học: các từ đã ôn hoặc tập viết có ghi nhận. Đã thuộc theo lựa chọn “Đã nhớ”; Cần ôn là các từ chọn “Chưa nhớ”, nằm trong nhóm Đang học.
-      </Text>
-    </SectionCard>
+    </HomeSection>
   );
 }
 

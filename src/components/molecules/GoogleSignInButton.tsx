@@ -4,18 +4,18 @@ import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme';
 
 type GoogleSignInButtonProps = {
-  readonly compact: boolean;
   readonly disabled: boolean;
   readonly loading: boolean;
+  readonly minHeight: number;
   readonly onPress: () => void;
 };
 
 const disabledOpacity = 0.5;
 
 export function GoogleSignInButton({
-  compact,
   disabled,
   loading,
+  minHeight,
   onPress,
 }: GoogleSignInButtonProps) {
   const { colors, fonts, layout } = useTheme();
@@ -39,7 +39,7 @@ export function GoogleSignInButton({
           borderRadius: 13,
           borderWidth: 1,
           gap: 14,
-          minHeight: compact ? 46 : 48,
+          minHeight,
           opacity: disabled && !loading ? disabledOpacity : 1,
           paddingHorizontal: 12,
           paddingVertical: 8,

@@ -1,149 +1,62 @@
-// @refresh reset
-import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { useQuery } from '@tanstack/react-query';
-import { useFocusEffect } from '@react-navigation/native';
-import { useProfile } from '@/services/auth/useAuth';
-import {
-  getRecommendedLessons,
-  RECOMMENDED_SKILLS,
-} from '@/services/education/recommendedLessons';
-import type {
-  BackendQuestionSkill,
-  RecommendedLessonTarget,
-} from '@/services/education/types';
-import { useTheme, hs, vs, ms } from '@/theme';
+import type { LessonRecommendation } from '@/services/education/recommendedLessons';
+import type { RecommendedLessonTarget } from '@/services/education/types';
+import type { UseQueryResult } from '@tanstack/react-query';
 
-interface RecommendedLessonsCardProps {
-  onSeeAll: () => void;
-  onOpenLesson: (lesson: RecommendedLessonTarget) => void;
-}
+import { Text, TouchableOpacity, View } from 'react-native';
 
-const SKILL_LABELS = {
-  LISTENING: 'Nghe',
-  SPEAKING: 'Nói',
-  READING: 'Đọc',
-  WRITING: 'Viết',
+import { useTheme } from '@/theme';
+
+import { RECOMMENDED_SKILLS } from '@/services/education/recommendedLessons';
+
+import { HomeIcon } from '../HomeIcon';
+import { HomeSection } from '../HomeSection';
+
+type RecommendedLessonsCardProps = {
+  readonly level: number;
+  readonly onOpenLesson: (lesson: RecommendedLessonTarget) => void;
+  readonly onSeeAll: () => void;
+  readonly query: UseQueryResult<LessonRecommendation[]>;
 };
-const ICON_PATHS = {
-  LISTENING: 'M4 14v-3a8 8 0 0 1 16 0v3M4 13H3v7h4v-7H4m16 0h1v7h-4v-7h3',
-  SPEAKING:
-    'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0V5m-3 6v1a6 6 0 0 0 12 0v-1m-6 7v4m-4 0h8',
-  READING:
-    'M12 5v16m0-16C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 1Z',
-  WRITING: 'm15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14l-1 7 1-1Zm10 2h8',
-};
-function SkillIcon({
-  skill,
-  size = 22,
-}: {
-  skill: BackendQuestionSkill;
-  size?: number;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Svg width={ms(size)} height={ms(size)} viewBox="0 0 24 24" fill="none">
-      <Path
-        d={ICON_PATHS[skill]}
-        stroke={colors.primaryAction}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
 
-export const RecommendedLessonsCard = ({
-  onSeeAll,
+const skills = {
+  LISTENING: { icon: 'headphones', label: 'Nghe' },
+  READING: { icon: 'book', label: 'Đọc' },
+  SPEAKING: { icon: 'mic', label: 'Nói' },
+  WRITING: { icon: 'pen', label: 'Viết' },
+} as const;
+
+export function RecommendedLessonsCard({
+  level,
   onOpenLesson,
-}: RecommendedLessonsCardProps) => {
-  const { colors, layout } = useTheme();
-  const { data: profile } = useProfile();
-  const level = profile?.currentHskLevel || 1;
-  const query = useQuery({
-    queryKey: ['recommended-lessons', level],
-    queryFn: () => getRecommendedLessons(level),
-    enabled: Boolean(profile?.id),
-    staleTime: 5 * 60 * 1000,
-    retry: 1,
-  });
-  const { isStale, refetch } = query;
-  const userId = profile?.id;
-  useFocusEffect(React.useCallback(() => {
-    if (userId && isStale) void refetch();
-  }, [userId, isStale, refetch]));
-
+  onSeeAll,
+  query,
+}: RecommendedLessonsCardProps) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
   return (
-    <View style={{ paddingHorizontal: hs(16), marginBottom: vs(20) }}>
-      <View
-        style={[
-          layout.row,
-          layout.justifyBetween,
-          layout.itemsCenter,
-          { marginBottom: vs(12) },
-        ]}
-      >
-        <View style={[layout.row, layout.itemsCenter, { flex: 1 }]}>
-          <View
-            style={{
-              backgroundColor: '#DFF0FE',
-              borderRadius: ms(21),
-              height: ms(42),
-              width: ms(42),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <SkillIcon skill="READING" size={23} />
-          </View>
-          <Text
-            style={{
-              color: '#111827',
-              fontSize: ms(16),
-              fontWeight: '700',
-              marginLeft: hs(12),
-              flex: 1,
-            }}
-          >
-            Bài học đề xuất cho bạn
-          </Text>
-        </View>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Xem tất cả bài luyện kỹ năng"
-          activeOpacity={0.7}
-          onPress={onSeeAll}
-          style={{
-            minHeight: 48,
-            justifyContent: 'center',
-            paddingLeft: hs(10),
-          }}
-        >
-          <Text
-            style={{ color: colors.primaryAction, fontSize: ms(13), fontWeight: '700' }}
-          >
-            Xem tất cả {'>'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-      <View style={{ gap: hs(10), flexDirection: 'row', flexWrap: 'wrap' }}>
+    <HomeSection
+      actionLabel="Xem tất cả bài luyện kỹ năng"
+      icon="book"
+      onPress={onSeeAll}
+      title="Bài học đề xuất"
+    >
+      <View style={[layout.row, layout.wrap, { gap: 9 }]}>
         {RECOMMENDED_SKILLS.map((skill) => {
+          const { icon, label } = skills[skill];
           const item = query.data?.find((result) => result.skill === skill);
           const lesson = item?.lesson;
-          const failed = item?.failed || query.isError;
+          const failed = query.isError || (item?.failed ?? false);
           const loading = query.isPending && !failed;
+          const disabled = loading || (failed && query.isFetching);
           const title =
             lesson?.title ??
             (failed
               ? 'Chưa tải được bài luyện'
               : loading
-                ? 'Đang tìm bài phù hợp…'
-                : 'Chưa có bài ở cấp này');
+                ? 'Đang tìm bài…'
+                : 'Chưa có bài phù hợp');
           const details = lesson
             ? `${lesson.count} ${lesson.unit}${lesson.authored ? ' · Biên soạn' : ' luyện tập'}`
-            : `Dành cho trình độ HSK ${level}`;
+            : `Trình độ HSK ${level}`;
           const action = lesson
             ? 'Luyện ngay'
             : failed
@@ -153,117 +66,118 @@ export const RecommendedLessonsCard = ({
                 : 'Chọn bài khác';
           return (
             <TouchableOpacity
-              key={skill}
+              accessibilityLabel={`${label}, HSK ${level}. ${title}. ${details}. ${action}`}
               accessibilityRole="button"
-              accessibilityLabel={`${SKILL_LABELS[skill]}, HSK ${level}. ${title}. ${details}. ${action}`}
-              accessibilityState={{ disabled: loading || (failed && query.isFetching) }}
-              disabled={loading || (failed && query.isFetching)}
+              accessibilityState={{ disabled }}
               activeOpacity={0.8}
+              disabled={disabled}
+              key={skill}
               onPress={() => {
                 if (lesson) onOpenLesson(lesson);
                 else if (failed) void query.refetch();
                 else onSeeAll();
               }}
-              style={{
-                flexBasis: '45%',
-                flexGrow: 1,
-                minWidth: 0,
-                backgroundColor: colors.accentLightBlue,
-                borderColor: '#D4E8FC',
-                borderRadius: ms(14),
-                borderWidth: 1,
-                padding: ms(12),
-                minHeight: ms(154),
-              }}
+              style={[
+                backgrounds.blueTint,
+                {
+                  borderColor: colors.blueBorder,
+                  borderRadius: 13,
+                  borderWidth: 1,
+                  flexBasis: '45%',
+                  flexGrow: 1,
+                  minWidth: 0,
+                  padding: 10,
+                },
+              ]}
             >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: hs(6),
-                }}
-              >
-                <SkillIcon skill={skill} size={20} />
+              <View style={[layout.row, layout.itemsCenter, { gap: 4 }]}>
+                <HomeIcon name={icon} size={21} />
                 <Text
-                  style={{
-                    color: colors.primaryAction,
-                    fontSize: ms(14),
-                    fontWeight: '700',
-                    flex: 1,
-                  }}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  numberOfLines={1}
+                  style={[
+                    fonts.primaryAction,
+                    fonts.weight_800,
+                    layout.flex_1,
+                    { fontSize: 16 },
+                  ]}
                 >
-                  {SKILL_LABELS[skill]}
+                  {label}
                 </Text>
                 <Text
-                  style={{
-                    color: '#64748B',
-                    fontSize: ms(11),
-                    fontWeight: '600',
-                  }}
+                  style={[
+                    fonts.dialogText,
+                    fonts.weight_500,
+                    {
+                      borderColor: colors.blueBorder,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      fontSize: 12,
+                      paddingHorizontal: 4,
+                      paddingVertical: 2,
+                    },
+                  ]}
                 >
                   HSK {level}
                 </Text>
               </View>
               <Text
-                style={{
-                  color: '#111827',
-                  fontSize: ms(14),
-                  fontWeight: '600',
-                  lineHeight: ms(20),
-                  marginTop: vs(10),
-                  minHeight: ms(40),
-                }}
+                numberOfLines={2}
+                style={[
+                  fonts.inkNavy,
+                  fonts.weight_700,
+                  { fontSize: 14, lineHeight: 19, marginTop: 6 },
+                ]}
               >
                 {title}
               </Text>
               <Text
-                style={{
-                  color: '#64748B',
-                  fontSize: ms(12),
-                  lineHeight: ms(18),
-                  marginTop: vs(6),
-                }}
+                style={[
+                  fonts.inkMuted,
+                  {
+                    fontSize: 13,
+                    lineHeight: 17,
+                    marginBottom: 8,
+                    marginTop: 3,
+                  },
+                ]}
               >
                 {details}
               </Text>
-              <View style={{ flex: 1, minHeight: vs(12) }} />
               <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: hs(4),
-                }}
+                style={[
+                  layout.row,
+                  layout.itemsCenter,
+                  layout.justifyCenter,
+                  backgrounds.blueAccent,
+                  {
+                    borderRadius: 12,
+                    gap: 6,
+                    marginTop: 'auto',
+                    minHeight: 29,
+                    paddingHorizontal: 4,
+                  },
+                ]}
               >
                 <Text
-                  style={{
-                    color: colors.primaryAction,
-                    fontSize: ms(12),
-                    fontWeight: '700',
-                  }}
+                  style={[
+                    fonts.white,
+                    fonts.weight_700,
+                    fonts.alignCenter,
+                    { flexShrink: 1, fontSize: 13 },
+                  ]}
                 >
                   {action}
                 </Text>
-                {!loading ? (
-                  <Svg
-                    width={ms(14)}
-                    height={ms(14)}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                  >
-                    <Path
-                      d="M5 12h14m-5-5 5 5-5 5"
-                      stroke={colors.primaryAction}
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Svg>
-                ) : null}
+                {!loading && (
+                  <HomeIcon color={colors.white} name="arrow" size={15} />
+                )}
               </View>
             </TouchableOpacity>
           );
         })}
       </View>
-    </View>
+    </HomeSection>
   );
-};
+}

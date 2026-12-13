@@ -1,61 +1,85 @@
-import { memo, useCallback, useEffect, useState } from 'react';
-import { Animated, Keyboard, Platform, Pressable } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+
 import { TabActions } from '@react-navigation/native';
-import IconByVariant from '@/components/atoms/IconByVariant/IconByVariant';
+import { memo, useCallback, useEffect, useState } from 'react';
+import { Animated, Keyboard, Platform, Pressable, Text } from 'react-native';
+
 import { TAB_ITEMS } from '@/navigation/tabItems';
-import { ms, useTheme, vs } from '@/theme';
+import { useTheme } from '@/theme';
+
+import IconByVariant from '@/components/atoms/IconByVariant/IconByVariant';
 import OfflineStatus from '@/components/molecules/OfflineStatus';
 
+const tabHeight = 56;
 const TabIcon = memo(IconByVariant);
 const TabButton = memo(function TabButton({
-  routeKey,
+  color,
   icon,
   label,
-  testID,
-  selected,
-  color,
-  rippleColor,
-  onSelect,
   onLongPress,
+  onSelect,
+  rippleColor,
+  routeKey,
+  selected,
+  testID,
 }: {
-  routeKey: string;
-  icon: string;
-  label: string;
-  testID?: string;
-  selected: boolean;
-  color: string;
-  rippleColor: string;
-  onSelect: (key: string) => void;
-  onLongPress: (key: string) => void;
+  readonly color: string;
+  readonly icon: string;
+  readonly label: string;
+  readonly onLongPress: (key: string) => void;
+  readonly onSelect: (key: string) => void;
+  readonly rippleColor: string;
+  readonly routeKey: string;
+  readonly selected: boolean;
+  readonly testID: string | undefined;
 }) {
+  const { colors } = useTheme();
   return (
     <Pressable
-      accessibilityRole="tab"
       accessibilityLabel={label}
+      accessibilityRole="tab"
       accessibilityState={{ selected }}
-      testID={testID}
-      onPress={() => onSelect(routeKey)}
-      onLongPress={() => onLongPress(routeKey)}
-      android_ripple={{ color: rippleColor, borderless: false }}
+      android_ripple={{ borderless: false, color: rippleColor }}
+      onLongPress={() => {
+        onLongPress(routeKey);
+      }}
+      onPress={() => {
+        onSelect(routeKey);
+      }}
       style={{
-        flex: 1,
-        minHeight: 44,
         alignItems: 'center',
+        flex: 1,
         justifyContent: 'center',
+        minHeight: 44,
         overflow: 'hidden',
       }}
+      testID={testID}
     >
-      <TabIcon path={icon} color={color} />
+      <TabIcon color={color} path={icon} />
+      <Text
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        numberOfLines={1}
+        style={{
+          color: selected ? colors.blueAccent : color,
+          fontSize: 12,
+          fontWeight: selected ? '700' : '500',
+          includeFontPadding: false,
+          lineHeight: 16,
+          marginTop: 2,
+        }}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 });
 
 export const BottomTabBar = memo(function BottomTabBar({
-  state,
   descriptors,
-  navigation,
   insets,
+  navigation,
+  state,
 }: BottomTabBarProps) {
   const { colors } = useTheme();
   const [keyboardVisible, setKeyboardVisible] = useState(() =>
@@ -64,11 +88,15 @@ export const BottomTabBar = memo(function BottomTabBar({
   useEffect(() => {
     const show = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setKeyboardVisible(true),
+      () => {
+        setKeyboardVisible(true);
+      },
     );
     const hide = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setKeyboardVisible(false),
+      () => {
+        setKeyboardVisible(false);
+      },
     );
     return () => {
       show.remove();
@@ -78,9 +106,9 @@ export const BottomTabBar = memo(function BottomTabBar({
   const select = useCallback(
     (key: string) => {
       const event = navigation.emit({
-        type: 'tabPress',
-        target: key,
         canPreventDefault: true,
+        target: key,
+        type: 'tabPress',
       });
       const current = navigation.getState();
       const route = current.routes.find((item) => item.key === key);
@@ -99,54 +127,53 @@ export const BottomTabBar = memo(function BottomTabBar({
   );
   const longPress = useCallback(
     (key: string) => {
-      navigation.emit({ type: 'tabLongPress', target: key });
+      navigation.emit({ target: key, type: 'tabLongPress' });
     },
     [navigation],
   );
   const options = descriptors[state.routes[state.index].key].options;
-  if (keyboardVisible && options.tabBarHideOnKeyboard) return null;
+  if (keyboardVisible && options.tabBarHideOnKeyboard) return undefined;
   return (
     <>
-    <OfflineStatus />
-    <Animated.View
-      role="tablist"
-      style={[
-        {
-          flexDirection: 'row',
-          backgroundColor: colors.surface,
-          borderTopColor: colors.gray100,
-          borderTopWidth: 1,
-          height: ms(48) + vs(8) + insets.bottom,
-          paddingTop: vs(4),
-          paddingBottom: vs(4) + insets.bottom,
-        },
-        options.tabBarStyle,
-      ]}
-    >
-      {state.routes.map((route, index) => {
-        const tab = TAB_ITEMS[route.name as keyof typeof TAB_ITEMS];
-        if (!tab) return null;
-        const descriptor = descriptors[route.key].options;
-        return (
-          <TabButton
-            key={route.key}
-            routeKey={route.key}
-            icon={tab.icon}
-            label={descriptor.tabBarAccessibilityLabel ?? tab.label}
-            testID={descriptor.tabBarButtonTestID}
-            selected={index === state.index}
-            color={
-              index === state.index
-                ? (descriptor.tabBarActiveTintColor ?? colors.primary)
-                : (descriptor.tabBarInactiveTintColor ?? colors.gray200)
-            }
-            rippleColor={colors.gray100}
-            onSelect={select}
-            onLongPress={longPress}
-          />
-        );
-      })}
-    </Animated.View>
+      <OfflineStatus />
+      <Animated.View
+        role="tablist"
+        style={[
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.gray100,
+            borderTopWidth: 1,
+            flexDirection: 'row',
+            minHeight: tabHeight + insets.bottom,
+            paddingBottom: 4 + insets.bottom,
+            paddingTop: 4,
+          },
+          options.tabBarStyle,
+        ]}
+      >
+        {state.routes.map((route, index) => {
+          const tab = TAB_ITEMS[route.name as keyof typeof TAB_ITEMS];
+          const descriptor = descriptors[route.key].options;
+          return (
+            <TabButton
+              color={
+                index === state.index
+                  ? (descriptor.tabBarActiveTintColor ?? colors.primary)
+                  : (descriptor.tabBarInactiveTintColor ?? colors.tabInactive)
+              }
+              icon={tab.icon}
+              key={route.key}
+              label={descriptor.tabBarAccessibilityLabel ?? tab.label}
+              onLongPress={longPress}
+              onSelect={select}
+              rippleColor={colors.gray100}
+              routeKey={route.key}
+              selected={index === state.index}
+              testID={descriptor.tabBarButtonTestID}
+            />
+          );
+        })}
+      </Animated.View>
     </>
   );
 });

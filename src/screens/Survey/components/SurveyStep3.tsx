@@ -30,7 +30,9 @@ export function SurveyStep3({ onNext, ...props }: SurveyStepProps) {
         }}
         onNext={onNext}
         options={['15 phút', '30 phút', '45 phút']}
-        title={'Mỗi ngày, bạn dự định dành bao nhiêu\nphút để luyện tập?'}
+        title={
+          'Mỗi ngày, bạn dự định dành bao\u00A0nhiêu phút\u00A0để luyện tập?'
+        }
       />
       <DatePicker
         buttonColor={colors.primaryAction}

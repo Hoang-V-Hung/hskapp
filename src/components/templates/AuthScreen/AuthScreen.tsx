@@ -68,12 +68,15 @@ export default function AuthScreen({
   );
   const shortScreen = height - insets.top - insets.bottom < sizes.shortHeight;
   const compact = mode === 'register';
+  const form = compact
+    ? { beforeButton: 22, buttonHeight: 46, fieldGap: 16 }
+    : { beforeButton: 18, buttonHeight: 48, fieldGap: 20 };
   const spacing = shortScreen
     ? { afterLogo: 18, afterTitle: 16, beforeButton: 14, top: 12 }
     : {
         afterLogo: 26,
         afterTitle: 22,
-        beforeButton: compact ? 22 : 18,
+        beforeButton: form.beforeButton,
         top: 24,
       };
   const padding = Math.round(contentWidth * sizes.gutterRatio);
@@ -159,7 +162,7 @@ export default function AuthScreen({
                   ? 'Bắt đầu hành trình học tiếng Trung của\u00A0bạn.'
                   : 'Đăng nhập để tiếp tục học tiếng Trung.'}
               </Text>
-              <View style={{ rowGap: compact ? 16 : 20 }}>{children}</View>
+              <View style={{ rowGap: form.fieldGap }}>{children}</View>
               <InputError message={error} />
               {onForgotPassword ? (
                 <TouchableOpacity
@@ -191,16 +194,16 @@ export default function AuthScreen({
                 style={{
                   borderRadius: 13,
                   marginTop: spacing.beforeButton,
-                  minHeight: compact ? 46 : 48,
+                  minHeight: form.buttonHeight,
                 }}
                 title={compact ? 'Đăng ký' : 'Đăng nhập'}
                 titleStyle={{ fontSize: 18, fontWeight: '700' }}
               />
               <AuthDivider compact={compact} />
               <GoogleSignInButton
-                compact={compact}
                 disabled={busy}
                 loading={googleBusy}
+                minHeight={form.buttonHeight}
                 onPress={onGoogle}
               />
             </View>

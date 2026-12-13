@@ -155,7 +155,7 @@ export function SurveyQuestion({
           style={[
             fonts.inkNavy,
             fonts.alignCenter,
-            fonts.weight_800,
+            fonts.weight_700,
             {
               fontSize,
               includeFontPadding: false,
