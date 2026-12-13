@@ -8,7 +8,6 @@ import { TAB_ITEMS } from '@/navigation/tabItems';
 import { useTheme } from '@/theme';
 
 import IconByVariant from '@/components/atoms/IconByVariant/IconByVariant';
-import { StudyIcon } from '@/components/atoms/StudyIcon';
 import OfflineStatus from '@/components/molecules/OfflineStatus';
 
 const tabHeight = 56;
@@ -17,7 +16,6 @@ const TabButton = memo(function TabButton({
   color,
   icon,
   label,
-  learning,
   onLongPress,
   onSelect,
   rippleColor,
@@ -28,7 +26,6 @@ const TabButton = memo(function TabButton({
   readonly color: string;
   readonly icon: (typeof TAB_ITEMS)[keyof typeof TAB_ITEMS]['icon'];
   readonly label: string;
-  readonly learning: boolean;
   readonly onLongPress: (key: string) => void;
   readonly onSelect: (key: string) => void;
   readonly rippleColor: string;
@@ -58,17 +55,13 @@ const TabButton = memo(function TabButton({
       }}
       testID={testID}
     >
-      {learning && icon !== 'learn' ? (
-        <StudyIcon color={color} name={icon} size={22} />
-      ) : (
-        <TabIcon color={color} path={icon} />
-      )}
+      <TabIcon color={color} path={icon} />
       <Text
         adjustsFontSizeToFit
         minimumFontScale={0.8}
         numberOfLines={1}
         style={{
-          color: selected && !learning ? colors.blueAccent : color,
+          color: selected ? colors.blueAccent : color,
           fontSize: 12,
           fontWeight: selected ? '700' : '500',
           includeFontPadding: false,
@@ -138,9 +131,6 @@ export const BottomTabBar = memo(function BottomTabBar({
     },
     [navigation],
   );
-  const learning =
-    TAB_ITEMS[state.routes[state.index].name as keyof typeof TAB_ITEMS].icon ===
-    'learn';
   const options = descriptors[state.routes[state.index].key].options;
   if (keyboardVisible && options.tabBarHideOnKeyboard) return undefined;
   return (
@@ -167,18 +157,13 @@ export const BottomTabBar = memo(function BottomTabBar({
           return (
             <TabButton
               color={
-                learning
-                  ? index === state.index
-                    ? colors.studyBlue
-                    : colors.inkMuted
-                  : index === state.index
-                    ? (descriptor.tabBarActiveTintColor ?? colors.primary)
-                    : (descriptor.tabBarInactiveTintColor ?? colors.tabInactive)
+                index === state.index
+                  ? (descriptor.tabBarActiveTintColor ?? colors.primary)
+                  : (descriptor.tabBarInactiveTintColor ?? colors.tabInactive)
               }
               icon={tab.icon}
               key={route.key}
               label={descriptor.tabBarAccessibilityLabel ?? tab.label}
-              learning={learning}
               onLongPress={longPress}
               onSelect={select}
               rippleColor={colors.gray100}
