@@ -1,34 +1,76 @@
-import React from 'react';
-import { View, Text } from 'react-native';
-import { hs, vs, ms } from '@/theme';
-import { UserAvatar } from '@/components/atoms';
+import type { ExperienceLeaderboardItem } from '@/services/leaderboard';
 
-export interface LeaderboardRowProps {
-  rank: number | null;
-  name: string;
-  level: number;
-  totalExp: number;
-  photoUrl?: string | null;
-  bg: string;
-  color: string;
-}
+import { Text, View } from 'react-native';
 
-export const LeaderboardRow = ({ rank, name, level, totalExp, photoUrl, bg, color }: LeaderboardRowProps) => {
+import { useTheme } from '@/theme';
+
+import { UserAvatar } from '@/components/atoms/UserAvatar';
+
+export function LeaderboardRow({
+  first,
+  item,
+}: {
+  readonly first: boolean;
+  readonly item: ExperienceLeaderboardItem;
+}) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#F5F6F8', paddingBottom: vs(16) }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-        <View style={{ width: hs(40), alignItems: 'center' }}>
-          <View style={{ backgroundColor: bg, borderRadius: ms(12), height: vs(24), width: hs(24), alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: color, fontSize: ms(11), fontWeight: '800' }}>{rank ?? '—'}</Text>
-          </View>
-        </View>
-        <UserAvatar photoUrl={photoUrl} size={ms(32)} style={{ marginLeft: hs(16), marginRight: hs(12) }} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: '#111827', fontSize: ms(15), fontWeight: '700' }} numberOfLines={1}>{name}</Text>
-          <Text style={{ color: '#9E9E9E', fontSize: ms(12), marginTop: vs(1) }}>Level {level}</Text>
-        </View>
+    <View
+      style={[
+        layout.row,
+        layout.itemsCenter,
+        {
+          borderColor: colors.panelBorder,
+          borderTopWidth: first ? 0 : 1,
+          gap: 12,
+          minHeight: 50,
+          paddingVertical: 6,
+        },
+      ]}
+    >
+      <View
+        style={[
+          layout.itemsCenter,
+          layout.justifyCenter,
+          backgrounds.primaryLight,
+          { borderRadius: 16, height: 28, width: 28 },
+        ]}
+      >
+        <Text
+          adjustsFontSizeToFit
+          numberOfLines={1}
+          style={[fonts.inkMuted, fonts.weight_800, { fontSize: 15 }]}
+        >
+          {item.rank ?? '—'}
+        </Text>
       </View>
-      <Text style={{ color: '#4B5563', fontSize: ms(14), fontWeight: '700', marginLeft: hs(8), textAlign: 'right' }}>{totalExp.toLocaleString('vi-VN')} EXP</Text>
+      <UserAvatar photoUrl={item.photo?.path} size={36} />
+      <View style={layout.flex_1}>
+        <Text
+          numberOfLines={1}
+          style={[fonts.inkNavy, fonts.weight_800, { fontSize: 15 }]}
+        >
+          {playerName(item)}
+        </Text>
+        <Text style={[fonts.inkMuted, { fontSize: 13 }]}>
+          Level {item.level || 1}
+        </Text>
+      </View>
+      <Text
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        style={[
+          fonts.inkMuted,
+          fonts.weight_800,
+          { fontSize: 15, maxWidth: '35%' },
+        ]}
+      >
+        {item.totalExp.toLocaleString('vi-VN')} EXP
+      </Text>
     </View>
   );
-};
+}
+
+export function playerName(item: ExperienceLeaderboardItem) {
+  return item.fullName || 'Học viên #' + String(item.id);
+}

@@ -1,106 +1,57 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { hs, ms, useTheme } from '@/theme';
+import { useEffect } from 'react';
+import { Animated, Text, useAnimatedValue } from 'react-native';
 
-export const MatchingVsBadge = ({ active = true }: { active?: boolean }) => {
-  const { colors } = useTheme();
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+import { useTheme } from '@/theme';
+
+export function MatchingVsBadge({
+  active = true,
+}: {
+  readonly active?: boolean;
+}) {
+  const { colors, fonts } = useTheme();
+  const pulseAnim = useAnimatedValue(1);
 
   useEffect(() => {
-    if (!active) { pulseAnim.setValue(1); return; }
+    if (!active) {
+      pulseAnim.setValue(1);
+      return;
+    }
     const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
-          toValue: 1.08,
           duration: 800,
+          toValue: 1.08,
           useNativeDriver: true,
         }),
         Animated.timing(pulseAnim, {
-          toValue: 1,
           duration: 800,
+          toValue: 1,
           useNativeDriver: true,
         }),
-      ])
+      ]),
     );
     animation.start();
-    return () => animation.stop();
+    return () => {
+      animation.stop();
+    };
   }, [pulseAnim, active]);
 
   return (
     <Animated.View
       style={{
-        width: ms(48),
-        height: ms(48),
-        borderRadius: ms(24),
-        backgroundColor: colors.primaryAction,
         alignItems: 'center',
+        backgroundColor: colors.duelSky,
+        borderRadius: 24,
+        height: 48,
         justifyContent: 'center',
-        marginHorizontal: hs(8),
+        marginHorizontal: 8,
         transform: [{ scale: pulseAnim }],
+        width: 48,
       }}
     >
-      {/* Icon 2 thanh kiếm bắt chéo chuẩn Lucide swords như trong Figma */}
-      <Svg height={ms(24)} viewBox="0 0 24 24" width={ms(24)} fill="none">
-        <Path
-          d="m13 19 6-6"
-          stroke="#FFFFFF"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d="M14.5 17.5 3.586 6.586A2 2 0 013 5.172V3h2.172a2 2 0 011.414.586L17.5 14.5"
-          stroke="#FFFFFF"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d="m14.828 6.172 2.586-2.586A2 2 0 0118.828 3H21v2.172a2 2 0 01-.586 1.414l-2.586 2.586"
-          stroke="#FFFFFF"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d="m16 16 4 4"
-          stroke="#FFFFFF"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d="m19 21 2-2"
-          stroke="#FFFFFF"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d="m5 14 4 4"
-          stroke="#FFFFFF"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d="m5 21-2-2"
-          stroke="#FFFFFF"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d="M7.5 16.5 4 20"
-          stroke="#FFFFFF"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
+      <Text style={[fonts.primary, fonts.weight_900, fonts.size_20]}>VS</Text>
     </Animated.View>
   );
-};
+}
 
 export default MatchingVsBadge;

@@ -14,9 +14,11 @@ const headerSize = {
 
 export function IllustratedTabHeader({
   children,
+  subtitle = undefined,
   title,
 }: {
   readonly children: ReactNode;
+  readonly subtitle?: string;
   readonly title: string;
 }) {
   const { compact, tall } = useStudyLayout();
@@ -54,10 +56,23 @@ export function IllustratedTabHeader({
         >
           {title}
         </Text>
+        {subtitle ? (
+          <Text
+            adjustsFontSizeToFit
+            minimumFontScale={0.78}
+            numberOfLines={1}
+            style={[
+              fonts.inkNavy,
+              { fontSize: 12, marginTop: 4, width: '111%' },
+            ]}
+          >
+            {subtitle}
+          </Text>
+        ) : undefined}
         <Svg height={16} viewBox="0 0 126 16" width={126}>
           <Path
             d="M1 13Q8 7 59 3Q74 4 64 6L13 15L18 11ZM77 5Q101 3 124 8Q102 6 77 5"
-            fill={colors.studyLilac}
+            fill={subtitle ? colors.studySky : colors.studyLilac}
           />
         </Svg>
       </View>

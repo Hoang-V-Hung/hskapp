@@ -1,38 +1,87 @@
-import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { hs, vs, ms, useTheme } from '@/theme';
+import { Text, TouchableOpacity, View } from 'react-native';
 
-interface GameMatchCardProps {
-  onSearch?: () => void;
-}
+import { useTheme } from '@/theme';
 
-export const GameMatchCard = ({ onSearch }: GameMatchCardProps) => {
-  const { colors } = useTheme();
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+
+import { Versus, Waves } from './GameArt';
+
+export function GameMatchCard({
+  onRules,
+  onSearch,
+}: {
+  readonly onRules: () => void;
+  readonly onSearch: () => void;
+}) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
   return (
-    <View style={{ alignItems: 'center', marginBottom: vs(24) }}>
-      <Text style={{ fontSize: ms(28), fontWeight: '800', color: '#111827', marginBottom: vs(20) }}>
+    <View
+      style={[
+        backgrounds.blueTint,
+        layout.itemsCenter,
+        { borderRadius: 17, overflow: 'hidden', paddingTop: 12 },
+      ]}
+    >
+      <Waves />
+      <Text
+        style={[
+          fonts.inkNavy,
+          fonts.weight_900,
+          fonts.alignCenter,
+          { fontSize: 23, letterSpacing: -0.5, lineHeight: 30 },
+        ]}
+      >
         Bạn đã sẵn sàng?
       </Text>
+      <View style={{ marginVertical: 5 }}>
+        <Versus />
+      </View>
       <TouchableOpacity
-        activeOpacity={0.8}
+        accessibilityRole="button"
         onPress={onSearch}
-        style={{
-          backgroundColor: colors.primaryAction,
-          borderRadius: ms(999),
-          paddingHorizontal: hs(40),
-          paddingVertical: vs(16),
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}
+        style={[
+          layout.row,
+          layout.itemsCenter,
+          layout.justifyCenter,
+          backgrounds.primaryAction,
+          {
+            borderRadius: 24,
+            gap: 12,
+            minHeight: 42,
+            paddingHorizontal: 14,
+            paddingVertical: 6,
+            width: '83%',
+          },
+        ]}
       >
-        <Text style={{ color: '#FFFFFF', fontSize: ms(18), fontWeight: '700', marginRight: hs(8), letterSpacing: 0.5 }}>
-          BẮT ĐẦU TÌM NGƯỜI
+        <Text
+          style={[
+            fonts.white,
+            fonts.alignCenter,
+            fonts.weight_800,
+            { flexShrink: 1, fontSize: 18 },
+          ]}
+        >
+          Bắt đầu tìm người
         </Text>
-        <Svg height="16" viewBox="0 0 24 24" width="16" style={{ marginTop: vs(1) }}>
-          <Path d="M5 12h14M12 5l7 7-7 7" fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
-        </Svg>
+        <StudyIcon color={colors.white} name="arrow" size={20} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        accessibilityRole="button"
+        hitSlop={{ bottom: 6, left: 10, right: 10 }}
+        onPress={onRules}
+        style={[
+          layout.row,
+          layout.itemsCenter,
+          layout.justifyCenter,
+          { gap: 7, minHeight: 35 },
+        ]}
+      >
+        <StudyIcon color={colors.inkNavy} name="info" size={17} />
+        <Text style={[fonts.inkNavy, fonts.weight_500, { fontSize: 14 }]}>
+          Thông tin luật chơi
+        </Text>
       </TouchableOpacity>
     </View>
   );
-};
+}

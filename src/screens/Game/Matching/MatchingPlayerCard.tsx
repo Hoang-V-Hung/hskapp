@@ -1,37 +1,141 @@
-import React from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+
+import { useTheme } from '@/theme';
+
 import { UserAvatar } from '@/components/atoms';
-import { hs, vs, ms, useTheme } from '@/theme';
 
-interface MatchingPlayerCardProps {
-  userName: string;
-  photoUrl?: string | null;
-  statusText?: string;
-  tone?: 'pending' | 'matched' | 'error';
-  placeholder?: boolean;
-  busy?: boolean;
-}
+type MatchingPlayerCardProps = {
+  readonly busy?: boolean;
+  readonly photoUrl?: null | string;
+  readonly placeholder?: boolean;
+  readonly statusText?: string;
+  readonly tone?: 'error' | 'matched' | 'pending';
+  readonly userName: string;
+};
 
-export const MatchingPlayerCard = ({ userName, photoUrl, statusText = 'Đang kết nối', tone = 'pending', placeholder, busy }: MatchingPlayerCardProps) => {
+export function MatchingPlayerCard({
+  busy = undefined,
+  photoUrl = undefined,
+  placeholder = undefined,
+  statusText = 'Đang kết nối',
+  tone = 'pending',
+  userName,
+}: MatchingPlayerCardProps) {
   const { colors } = useTheme();
-  const color = tone === 'matched' ? '#047857' : tone === 'error' ? colors.red500 : colors.primaryAction;
-  const statusBackground = tone === 'matched' ? '#ECFDF5' : tone === 'error' ? '#FFF5F5' : colors.accentLightBlue;
+  const color =
+    tone === 'matched'
+      ? colors.success
+      : tone === 'error'
+        ? colors.red500
+        : colors.primaryAction;
+  const statusBackground =
+    tone === 'matched'
+      ? colors.greenTint
+      : tone === 'error'
+        ? colors.redTint
+        : colors.accentLightBlue;
   return (
-    <View style={{ flex: 1, minWidth: 0, minHeight: vs(164), backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', borderWidth: 1, borderRadius: ms(16), alignItems: 'center', justifyContent: 'center', paddingHorizontal: hs(10), paddingVertical: vs(16) }}>
+    <View
+      style={{
+        alignItems: 'center',
+        backgroundColor: colors.white,
+        borderColor: colors.panelBorder,
+        borderRadius: 16,
+        borderWidth: 1,
+        flex: 1,
+        justifyContent: 'center',
+        minHeight: 164,
+        minWidth: 0,
+        paddingHorizontal: 10,
+        paddingVertical: 16,
+      }}
+    >
       {placeholder ? (
-        <View style={{ width: ms(56), height: ms(56), borderRadius: ms(28), backgroundColor: colors.accentLightBlue, justifyContent: 'center', alignItems: 'center', marginBottom: vs(12) }}>
-          <Text style={{ color: colors.primary, fontSize: ms(24), fontWeight: '700' }}>?</Text>
+        <View
+          style={{
+            alignItems: 'center',
+            backgroundColor: colors.accentLightBlue,
+            borderRadius: 28,
+            height: 56,
+            justifyContent: 'center',
+            marginBottom: 12,
+            width: 56,
+          }}
+        >
+          <Text
+            style={{
+              color: colors.primary,
+              fontSize: 24,
+              fontWeight: '700',
+            }}
+          >
+            ?
+          </Text>
         </View>
-      ) : <UserAvatar photoUrl={photoUrl} size={ms(56)} style={{ marginBottom: vs(12) }} />}
-      <View style={{ minHeight: ms(38), justifyContent: 'center', alignSelf: 'stretch', marginBottom: vs(10) }}>
-        <Text numberOfLines={2} style={{ fontSize: ms(14), lineHeight: ms(19), fontWeight: '700', color: '#111827', textAlign: 'center' }}>{userName}</Text>
+      ) : (
+        <UserAvatar
+          photoUrl={photoUrl}
+          size={56}
+          style={{ marginBottom: 12 }}
+        />
+      )}
+      <View
+        style={{
+          alignSelf: 'stretch',
+          justifyContent: 'center',
+          marginBottom: 10,
+          minHeight: 38,
+        }}
+      >
+        <Text
+          numberOfLines={2}
+          style={{
+            color: colors.inkNavy,
+            fontSize: 14,
+            fontWeight: '700',
+            lineHeight: 19,
+            textAlign: 'center',
+          }}
+        >
+          {userName}
+        </Text>
       </View>
-      <View style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: hs(4), minHeight: ms(28), paddingHorizontal: hs(8), paddingVertical: vs(5), borderRadius: ms(999), backgroundColor: statusBackground }}>
-        {busy ? <ActivityIndicator size="small" color={color} style={{ transform: [{ scale: 0.7 }] }} /> : null}
-        <Text style={{ color, fontSize: ms(12), lineHeight: ms(16), fontWeight: '600', textAlign: 'center', flexShrink: 1 }}>{statusText}</Text>
+      <View
+        style={{
+          alignItems: 'center',
+          backgroundColor: statusBackground,
+          borderRadius: 999,
+          flexDirection: 'row',
+          gap: 4,
+          justifyContent: 'center',
+          maxWidth: '100%',
+          minHeight: 28,
+          paddingHorizontal: 8,
+          paddingVertical: 5,
+        }}
+      >
+        {busy ? (
+          <ActivityIndicator
+            color={color}
+            size="small"
+            style={{ transform: [{ scale: 0.7 }] }}
+          />
+        ) : undefined}
+        <Text
+          style={{
+            color,
+            flexShrink: 1,
+            fontSize: 12,
+            fontWeight: '600',
+            lineHeight: 16,
+            textAlign: 'center',
+          }}
+        >
+          {statusText}
+        </Text>
       </View>
     </View>
   );
-};
+}
 
 export default MatchingPlayerCard;

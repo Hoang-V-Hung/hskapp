@@ -1,242 +1,117 @@
-// @refresh reset
-import React from 'react';
-import { View, Text } from 'react-native';
-import { UserAvatar } from '@/components/atoms';
-import { hs, vs, ms, useTheme } from '@/theme';
+import type { PkPlayer, PkScore } from '@/services/game/pkMatchmaking';
 
-interface BattleScoreBarProps {
-  myScore: number;
-  opponentScore: number;
-  opponentName: string;
-  myCombo?: number;
-  opponentCombo?: number;
-  photoUrl?: string | null;
-}
+import { Text, View } from 'react-native';
 
-export const BattleScoreBar = ({
+import { useTheme } from '@/theme';
+
+import { UserAvatar } from '@/components/atoms/UserAvatar';
+
+import { OpponentAvatar } from '../components/GameUI';
+
+type Props = {
+  readonly myScore: PkScore;
+  readonly opponent: PkPlayer;
+  readonly peerScore: PkScore;
+  readonly photoUrl?: null | string;
+};
+
+export function BattleScoreBar({
   myScore,
-  opponentScore,
-  opponentName,
-  myCombo = 0,
-  opponentCombo = 0,
-  photoUrl,
-}: BattleScoreBarProps) => {
-  const { colors } = useTheme();
-  const total = myScore + opponentScore;
-  const myRatio =
-    total === 0 ? 0.5 : Math.max(0.15, Math.min(0.85, myScore / total));
-  const myPercent = `${Math.round(myRatio * 100)}%`;
-  const opponentPercent = `${Math.round((1 - myRatio) * 100)}%`;
-
+  opponent,
+  peerScore,
+  photoUrl = undefined,
+}: Props) {
+  const { backgrounds, fonts, layout } = useTheme();
+  const total = myScore.score + peerScore.score;
   return (
     <View
-      style={{
-        backgroundColor: colors.surface,
-        borderRadius: ms(18),
-        paddingHorizontal: hs(16),
-        paddingTop: vs(14),
-        paddingBottom: vs(12),
-        borderWidth: 1,
-        borderColor: colors.gray100,
-      }}
+      style={[backgrounds.blueTint, { borderRadius: 17, gap: 10, padding: 11 }]}
     >
-      {/* Upper row: Players and VS */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: vs(12),
-        }}
-      >
-        {/* Left: Player */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-          <UserAvatar
-            photoUrl={photoUrl}
-            size={ms(40)}
-            style={{
-              marginRight: hs(10),
-              borderWidth: 1,
-              borderColor: colors.gray100,
-            }}
-          />
-          <View>
-            <Text
-              style={{
-                color: colors.text,
-                fontSize: ms(12),
-                fontWeight: '600',
-              }}
-            >
-              Bạn
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text
-                style={{
-                  color: colors.gray800,
-                  fontSize: ms(20),
-                  fontWeight: '900',
-                  marginRight: hs(6),
-                }}
-              >
-                {myScore}
-              </Text>
-              {myCombo > 1 && (
-                <View
-                  style={{
-                    backgroundColor: colors.primary,
-                    borderRadius: ms(6),
-                    paddingHorizontal: hs(5),
-                    paddingVertical: vs(1),
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: colors.onPrimary,
-                      fontSize: ms(10),
-                      fontWeight: '800',
-                    }}
-                  >
-                    x{myCombo}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
-        </View>
-
-        {/* Center: VS Badge */}
+      <View style={[layout.row, layout.itemsCenter, { gap: 8 }]}>
+        <UserAvatar photoUrl={photoUrl} size={44} />
+        <Score score={myScore} />
         <View
-          style={{
-            width: ms(28),
-            height: ms(28),
-            borderRadius: ms(14),
-            backgroundColor: colors.accentLightBlue,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginHorizontal: hs(8),
-            borderWidth: 1,
-            borderColor: colors.gray100,
-          }}
+          style={[
+            backgrounds.duelSky,
+            layout.itemsCenter,
+            layout.justifyCenter,
+            { borderRadius: 24, height: 40, width: 46 },
+          ]}
         >
-          <Text
-            style={{
-              color: colors.onAccent,
-              fontSize: ms(11),
-              fontWeight: '900',
-            }}
-          >
+          <Text style={[fonts.primary, fonts.weight_900, fonts.size_20]}>
             VS
           </Text>
         </View>
-
-        {/* Right: Opponent */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            flex: 1,
-          }}
-        >
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text
-              style={{
-                color: colors.text,
-                fontSize: ms(12),
-                fontWeight: '600',
-              }}
-            >
-              {opponentName}
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {opponentCombo > 1 && (
-                <View
-                  style={{
-                    backgroundColor: colors.accentLightBlue,
-                    borderRadius: ms(6),
-                    paddingHorizontal: hs(5),
-                    paddingVertical: vs(1),
-                    marginRight: hs(6),
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: colors.onAccent,
-                      fontSize: ms(10),
-                      fontWeight: '800',
-                    }}
-                  >
-                    x{opponentCombo}
-                  </Text>
-                </View>
-              )}
-              <Text
-                style={{
-                  color: colors.gray800,
-                  fontSize: ms(20),
-                  fontWeight: '900',
-                }}
-              >
-                {opponentScore}
-              </Text>
-            </View>
-          </View>
-          <View
-            style={{
-              width: ms(40),
-              height: ms(40),
-              borderRadius: ms(20),
-              backgroundColor: colors.accentLightBlue,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginLeft: hs(10),
-              borderWidth: 1,
-              borderColor: colors.gray100,
-            }}
-          >
-            <Text
-              style={{
-                color: colors.onAccent,
-                fontSize: ms(18),
-                fontWeight: '900',
-              }}
-            >
-              {opponentName.trim().charAt(0).toUpperCase() || '?'}
-            </Text>
-          </View>
-        </View>
+        <Score opponent={opponent} score={peerScore} />
+        <OpponentAvatar
+          name={opponent.name}
+          photoUrl={opponent.photoUrl}
+          size={44}
+        />
       </View>
-
-      {/* Bottom: Tug-of-war split battle bar */}
       <View
-        style={{
-          height: vs(6),
-          borderRadius: ms(3),
-          backgroundColor: colors.gray100,
-          flexDirection: 'row',
-          overflow: 'hidden',
-        }}
+        style={[
+          layout.row,
+          backgrounds.duelAqua,
+          { borderRadius: 8, height: 9 },
+        ]}
       >
         <View
-          style={{
-            width: myPercent as any,
-            backgroundColor: colors.primary,
-            borderTopLeftRadius: ms(3),
-            borderBottomLeftRadius: ms(3),
-          }}
-        />
-        <View
-          style={{
-            width: opponentPercent as any,
-            backgroundColor: colors.accentCyan,
-            borderTopRightRadius: ms(3),
-            borderBottomRightRadius: ms(3),
-          }}
+          style={[
+            backgrounds.primary,
+            { borderRadius: 8, flex: total ? myScore.score / total : 1 / 2 },
+          ]}
         />
       </View>
     </View>
   );
-};
+}
 
-export default BattleScoreBar;
+function Score({
+  opponent = undefined,
+  score,
+}: {
+  readonly opponent?: PkPlayer;
+  readonly score: PkScore;
+}) {
+  const { fonts, layout } = useTheme();
+  return (
+    <View
+      style={[layout.flex_1, opponent ? layout.itemsEnd : layout.itemsStart]}
+    >
+      <Text
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+        numberOfLines={1}
+        style={[
+          fonts.inkNavy,
+          fonts.weight_600,
+          { fontSize: 14, maxWidth: '100%' },
+        ]}
+      >
+        {opponent?.name ?? 'Bạn'}
+      </Text>
+      <View
+        style={[layout.row, layout.itemsCenter, { gap: 3, maxWidth: '100%' }]}
+      >
+        <Text
+          adjustsFontSizeToFit
+          numberOfLines={1}
+          style={[
+            fonts.inkNavy,
+            fonts.weight_900,
+            fonts.size_24,
+            { flexShrink: 1 },
+          ]}
+        >
+          {score.score}
+        </Text>
+        {score.combo > 1 ? (
+          <Text style={[fonts.blueAccent, fonts.weight_800, fonts.size_12]}>
+            ×{score.combo}
+          </Text>
+        ) : undefined}
+      </View>
+    </View>
+  );
+}

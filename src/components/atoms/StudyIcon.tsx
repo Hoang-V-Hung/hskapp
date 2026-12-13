@@ -46,6 +46,8 @@ const outlines = {
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
   shield: 'M12 1.5 22 6v6q0 6-10 10.5Q2 18 2 12V6ZM8 12l3 3 5-6',
   stats: 'M4 21v-7m5.5 7V8m5 13V11M20 21V3',
+  stopwatch:
+    'M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 9v5l3 2M10 1h4m-2 0v4m7 2 2-2',
   swap: 'M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4',
   target:
     'M21.5 10a9.5 9.5 0 1 1-7.5-7.5M17 11a5 5 0 1 1-4-4M12 12l7-7m-2 2V4l3-3v3h3l-3 3Z',
@@ -54,6 +56,7 @@ const outlines = {
 const solid = {
   activity: 'M2 12h3v9H2ZM7.5 8h3v13h-3ZM13 2h3v19h-3Zm5.5 8h3v11h-3Z',
   bars: 'M3 13q0-1 1-1h2q1 0 1 1v8H3ZM10 8q0-1 1-1h2q1 0 1 1v13h-4ZM17 3q0-1 1-1h2q1 0 1 1v18h-4Z',
+  bolt: 'M10 1h11l-7 9h6L6 23l4-10H4Z',
   play: 'M5 3.8a2 2 0 0 1 3-1.7l13 8.2a2 2 0 0 1 0 3.4L8 21.9a2 2 0 0 1-3-1.7Z',
   trash: 'M8 3h2V1h4v2h2l1 1h5v2H2V4h5Zm-4 5h16l-1 12q0 2-2 2H7q-2 0-2-2Z',
   trophy:
