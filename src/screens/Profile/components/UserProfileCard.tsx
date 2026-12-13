@@ -1,194 +1,204 @@
-import React from 'react';
-import { View, Text, TextInput, TouchableOpacity } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { UserAvatar } from '@/components/atoms';
-import { useTheme, hs, vs, ms } from '@/theme';
+import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 
-interface UserProfileCardProps {
-  displayName: string;
-  email: string;
-  photoUrl?: string | null;
-  isUpdatingPhoto?: boolean;
-  onChangePhoto?: () => void;
-  onDeletePhoto?: () => void;
-  onChangePassword?: () => void;
-}
+import { useTheme } from '@/theme';
+
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+import { UserAvatar } from '@/components/atoms/UserAvatar';
+
+import { SettingsPanel } from './SettingsPanel';
+
+type Props = {
+  readonly displayName: string;
+  readonly email: string;
+  readonly isUpdatingPhoto: boolean;
+  readonly onChangePassword: () => void;
+  readonly onChangePhoto: () => void;
+  readonly onDeletePhoto: () => void;
+  readonly photoUrl?: null | string;
+};
 
 export function UserProfileCard({
   displayName,
   email,
-  photoUrl,
-  isUpdatingPhoto = false,
+  isUpdatingPhoto,
+  onChangePassword,
   onChangePhoto,
   onDeletePhoto,
-  onChangePassword,
-}: UserProfileCardProps) {
-  const { layout } = useTheme();
-
+  photoUrl = undefined,
+}: Props) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
+  const canDelete = Boolean(photoUrl) && !isUpdatingPhoto;
   return (
-    <View
-      style={{
-        backgroundColor: '#FFFFFF',
-        borderColor: '#F0F2F5',
-        borderRadius: ms(16),
-        borderWidth: 1,
-        elevation: 1.5,
-        padding: ms(16),
-        shadowColor: '#000',
-        shadowOffset: { width: hs(0), height: vs(2) },
-        shadowOpacity: 0.05,
-        shadowRadius: 5,
-      }}
+    <SettingsPanel
+      description="Tên và ảnh đại diện của bạn hiển thị trên bảng xếp hạng trò chơi."
+      highlighted
+      icon="account"
+      title="Hồ sơ"
     >
-      {/* Title & Subtitle */}
-      <Text
-        style={{
-          color: '#000000',
-          fontSize: ms(22),
-          fontWeight: '700',
-          marginBottom: vs(2),
-        }}
+      <View
+        style={[
+          layout.itemsCenter,
+          { gap: 6, marginBottom: 14, paddingTop: 3 },
+        ]}
       >
-        Hồ sơ
-      </Text>
-      <Text
-        style={{
-          color: '#6B7280',
-          fontSize: ms(14),
-          marginBottom: vs(16),
-        }}
-      >
-        Tên và ảnh đại diện của bạn hiển thị trên bảng xếp hạng trò chơi.
-      </Text>
-
-      {/* Avatar Section */}
-      <View style={{ alignItems: 'center', marginBottom: vs(16) }}>
-        {/* Circular Avatar */}
-        <UserAvatar photoUrl={photoUrl} size={ms(88)} style={{ borderColor: '#E9D5FF', borderWidth: 1.5, marginBottom: vs(12) }} />
-
-        {/* Avatar Action Buttons */}
-        <View style={[layout.row, layout.itemsCenter]}>
+        <View
+          style={[
+            backgrounds.white,
+            {
+              borderColor: colors.blueBorder,
+              borderRadius: 64,
+              borderWidth: 2,
+              padding: 3,
+            },
+          ]}
+        >
+          <UserAvatar
+            backgroundColor={colors.blueTint}
+            photoUrl={photoUrl}
+            size={110}
+          />
+        </View>
+        <View
+          style={[
+            layout.row,
+            layout.itemsCenter,
+            layout.justifyCenter,
+            layout.wrap,
+            { gap: 8 },
+          ]}
+        >
           <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={onChangePhoto}
-            disabled={isUpdatingPhoto}
-            style={{
-              alignItems: 'center',
-              backgroundColor: '#FAF8F5',
-              borderColor: '#E5E7EB',
-              borderRadius: ms(8),
-              borderWidth: 1,
-              flexDirection: 'row',
-              paddingHorizontal: hs(12),
-              paddingVertical: vs(6),
+            accessibilityLabel="Đổi ảnh đại diện"
+            accessibilityRole="button"
+            accessibilityState={{
+              busy: isUpdatingPhoto,
+              disabled: isUpdatingPhoto,
             }}
+            disabled={isUpdatingPhoto}
+            onPress={onChangePhoto}
+            style={[
+              layout.row,
+              layout.itemsCenter,
+              layout.justifyCenter,
+              {
+                borderColor: colors.primary,
+                borderRadius: 10,
+                borderWidth: 1,
+                gap: 9,
+                minHeight: 38,
+                paddingHorizontal: 16,
+              },
+            ]}
           >
-            <Svg height="14" style={{ marginRight: hs(6) }} viewBox="0 0 24 24" width="14">
-              <Path
-                d="M12 15.2a3.2 3.2 0 100-6.4 3.2 3.2 0 000 6.4z"
-                fill="#374151"
-              />
-              <Path
-                d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"
-                fill="#374151"
-              />
-            </Svg>
-            <Text style={{ color: '#374151', fontSize: ms(14), fontWeight: '600' }}>
+            {isUpdatingPhoto ? (
+              <ActivityIndicator color={colors.primary} size="small" />
+            ) : (
+              <StudyIcon name="camera" size={19} />
+            )}
+            <Text
+              style={[fonts.weight_700, fonts.blueAccent, { fontSize: 15 }]}
+            >
               Đổi ảnh
             </Text>
           </TouchableOpacity>
-
-          {/* Delete Button */}
           <TouchableOpacity
-            activeOpacity={0.7}
+            accessibilityLabel="Xóa ảnh đại diện"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canDelete }}
+            disabled={!canDelete}
             onPress={onDeletePhoto}
-            disabled={isUpdatingPhoto || !photoUrl}
-            style={{
-              alignItems: 'center',
-              height: vs(32),
-              justifyContent: 'center',
-              marginLeft: hs(10),
-              width: hs(32),
-            }}
+            style={[
+              layout.itemsCenter,
+              layout.justifyCenter,
+              backgrounds.redTint,
+              {
+                borderColor: colors.redBorder,
+                borderRadius: 10,
+                borderWidth: 1,
+                minHeight: 38,
+                width: 48,
+              },
+              !canDelete && { opacity: 0.45 },
+            ]}
           >
-            <Svg height="16" viewBox="0 0 24 24" width="16">
-              <Path
-                d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"
-                fill="#EF4444"
-              />
-            </Svg>
+            <StudyIcon color={colors.streakRed} name="trash" size={19} />
           </TouchableOpacity>
         </View>
-
-        {/* File format hint */}
         <Text
-          style={{
-            color: '#9CA3AF',
-            fontSize: ms(12),
-            marginTop: vs(8),
-            textAlign: 'center',
-          }}
+          style={[
+            fonts.alignCenter,
+            fonts.inkMuted,
+            { fontSize: 12, lineHeight: 16 },
+          ]}
         >
           JPG, PNG hoặc WebP. Ảnh sẽ được cắt vuông tự động.
         </Text>
       </View>
-
-      {[
-        { label: 'Tên hiển thị', value: displayName },
-        { label: 'Email', value: email },
-      ].map(({ label, value }) => (
-        <View key={label} style={{ marginBottom: vs(12) }}>
-          <Text style={{ color: '#000000', fontSize: ms(16), fontWeight: '600', marginBottom: vs(6) }}>
-            {label}
-          </Text>
-          <TextInput
-            accessibilityLabel={label}
-            accessibilityState={{ disabled: true }}
-            editable={false}
-            style={{
-              backgroundColor: '#F9FAFB',
-              borderColor: '#E5E7EB',
-              borderRadius: ms(8),
-              borderWidth: 1,
-              color: '#4B5563',
-              fontSize: ms(14),
-              paddingHorizontal: hs(12),
-              paddingVertical: vs(9),
-            }}
-            value={value}
-          />
-        </View>
-      ))}
-
-      {/* Bottom Actions Row */}
-      <View style={[layout.row, { columnGap: hs(10) }]}>
-        {/* Change Password Button */}
+      <View style={{ gap: 11 }}>
+        {[
+          { label: 'Tên hiển thị', value: displayName },
+          { label: 'Email', value: maskedEmail(email) },
+        ].map(({ label, value }) => (
+          <View key={label} style={{ gap: 4 }}>
+            <Text
+              style={[
+                fonts.inkNavy,
+                fonts.weight_700,
+                { fontSize: 15, lineHeight: 19 },
+              ]}
+            >
+              {label}
+            </Text>
+            <View
+              style={[
+                layout.justifyCenter,
+                backgrounds.primaryLight,
+                {
+                  borderColor: colors.fieldBorder,
+                  borderRadius: 9,
+                  borderWidth: 1,
+                  minHeight: 37,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                },
+              ]}
+            >
+              <Text style={[fonts.inkNavy, { fontSize: 15, lineHeight: 20 }]}>
+                {value}
+              </Text>
+            </View>
+          </View>
+        ))}
         <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={onChangePassword}
           accessibilityRole="button"
-          style={{
-            alignItems: 'center',
-            backgroundColor: '#FAF8F5',
-            borderColor: '#E5E7EB',
-            borderRadius: ms(8),
-            borderWidth: 1,
-            flexDirection: 'row',
-            paddingHorizontal: hs(16),
-            paddingVertical: vs(10),
-          }}
+          onPress={onChangePassword}
+          style={[
+            layout.row,
+            layout.itemsCenter,
+            backgrounds.blueTint,
+            { borderRadius: 9, gap: 12, minHeight: 43, paddingHorizontal: 14 },
+          ]}
         >
-          <Svg height="14" style={{ marginRight: hs(6) }} viewBox="0 0 24 24" width="14">
-            <Path
-              d="M12.65 10A5.99 5.99 0 007 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 005.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"
-              fill="#4B5563"
-            />
-          </Svg>
-          <Text style={{ color: '#000000', fontSize: ms(14), fontWeight: '700' }}>
+          <StudyIcon name="key" size={21} />
+          <Text
+            style={[
+              layout.flex_1,
+              fonts.inkNavy,
+              fonts.weight_700,
+              { fontSize: 15 },
+            ]}
+          >
             Đổi mật khẩu
           </Text>
+          <StudyIcon color={colors.primaryAction} name="chevron" size={16} />
         </TouchableOpacity>
       </View>
-    </View>
+    </SettingsPanel>
   );
+}
+
+function maskedEmail(email: string) {
+  const at = email.lastIndexOf('@');
+  if (at < 1) return '—';
+  return email[0] + '***' + email.slice(at);
 }

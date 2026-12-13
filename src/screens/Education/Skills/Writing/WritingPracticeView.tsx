@@ -1,4 +1,5 @@
 // @refresh reset
+import { PinyinHint } from '../../components/PinyinHint';
 import {
   readLearningDraft,
   clearLearningDraft,
@@ -313,16 +314,18 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <PracticeNumber index={currentIndex + 1} />
             <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-              <Text
-                style={{
-                  fontSize: ms(22),
-                  fontWeight: '700',
-                  color: colors.inkNavy,
-                  textAlign: 'center',
-                }}
-              >
-                {currentWord.pinyin}
-              </Text>
+              <PinyinHint key={currentWord.id}>
+                <Text
+                  style={{
+                    fontSize: ms(22),
+                    fontWeight: '700',
+                    color: colors.inkNavy,
+                    textAlign: 'center',
+                  }}
+                >
+                  {currentWord.pinyin}
+                </Text>
+              </PinyinHint>
               <Text
                 style={{
                   fontSize: ms(16),

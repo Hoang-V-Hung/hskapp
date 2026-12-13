@@ -1,4 +1,5 @@
 // @refresh reset
+import { PinyinHint } from '../../components/PinyinHint';
 import IconButton from '@/components/atoms/IconButton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -482,15 +483,17 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
                 )}
               />
             </View>
-            <Text
-              style={{
-                fontSize: ms(16),
-                color: colors.inkNavy,
-                marginBottom: vs(4),
-              }}
-            >
-              {currentQ.pinyin}
-            </Text>
+            <PinyinHint key={currentQ.id}>
+              <Text
+                style={{
+                  fontSize: ms(16),
+                  color: colors.inkNavy,
+                  marginBottom: vs(4),
+                }}
+              >
+                {currentQ.pinyin}
+              </Text>
+            </PinyinHint>
             <Text
               style={{
                 fontSize: ms(14),

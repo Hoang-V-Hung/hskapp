@@ -33,6 +33,7 @@ const baseColorsLight = {
   orangeSoft: '#FFDCBA',
   outline: '#9CAAC3',
   panelBorder: '#DBE6F2',
+  popupShade: 'rgba(9, 22, 49, 0.29)',
   practiceTrack: '#DFE5EC',
   primary: '#0787E5',
   primaryAction: '#203F80',
@@ -69,6 +70,8 @@ const baseColorsLight = {
   purple50: '#1B1A23',
   purple500: '#44427D',
   red500: '#C13333',
+  redBorder: '#FFB6AD',
+  redTint: '#FFF4F2',
   skeleton: '#A1A1A1',
 } as const;
 

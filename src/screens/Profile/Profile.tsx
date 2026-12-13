@@ -1,42 +1,77 @@
-// @refresh reset
-import type { RootScreenProps } from '@/navigation/types';
+import type { ChangePasswordDto } from '@/services/auth/types';
+import type { PickedAvatar } from '@/services/files/api';
 
-import React, { useRef, useState } from 'react';
 import { useScrollToTop } from '@react-navigation/native';
+import { useRef, useState } from 'react';
 import {
-  ScrollView,
+  ActivityIndicator,
+  Animated,
+  type ScrollView,
   Text,
   TouchableOpacity,
+  useAnimatedValue,
   View,
 } from 'react-native';
-import { AppAlert } from '@/services/feedback/appAlert';
-import Svg, { Path } from 'react-native-svg';
 
-import { UserProfileCard } from './components/UserProfileCard';
-import { ChangePasswordModal } from './components/ChangePasswordModal';
-import { DisplaySettingsCard } from './components/DisplaySettingsCard';
-import { PrivacySettingsCard } from './components/PrivacySettingsCard';
-import { HskLevelSettingsCard } from './components/HskLevelSettingsCard';
-import { SafeScreen } from '@/components/templates';
-import { ScreenHeader } from '@/components/molecules';
+import { useProfilePreference } from '@/hooks/useProfilePreference';
 import { Paths } from '@/navigation/paths';
-import { useTheme, hs, vs, ms } from '@/theme';
-import { filesApi } from '@/services/files/api';
-import type { PickedAvatar } from '@/services/files/api';
-import type { ChangePasswordDto } from '@/services/auth/types';
-import { getAuthSessionVersion } from '@/services/storage';
+import type { RootScreenProps } from '@/navigation/types';
+import { useTheme } from '@/theme';
+
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+import ConfirmationDialog from '@/components/molecules/ConfirmationDialog';
+import { AccountHeader } from '@/components/molecules/IllustratedTabHeader';
+import { SafeScreen } from '@/components/templates';
 
 import {
+  useChangePassword,
   useLogout,
   useProfile,
   useUpdateProfile,
   useUpdateStudyGoals,
-  useChangePassword,
 } from '@/services/auth/useAuth';
+import { AppAlert } from '@/services/feedback/appAlert';
+import { filesApi } from '@/services/files/api';
+import { getAuthSessionVersion } from '@/services/storage';
 
-export function ProfileContent({ onLogout }: { onLogout?: () => void }) {
-  const { colors } = useTheme();
+import { ChangePasswordModal } from './components/ChangePasswordModal';
+import { DisplaySettingsCard } from './components/DisplaySettingsCard';
+import { HskLevelSettingsCard } from './components/HskLevelSettingsCard';
+import { PrivacySettingsCard } from './components/PrivacySettingsCard';
+import { UserProfileCard } from './components/UserProfileCard';
+
+const sectionGap = 13;
+const compactHeader = { end: 145, height: 58, start: 90 };
+
+export default function Profile({
+  navigation,
+}: RootScreenProps<Paths.Profile>) {
+  const { backgrounds } = useTheme();
+  return (
+    <SafeScreen style={backgrounds.white}>
+      <ProfileContent
+        onLogout={() => {
+          navigation.navigate(Paths.Login);
+        }}
+      />
+    </SafeScreen>
+  );
+}
+
+export function ProfileContent({
+  onLogout = undefined,
+}: {
+  readonly onLogout?: () => void;
+}) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
   const scroll = useRef<ScrollView>(null);
+  const offset = useAnimatedValue(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const compactHeaderY = offset.interpolate({
+    extrapolate: 'clamp',
+    inputRange: [compactHeader.start, compactHeader.end],
+    outputRange: [-compactHeader.height, 0],
+  });
   useScrollToTop(scroll);
   const { data: profile } = useProfile();
   const updateProfileMutation = useUpdateProfile();
@@ -44,39 +79,49 @@ export function ProfileContent({ onLogout }: { onLogout?: () => void }) {
   const logoutMutation = useLogout();
   const changePasswordMutation = useChangePassword();
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showLogout, setShowLogout] = useState(false);
   const [isUpdatingPhoto, setIsUpdatingPhoto] = useState(false);
-  const photoBusy = React.useRef(false);
-  const hskBusy = React.useRef(false);
-  
-  const displayName = profile?.fullName || profile?.username || 'Người dùng';
-  const email = profile?.email || '';
-  const [currentHskLevel, setCurrentHskLevel] = useState(profile?.currentHskLevel || 1);
-  const [showPinyin, setShowPinyin] = useState(true);
-  const [anonymousActivity, setAnonymousActivity] = useState(true);
+  const photoBusy = useRef(false);
+  const hskBusy = useRef(false);
 
-  // Sync state when profile data loads
-  React.useEffect(() => {
-    if (profile) {
-      setCurrentHskLevel(profile.currentHskLevel || 1);
-    }
-  }, [profile]);
+  const displayName =
+    [profile?.fullName?.trim(), profile?.username?.trim()].find(Boolean) ??
+    'Người dùng';
+  const email = profile?.email ?? '';
+  const currentHskLevel = profile?.currentHskLevel ?? 1;
+  const [showPinyin, setShowPinyin] = useProfilePreference(
+    profile?.id,
+    'showPinyin',
+  );
+  const [anonymousActivity, setAnonymousActivity] = useProfilePreference(
+    profile?.id,
+    'anonymousActivity',
+  );
 
   const handleChangeHskLevel = (newLevel: number) => {
     if (hskBusy.current || newLevel === currentHskLevel) return;
     hskBusy.current = true;
-    const previousLevel = currentHskLevel;
+
     updateStudyGoalsMutation.mutate(
       { currentHskLevel: newLevel },
       {
-        onSuccess: (updated) => {
-          setCurrentHskLevel(updated.currentHskLevel ?? previousLevel);
-          AppAlert.success('Thành công', `Đã cập nhật trình độ học sang HSK ${newLevel}!`);
-        },
         onError: (error) => {
-          setCurrentHskLevel(previousLevel);
-          AppAlert.error('Lỗi', error instanceof Error ? error.message : 'Không thể cập nhật trình độ HSK. Vui lòng thử lại sau.');
+          AppAlert.error(
+            'Lỗi',
+            error instanceof Error
+              ? error.message
+              : 'Không thể cập nhật trình độ HSK. Vui lòng thử lại sau.',
+          );
         },
-        onSettled: () => { hskBusy.current = false; },
+        onSettled: () => {
+          hskBusy.current = false;
+        },
+        onSuccess: (updated) => {
+          AppAlert.success(
+            'Thành công',
+            `Đã cập nhật trình độ học sang HSK ${updated.currentHskLevel ?? newLevel}!`,
+          );
+        },
       },
     );
   };
@@ -86,7 +131,7 @@ export function ProfileContent({ onLogout }: { onLogout?: () => void }) {
     photoBusy.current = true;
     setIsUpdatingPhoto(true);
     const version = getAuthSessionVersion();
-    let image: PickedAvatar | null = null;
+    let image: null | PickedAvatar | undefined;
     try {
       image = await filesApi.pickAvatar();
       if (!image || version !== getAuthSessionVersion()) return;
@@ -94,7 +139,11 @@ export function ProfileContent({ onLogout }: { onLogout?: () => void }) {
       if (version !== getAuthSessionVersion()) return;
       await updateProfileMutation.mutateAsync({ photo: { id: uploaded.id } });
     } catch (error) {
-      if (version === getAuthSessionVersion()) AppAlert.error('Không thể đổi ảnh', error instanceof Error ? error.message : 'Vui lòng thử lại sau.');
+      if (version === getAuthSessionVersion())
+        AppAlert.error(
+          'Không thể đổi ảnh',
+          error instanceof Error ? error.message : 'Vui lòng thử lại sau.',
+        );
     } finally {
       if (image) filesApi.releaseAvatar(image.uri);
       photoBusy.current = false;
@@ -103,13 +152,30 @@ export function ProfileContent({ onLogout }: { onLogout?: () => void }) {
   };
 
   const handleDeletePhoto = () => {
-    if (isUpdatingPhoto || updateProfileMutation.isPending || !profile?.photo) return;
-    updateProfileMutation.mutate({ photo: null }, {
-      onError: () => AppAlert.error('Không thể xóa ảnh', 'Vui lòng kiểm tra kết nối và thử lại.'),
-    });
+    if (isUpdatingPhoto || updateProfileMutation.isPending || !profile?.photo)
+      return;
+    updateProfileMutation.mutate(
+      // The profile API requires an explicit null to remove the uploaded photo.
+      // eslint-disable-next-line unicorn/no-null
+      { photo: null },
+      {
+        onError: () => {
+          AppAlert.error(
+            'Không thể xóa ảnh',
+            'Vui lòng kiểm tra kết nối và thử lại.',
+          );
+        },
+      },
+    );
   };
 
-  const handleLogout = () => {
+  const closeLogout = () => {
+    setShowLogout(false);
+  };
+
+  const confirmLogout = () => {
+    closeLogout();
+    if (logoutMutation.isPending) return;
     logoutMutation.mutate(undefined, {
       onSettled: () => {
         onLogout?.();
@@ -120,198 +186,179 @@ export function ProfileContent({ onLogout }: { onLogout?: () => void }) {
   const handleChangePassword = async (dto: ChangePasswordDto) => {
     await changePasswordMutation.mutateAsync(dto);
     setShowChangePassword(false);
-    AppAlert.success('Đổi mật khẩu thành công', 'Mật khẩu đã được cập nhật. Hãy dùng mật khẩu mới cho lần đăng nhập tiếp theo.');
+    AppAlert.success(
+      'Đổi mật khẩu thành công',
+      'Mật khẩu đã được cập nhật. Hãy dùng mật khẩu mới cho lần đăng nhập tiếp theo.',
+    );
   };
 
   return (
-    <ScrollView
-      ref={scroll}
-      contentContainerStyle={{ paddingBottom: vs(24) }}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* ================= HEADER ================= */}
-      <ScreenHeader variant="page" title="Tài khoản người dùng" subtitle="Thông tin tài khoản, cài đặt & cập nhật thông tin" />
-
-      {/* ================= CARD 1: HỒ SƠ ================= */}
-      <View style={{ paddingHorizontal: hs(16), marginBottom: vs(16) }}>
-        <UserProfileCard
-          displayName={displayName}
-          email={email}
-          photoUrl={profile?.photo?.path}
-          isUpdatingPhoto={isUpdatingPhoto || updateProfileMutation.isPending}
-          onChangePhoto={handleChangePhoto}
-          onDeletePhoto={handleDeletePhoto}
-          onChangePassword={() => setShowChangePassword(true)}
-        />
-      </View>
-
-      {/* ================= CARD 1.5: TRÌNH ĐỘ HSK ================= */}
-      <View style={{ paddingHorizontal: hs(16), marginBottom: vs(16) }}>
-        <HskLevelSettingsCard 
-          currentLevel={currentHskLevel}
-          isSaving={updateStudyGoalsMutation.isPending}
-          onLevelChange={handleChangeHskLevel}
-        />
-      </View>
-
-
-      {/* ================= CARD 2: HIỂN THỊ KHI HỌC ================= */}
-      <View style={{ paddingHorizontal: hs(16), marginBottom: vs(16) }}>
-        <DisplaySettingsCard
-          setShowPinyin={setShowPinyin}
-          showPinyin={showPinyin}
-        />
-      </View>
-
-      {/* ================= CARD 3: QUYỀN RIÊNG TƯ ================= */}
-      <View style={{ paddingHorizontal: hs(16), marginBottom: vs(20) }}>
-        <PrivacySettingsCard
-          anonymousActivity={anonymousActivity}
-          setAnonymousActivity={setAnonymousActivity}
-        />
-      </View>
-
-      {/* ================= LOGOUT ACTION BUTTON ================= */}
-      <View style={{ alignItems: 'center', marginBottom: vs(16) }}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          delayPressIn={0}
-          onPress={handleLogout}
-          style={{
-            alignItems: 'center',
-            backgroundColor: colors.primaryAction,
-            borderRadius: ms(24),
-            flexDirection: 'row',
-            justifyContent: 'center',
-            paddingHorizontal: hs(28),
-            paddingVertical: vs(12),
-          }}
+    <View style={[layout.flex_1, backgrounds.white, { overflow: 'hidden' }]}>
+      <Animated.ScrollView
+        contentContainerStyle={layout.itemsCenter}
+        onLayout={({ nativeEvent }) => {
+          setViewportHeight(nativeEvent.layout.height);
+        }}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: offset } } }],
+          { useNativeDriver: true },
+        )}
+        ref={scroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        style={backgrounds.white}
+      >
+        <AccountHeader page="profile" />
+        <View
+          style={[
+            layout.fullWidth,
+            { gap: sectionGap, maxWidth: 540, paddingHorizontal: 12 },
+          ]}
         >
-          <Svg height="18" style={{ marginRight: hs(8) }} viewBox="0 0 24 24" width="18">
-            <Path
-              d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"
-              fill="#FFFFFF"
-            />
-          </Svg>
           <Text
+            style={[
+              fonts.inkMuted,
+              { fontSize: 14, lineHeight: 20, paddingHorizontal: 8 },
+            ]}
+          >
+            Quản lý hồ sơ và tùy chọn học tập của bạn.
+          </Text>
+          <UserProfileCard
+            displayName={displayName}
+            email={email}
+            isUpdatingPhoto={isUpdatingPhoto || updateProfileMutation.isPending}
+            onChangePassword={() => {
+              setShowChangePassword(true);
+            }}
+            onChangePhoto={() => {
+              void handleChangePhoto();
+            }}
+            onDeletePhoto={handleDeletePhoto}
+            photoUrl={profile?.photo?.path}
+          />
+          {/* At the end of the scroll, the HSK selector sits just under the compact title. */}
+          <View
             style={{
-              color: '#FFFFFF',
-              fontSize: ms(14),
-              fontWeight: '700',
+              gap: sectionGap,
+              minHeight: Math.max(
+                0,
+                viewportHeight - compactHeader.height - sectionGap,
+              ),
             }}
           >
-            Đăng xuất
-          </Text>
-        </TouchableOpacity>
-      </View>
-      {showChangePassword && (
-        <ChangePasswordModal
-          isSaving={changePasswordMutation.isPending}
-          onClose={() => setShowChangePassword(false)}
-          onSubmit={handleChangePassword}
-        />
-      )}
-    </ScrollView>
-  );
-}
-
-function Profile({ navigation }: RootScreenProps<Paths.Profile>) {
-  const { colors, layout } = useTheme();
-
-  return (
-    <SafeScreen style={{ backgroundColor: '#FFFFFF' }}>
-      <View style={[layout.flex_1, { backgroundColor: '#FFFFFF' }]}>
-        <ProfileContent onLogout={() => navigation.navigate(Paths.Login)} />
-
-        {/* ================= BOTTOM TAB NAVIGATION ================= */}
-        <View
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderTopColor: '#EEEEEE',
-            borderTopWidth: 1,
-            flexDirection: 'row',
-            justifyContent: 'space-around',
-            paddingBottom: vs(8),
-            paddingTop: vs(8),
-          }}
-        >
-          {/* Tab 1: Home */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            delayPressIn={0}
-            onPress={() => navigation.navigate(Paths.Home)}
-            style={{ alignItems: 'center', flex: 1, paddingVertical: vs(4) }}
-          >
-            <Svg height="22" viewBox="0 0 24 24" width="22">
-              <Path
-                d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"
-                fill="#9E9E9E"
-              />
-            </Svg>
-          </TouchableOpacity>
-
-          {/* Tab 2: Học tập */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            delayPressIn={0}
-            onPress={() => navigation.navigate(Paths.Learn)}
-            style={{ alignItems: 'center', flex: 1, paddingVertical: vs(4) }}
-          >
-            <Svg height="22" viewBox="0 0 24 24" width="22">
-              <Path
-                d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm0 13.5l-6-3.27V17c0 3.31 2.69 6 6 6s6-2.69 6-6v-3.77l-6 3.27z"
-                fill="#9E9E9E"
-              />
-            </Svg>
-          </TouchableOpacity>
-
-          {/* Tab 3: Game */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            delayPressIn={0}
-            onPress={() => navigation.navigate(Paths.Game)}
-            style={{ alignItems: 'center', flex: 1, paddingVertical: vs(4) }}
-          >
-            <Svg height="22" viewBox="0 0 24 24" width="22">
-              <Path
-                d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 9 18.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"
-                fill="#9E9E9E"
-              />
-            </Svg>
-          </TouchableOpacity>
-
-          {/* Tab 4: Thống kê */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            delayPressIn={0}
-            onPress={() => navigation.navigate(Paths.Statistics)}
-            style={{ alignItems: 'center', flex: 1, paddingVertical: vs(4) }}
-          >
-            <Svg height="22" viewBox="0 0 24 24" width="22">
-              <Path
-                d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"
-                fill="#9E9E9E"
-              />
-            </Svg>
-          </TouchableOpacity>
-
-          {/* Tab 5: Settings / Profile */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            delayPressIn={0}
-            style={{ alignItems: 'center', flex: 1, paddingVertical: vs(4) }}
-          >
-            <Svg height="22" viewBox="0 0 24 24" width="22">
-              <Path
-                d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"
-                fill={colors.primary}
-              />
-            </Svg>
-          </TouchableOpacity>
+            <HskLevelSettingsCard
+              currentLevel={currentHskLevel}
+              isSaving={updateStudyGoalsMutation.isPending}
+              onLevelChange={handleChangeHskLevel}
+            />
+            <DisplaySettingsCard
+              setShowPinyin={setShowPinyin}
+              showPinyin={showPinyin}
+            />
+            <PrivacySettingsCard
+              anonymousActivity={anonymousActivity}
+              setAnonymousActivity={setAnonymousActivity}
+            />
+            <View
+              style={[
+                layout.justifyCenter,
+                { flexGrow: 1, paddingBottom: 24, paddingTop: 11 },
+              ]}
+            >
+              <TouchableOpacity
+                accessibilityLabel="Đăng xuất"
+                accessibilityRole="button"
+                accessibilityState={{
+                  busy: logoutMutation.isPending,
+                  disabled: logoutMutation.isPending,
+                }}
+                disabled={logoutMutation.isPending}
+                onPress={() => {
+                  setShowLogout(true);
+                }}
+                style={[
+                  layout.fullWidth,
+                  layout.row,
+                  layout.itemsCenter,
+                  layout.justifyCenter,
+                  backgrounds.primaryAction,
+                  {
+                    borderRadius: 15,
+                    gap: 10,
+                    minHeight: 50,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                  },
+                ]}
+              >
+                {logoutMutation.isPending ? (
+                  <ActivityIndicator color={colors.white} size="small" />
+                ) : (
+                  <StudyIcon color={colors.white} name="logout" size={21} />
+                )}
+                <Text style={[fonts.white, fonts.weight_700, fonts.size_16]}>
+                  Đăng xuất
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
-      </View>
-    </SafeScreen>
+        {showChangePassword ? (
+          <ChangePasswordModal
+            isSaving={changePasswordMutation.isPending}
+            onClose={() => {
+              setShowChangePassword(false);
+            }}
+            onSubmit={handleChangePassword}
+          />
+        ) : undefined}
+      </Animated.ScrollView>
+      {showLogout ? (
+        <ConfirmationDialog
+          buttons={[
+            { onPress: closeLogout, secondary: true, text: 'Hủy' },
+            { onPress: confirmLogout, text: 'Đăng xuất' },
+          ]}
+          message="Bạn sẽ cần đăng nhập lại để tiếp tục học trên thiết bị này."
+          onClose={closeLogout}
+          title="Đăng xuất khỏi tài khoản?"
+          visible
+        />
+      ) : undefined}
+      <Animated.View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          layout.absolute,
+          layout.top0,
+          layout.fullWidth,
+          layout.justifyCenter,
+          backgrounds.white,
+          {
+            height: compactHeader.height,
+            transform: [{ translateY: compactHeaderY }],
+          },
+        ]}
+      >
+        <Text
+          adjustsFontSizeToFit
+          numberOfLines={1}
+          style={[
+            layout.fullWidth,
+            fonts.inkNavy,
+            fonts.weight_800,
+            {
+              alignSelf: 'center',
+              fontSize: 24,
+              letterSpacing: -0.5,
+              maxWidth: 540,
+              paddingHorizontal: 20,
+            },
+          ]}
+        >
+          Tài khoản người dùng
+        </Text>
+      </Animated.View>
+    </View>
   );
 }
-
-export default Profile;

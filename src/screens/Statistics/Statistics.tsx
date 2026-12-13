@@ -3,6 +3,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+import { AccountHeader } from '@/components/molecules/IllustratedTabHeader';
 import { SafeScreen } from '@/components/templates';
 
 import {
@@ -46,44 +47,23 @@ export function StatisticsContent() {
         contentContainerStyle={[layout.itemsCenter, { paddingBottom: 26 }]}
         showsVerticalScrollIndicator={false}
       >
+        <AccountHeader page="statistics" />
         <View
           style={[
             layout.fullWidth,
-            {
-              gap: 12,
-              maxWidth: 560,
-              paddingHorizontal: 16,
-              paddingTop: 12,
-            },
+            { gap: 12, maxWidth: 540, paddingHorizontal: 16 },
             compact && { paddingHorizontal: 12 },
           ]}
         >
-          <View style={{ gap: 5, marginBottom: 3, paddingHorizontal: 4 }}>
-            <Text
-              accessibilityRole="header"
-              style={[
-                fonts.inkNavy,
-                fonts.weight_800,
-                {
-                  fontSize: 27,
-                  letterSpacing: -0.6,
-                  lineHeight: 34,
-                },
-                compact && fonts.size_24,
-              ]}
-            >
-              Thống kê học tập
-            </Text>
-            <Text
-              style={[
-                fonts.inkMuted,
-                { fontSize: 14, lineHeight: 20 },
-                compact && fonts.size_12,
-              ]}
-            >
-              Toàn bộ hành trình học của bạn, tính đến hôm nay.
-            </Text>
-          </View>
+          <Text
+            style={[
+              fonts.inkMuted,
+              { fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
+              compact && fonts.size_12,
+            ]}
+          >
+            Toàn bộ hành trình học của bạn, tính đến hôm nay.
+          </Text>
           <LearningTimeCard
             data={data}
             dataStatus={dataStatus}

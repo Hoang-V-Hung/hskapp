@@ -4,6 +4,8 @@ import { createMMKV } from 'react-native-mmkv';
 
 import { ThemeProvider } from '@/theme';
 
+import { authStorage } from '@/services/storage';
+
 import { HomeContent } from './Home';
 
 const mockCheckIn = jest.fn();
@@ -20,6 +22,9 @@ jest.mock('@react-navigation/native', () => ({
   useScrollToTop: jest.fn(),
 }));
 jest.mock('@/services/storage', () => ({
+  ...jest.requireActual<typeof import('@/services/storage')>(
+    '@/services/storage',
+  ),
   getLastCheckInDate: () => undefined,
   subscribeAuthSession: jest.fn(),
 }));
@@ -109,6 +114,7 @@ function showHome(hasLessons = true) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockCheckedIn = false;
+  authStorage.clearAll();
 });
 
 test('shows account data and opens the corresponding profile, statistics and ranking', () => {
@@ -166,4 +172,15 @@ test('keeps the confirmed check-in and weekly streak visible', () => {
   expect(screen.getByText('Đã điểm danh hôm nay')).toBeDisabled();
   fireEvent.press(screen.getByText('Kỷ lục: 9 ngày'));
   expect(switchTab).toHaveBeenCalledWith('stats');
+});
+
+test('masks only the current account in the local leaderboard when the privacy switch is enabled', () => {
+  showHome();
+  expect(screen.getByText('Ẩn danh')).toBeTruthy();
+  expect(screen.getByText('Chào Mai!')).toBeTruthy();
+  screen.unmount();
+  authStorage.set('profile.2.anonymousActivity', false);
+  showHome();
+  expect(screen.queryByText('Ẩn danh')).toBeNull();
+  expect(screen.getAllByText('Mai').length).toBeGreaterThan(0);
 });

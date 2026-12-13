@@ -1,12 +1,7 @@
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import { useStudyLayout } from '@/hooks/useStudyLayout';
 import { useTheme } from '@/theme';
 
 import { StudyIcon } from '@/components/atoms/StudyIcon';
@@ -17,9 +12,6 @@ type GradientProps = {
   readonly start?: string;
   readonly waves?: boolean;
 };
-
-const compactWidth = 360;
-const tallRatio = 1.88;
 
 export function LearningBackHeader({
   onBack,
@@ -195,12 +187,4 @@ export function StudyGradient({
   );
 }
 
-export function useStudyLayout() {
-  const { fontScale, height, width } = useWindowDimensions();
-  return {
-    compact: width < compactWidth,
-    fontScale,
-    tall: height / width > tallRatio,
-    width,
-  };
-}
+export { useStudyLayout } from '@/hooks/useStudyLayout';

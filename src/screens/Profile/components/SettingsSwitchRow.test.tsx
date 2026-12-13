@@ -1,14 +1,11 @@
-import React from 'react';
-import { StyleSheet, Switch } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet, Switch } from 'react-native';
+import { createMMKV } from 'react-native-mmkv';
+
+import { ThemeProvider } from '@/theme';
+
 import { DisplaySettingsCard } from './DisplaySettingsCard';
 import { PrivacySettingsCard } from './PrivacySettingsCard';
-
-jest.mock('@/theme', () => ({
-  hs: (value: number) => value,
-  ms: (value: number) => value,
-  vs: (value: number) => value,
-}));
 
 test('settings labels can wrap in the remaining space while reserving room for both switches', () => {
   const setAnonymousActivity = jest.fn();
@@ -18,13 +15,13 @@ test('settings labels can wrap in the remaining space while reserving room for b
     'Hiện pinyin trong bài học',
   ];
   render(
-    <>
+    <ThemeProvider storage={createMMKV()}>
       <PrivacySettingsCard
         anonymousActivity
         setAnonymousActivity={setAnonymousActivity}
       />
-      <DisplaySettingsCard showPinyin setShowPinyin={setShowPinyin} />
-    </>,
+      <DisplaySettingsCard setShowPinyin={setShowPinyin} showPinyin />
+    </ThemeProvider>,
   );
   for (const label of labels) {
     const text = screen.getByText(label);

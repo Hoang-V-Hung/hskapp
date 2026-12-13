@@ -1,4 +1,5 @@
 // @refresh reset
+import { PinyinHint } from '../../components/PinyinHint';
 import {
   readLearningDraft,
   clearLearningDraft,
@@ -175,12 +176,14 @@ function ReadingExample({
       </View>
       <Text style={[fonts.inkNavy, fonts.size_16]}>{example.sentence}</Text>
       {example.pinyin ? (
-        <Text
-          accessibilityLabel={`Pinyin: ${example.pinyin}`}
-          style={fonts.inkMuted}
-        >
-          {example.pinyin}
-        </Text>
+        <PinyinHint key={example.sentence}>
+          <Text
+            accessibilityLabel={`Pinyin: ${example.pinyin}`}
+            style={fonts.inkMuted}
+          >
+            {example.pinyin}
+          </Text>
+        </PinyinHint>
       ) : undefined}
     </View>
   );
@@ -288,12 +291,14 @@ const ReadingQuestionCard = React.memo(function ReadingQuestionCard({
         </Text>
       ) : undefined}
       {question.pinyin ? (
-        <Text
-          accessibilityLabel={`Pinyin: ${question.pinyin}`}
-          style={[fonts.inkMuted, { fontSize: 15 }]}
-        >
-          {question.pinyin}
-        </Text>
+        <PinyinHint key={question.id}>
+          <Text
+            accessibilityLabel={`Pinyin: ${question.pinyin}`}
+            style={[fonts.inkMuted, { fontSize: 15 }]}
+          >
+            {question.pinyin}
+          </Text>
+        </PinyinHint>
       ) : undefined}
       {question.imageUrl ? (
         <ReadingPracticeImage

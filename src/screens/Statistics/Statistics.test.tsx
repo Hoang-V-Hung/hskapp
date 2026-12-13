@@ -64,11 +64,11 @@ test('keeps the statistics header below the status bar without padding the tab b
     'left',
     'right',
   ]);
-  expect(screen.getByText('Thống kê học tập')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Thống kê học tập' })).toBeTruthy();
   expect(
     screen.getAllByRole('header').map((header) => header.children[0]),
   ).toEqual([
-    'Thống kê học tập',
+    'Thống kê\nhọc tập',
     'Thời gian học',
     '7 ngày gần nhất',
     'Thời gian theo hoạt động',
