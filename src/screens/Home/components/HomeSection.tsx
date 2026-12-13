@@ -70,7 +70,7 @@ export function HomeSection({
             accessibilityRole="button"
             hitSlop={6}
             onPress={onPress}
-            style={[layout.row, layout.itemsCenter, { gap: 4, minHeight: 32 }]}
+            style={[layout.justifyCenter, { minHeight: 32 }]}
           >
             <Text
               style={[
@@ -82,7 +82,6 @@ export function HomeSection({
             >
               {action}
             </Text>
-            <HomeIcon color={colors.primaryAction} name="arrow" size={15} />
           </TouchableOpacity>
         ) : undefined}
       </View>

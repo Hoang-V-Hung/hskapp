@@ -2,6 +2,7 @@ import type { PkMatch, PkMatchingState } from '@/services/game/pkMatchmaking';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -21,6 +22,10 @@ const mockReady = jest.fn();
 const mockConfirm = jest.fn();
 let mockState: PkMatchingState;
 let mockPartial = false;
+let mockHskLevel = 1;
+const sampleNames = ['Ân', 'Mai', 'Vân', 'Phương'];
+let mockNames = sampleNames;
+let mockOwnRank: number | undefined;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual<typeof import('@react-navigation/native')>(
@@ -28,6 +33,9 @@ jest.mock('@react-navigation/native', () => ({
   ),
   useFocusEffect: jest.fn(),
   useIsFocused: () => true,
+}));
+jest.mock('@/navigation/useReducedMotion', () => ({
+  useReducedMotion: () => true,
 }));
 jest.mock('@/navigation/tabLeaveGuard', () => ({
   useTabLeaveGuard: jest.fn(),
@@ -38,7 +46,7 @@ jest.mock('@/hooks/useStudyTimer', () => ({
 jest.mock('@/services/auth/useAuth', () => ({
   AUTH_QUERY_KEYS: { profile: ['profile'] },
   useProfile: () => ({
-    data: { currentHskLevel: 1, fullName: 'Mai', id: 1, level: 2 },
+    data: { currentHskLevel: mockHskLevel, fullName: 'Mai', id: 1, level: 2 },
   }),
 }));
 jest.mock('@/services/feedback/appAlert', () => ({
@@ -57,14 +65,15 @@ jest.mock('@/services/leaderboard', () => ({
   useExperienceLeaderboard: () => ({
     data: {
       hasAuthoritativeRanks: !mockPartial,
-      isComplete: !mockPartial,
-      leaderboard: ['Ân', 'Mai', 'Vân', 'Phương'].map((fullName, index) => ({
+      isComplete: !mockPartial && mockOwnRank === undefined,
+      leaderboard: mockNames.map((fullName, index) => ({
         fullName,
         id: index + 2,
         level: 2,
         rank: mockPartial ? undefined : index + 1,
-        totalExp: mockLeadingExp - index,
+        totalExp: Math.max(0, mockLeadingExp - index),
       })),
+      myRank: mockOwnRank,
     },
   }),
 }));
@@ -141,6 +150,9 @@ function showGame() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockPartial = false;
+  mockHskLevel = 1;
+  mockNames = sampleNames;
+  mockOwnRank = undefined;
   mockState = { phase: 'connecting' };
 });
 
@@ -154,10 +166,101 @@ test('shows EXP, pages through real history and keeps the selected page when ret
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
   expect(screen.getByText('Ân')).toBeTruthy();
   expect(screen.getByText('Phương')).toBeTruthy();
+  expect(screen.queryByText(/Xem thêm/)).toBeNull();
+  expect(screen.queryByText('Thu gọn')).toBeNull();
   fireEvent.press(screen.getByLabelText('Quay lại'));
   expect(screen.getByText('Trang 2/2')).toBeTruthy();
   fireEvent.press(screen.getByText('Thông tin luật chơi'));
   expect(screen.getByText('Chế độ thi đấu')).toBeTruthy();
+});
+
+test.each([
+  [1, '+30 EXP', '+15 EXP', '+5 EXP'],
+  [2, '+38 EXP', '+19 EXP', '+6 EXP'],
+  [3, '+45 EXP', '+23 EXP', '+8 EXP'],
+] as const)(
+  'shows the PK rules and rounded rewards for HSK %i',
+  (level, win, draw, loss) => {
+    mockHskLevel = level;
+    showGame();
+    fireEvent.press(screen.getByText('Thông tin luật chơi'));
+    expect(screen.getByText('10 giây mỗi lượt')).toBeTruthy();
+    expect(screen.getByText('Tối đa 10 câu mỗi trận')).toBeTruthy();
+    expect(screen.getByText(win)).toBeTruthy();
+    expect(screen.getByText(draw)).toBeTruthy();
+    expect(screen.getByText(loss)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Quay lại'));
+    expect(screen.getByText('Bắt đầu tìm người')).toBeTruthy();
+  },
+);
+
+test('counts wait time and shows online players until a match is found', () => {
+  jest.useFakeTimers();
+  try {
+    const waitMs = 4000;
+    mockState = { hskLevel: 2, onlineCount: 7, phase: 'searching' };
+    const update = showGame();
+    fireEvent.press(screen.getByText('Bắt đầu tìm người'));
+    expect(screen.getByText(/cùng HSK 2. Có 7 người/)).toBeTruthy();
+    expect(screen.getByText('Chưa tìm thấy')).toBeTruthy();
+    act(() => {
+      jest.advanceTimersByTime(waitMs);
+    });
+    expect(screen.getByText('Đã chờ 0:04')).toBeTruthy();
+    const match = room();
+    update({
+      match,
+      phase: 'matched',
+      room: { ...match, readyUserIds: [2], stage: 'waiting' },
+    });
+    expect(screen.getByText('Hà')).toBeTruthy();
+    expect(screen.getByText('1/2 người đã sẵn sàng')).toBeTruthy();
+    expect(screen.queryByText(/Đã chờ/)).toBeNull();
+    expect(screen.getByText('Sẵn sàng vào trận')).toBeEnabled();
+    update({
+      match,
+      phase: 'matched',
+      room: { ...match, readyUserIds: [1], stage: 'waiting' },
+    });
+    expect(screen.getByText('Đang chờ đối thủ')).toBeDisabled();
+    fireEvent.press(screen.getByText('Rời màn ghép trận'));
+    expect(screen.getByText('Bắt đầu tìm người')).toBeTruthy();
+  } finally {
+    screen.unmount();
+    jest.useRealTimers();
+  }
+});
+
+test('shows a connection error and lets the player return to the lobby', () => {
+  mockState = { message: 'Kết nối PK đã bị ngắt.', phase: 'error' };
+  showGame();
+  fireEvent.press(screen.getByText('Bắt đầu tìm người'));
+  expect(screen.getByText('Kết nối PK đã bị ngắt.')).toBeTruthy();
+  expect(screen.queryByText('Sẵn sàng vào trận')).toBeNull();
+  fireEvent.press(screen.getByText('Về sảnh'));
+  expect(screen.getByText('Bắt đầu tìm người')).toBeTruthy();
+});
+
+test('expands the leaderboard in batches and keeps personal rank and EXP available outside the list', () => {
+  mockNames = Array.from({ length: 19 }, (_, index) => `Học viên ${index + 1}`);
+  const rankOutsidePage = 925;
+  mockOwnRank = rankOutsidePage;
+  showGame();
+  fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
+  expect(screen.getByText('Hạng 925 · Level 2')).toBeTruthy();
+  expect(screen.getByText('91 EXP')).toBeTruthy();
+  expect(screen.getByText('Học viên 7')).toBeTruthy();
+  expect(screen.queryByText('Học viên 8')).toBeNull();
+  fireEvent.press(screen.getByText('Xem thêm 10 người'));
+  expect(screen.getByText('Học viên 17')).toBeTruthy();
+  expect(screen.queryByText('Học viên 18')).toBeNull();
+  fireEvent.press(screen.getByText('Xem thêm 2 người'));
+  expect(screen.getByText('Học viên 19')).toBeTruthy();
+  expect(screen.getByText('Hạng 925 · Level 2')).toBeTruthy();
+  expect(screen.queryByText(/Xem thêm/)).toBeNull();
+  fireEvent.press(screen.getByText('Thu gọn'));
+  expect(screen.queryByText('Học viên 8')).toBeNull();
+  expect(screen.getByText('Xem thêm 10 người')).toBeTruthy();
 });
 
 test('does not assign podium places to a partial EXP list', () => {

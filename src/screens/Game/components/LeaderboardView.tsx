@@ -1,7 +1,8 @@
 import type { PlayerSummary } from './GameUI';
 import type { useExperienceLeaderboard } from '@/services/leaderboard';
 
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
@@ -11,6 +12,9 @@ import { BackAction, GameNotice, GameScreen, PlayerCard } from './GameUI';
 import { LeaderboardRow } from './LeaderboardRow';
 import { Podium } from './Podium';
 
+const previewSize = 7;
+const batchSize = 10;
+
 type Props = {
   readonly onBack: () => void;
   readonly player: PlayerSummary;
@@ -18,7 +22,8 @@ type Props = {
 };
 
 export function LeaderboardView({ onBack, player, query }: Props) {
-  const { colors, fonts, layout } = useTheme();
+  const { backgrounds, colors, fonts, layout } = useTheme();
+  const [extraCount, setExtraCount] = useState(0);
   const { data, isError, isPending, refetch } = query;
   const partial = data && !data.hasAuthoritativeRanks && !data.isComplete;
   const entries = data?.leaderboard ?? [];
@@ -34,8 +39,17 @@ export function LeaderboardView({ onBack, player, query }: Props) {
         (item) => item !== first && item !== second && item !== third,
       )
     : entries;
+  const rowLimit = previewSize + extraCount - (podium ? 3 : 0);
+  const visible = remaining.slice(0, rowLimit);
+  const nextCount = Math.min(batchSize, remaining.length - visible.length);
+  const buttonStyle = [
+    layout.flex_1,
+    layout.itemsCenter,
+    layout.justifyCenter,
+    { borderRadius: 12, minHeight: 44, paddingHorizontal: 6 },
+  ];
   return (
-    <GameScreen>
+    <GameScreen footer={<PlayerCard player={player} />}>
       <View
         style={[
           layout.row,
@@ -79,7 +93,7 @@ export function LeaderboardView({ onBack, player, query }: Props) {
               paddingVertical: 3,
             }}
           >
-            {remaining.map((entry, index) => (
+            {visible.map((entry, index) => (
               <LeaderboardRow first={index === 0} item={entry} key={entry.id} />
             ))}
           </View>
@@ -102,9 +116,45 @@ export function LeaderboardView({ onBack, player, query }: Props) {
             }
           />
         ) : undefined}
-        <View style={{ marginTop: 8 }}>
-          <PlayerCard player={player} />
-        </View>
+        {entries.length > previewSize ? (
+          <View style={[layout.row, { gap: 8 }]}>
+            {extraCount > 0 ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => {
+                  setExtraCount(0);
+                }}
+                style={[buttonStyle, backgrounds.primaryLight]}
+              >
+                <Text
+                  style={[fonts.inkMuted, fonts.weight_700, { fontSize: 14 }]}
+                >
+                  Thu gọn
+                </Text>
+              </TouchableOpacity>
+            ) : undefined}
+            {nextCount > 0 ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => {
+                  setExtraCount(extraCount + nextCount);
+                }}
+                style={[buttonStyle, backgrounds.blueTint]}
+              >
+                <Text
+                  style={[
+                    fonts.primaryAction,
+                    fonts.weight_700,
+                    fonts.alignCenter,
+                    { fontSize: 14 },
+                  ]}
+                >
+                  Xem thêm {nextCount} người
+                </Text>
+              </TouchableOpacity>
+            ) : undefined}
+          </View>
+        ) : undefined}
       </View>
     </GameScreen>
   );

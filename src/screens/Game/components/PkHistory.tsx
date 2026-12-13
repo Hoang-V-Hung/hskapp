@@ -5,8 +5,6 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { useStudyLayout } from '@/hooks/useStudyLayout';
 import { useTheme } from '@/theme';
 
-import { StudyIcon } from '@/components/atoms/StudyIcon';
-
 import { GameNotice } from './GameUI';
 
 type Props = {
@@ -52,7 +50,7 @@ export function PkHistory({
         <TouchableOpacity
           accessibilityRole="button"
           onPress={onLeaderboard}
-          style={[layout.row, layout.itemsCenter, { gap: 3, minHeight: 40 }]}
+          style={[layout.justifyCenter, { minHeight: 40 }]}
         >
           <Text
             style={[
@@ -64,7 +62,6 @@ export function PkHistory({
           >
             Xem bảng xếp hạng
           </Text>
-          <StudyIcon color={colors.primary} name="arrow" size={15} />
         </TouchableOpacity>
       </View>
       <View

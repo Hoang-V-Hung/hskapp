@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Animated, Text, useAnimatedValue } from 'react-native';
 
+import { useReducedMotion } from '@/navigation/useReducedMotion';
 import { useTheme } from '@/theme';
 
 export function MatchingVsBadge({
@@ -9,10 +10,11 @@ export function MatchingVsBadge({
   readonly active?: boolean;
 }) {
   const { colors, fonts } = useTheme();
+  const reducedMotion = useReducedMotion();
   const pulseAnim = useAnimatedValue(1);
 
   useEffect(() => {
-    if (!active) {
+    if (!active || reducedMotion) {
       pulseAnim.setValue(1);
       return;
     }
@@ -34,22 +36,27 @@ export function MatchingVsBadge({
     return () => {
       animation.stop();
     };
-  }, [pulseAnim, active]);
+  }, [pulseAnim, active, reducedMotion]);
 
   return (
     <Animated.View
       style={{
         alignItems: 'center',
-        backgroundColor: colors.duelSky,
-        borderRadius: 24,
-        height: 48,
+        backgroundColor: colors.primaryAction,
+        borderRadius: 26,
+        height: 52,
         justifyContent: 'center',
-        marginHorizontal: 8,
+        marginHorizontal: 6,
         transform: [{ scale: pulseAnim }],
-        width: 48,
+        width: 52,
       }}
     >
-      <Text style={[fonts.primary, fonts.weight_900, fonts.size_20]}>VS</Text>
+      <Text
+        maxFontSizeMultiplier={1.15}
+        style={[fonts.white, fonts.weight_900, fonts.size_24]}
+      >
+        VS
+      </Text>
     </Animated.View>
   );
 }

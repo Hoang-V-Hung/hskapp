@@ -46,7 +46,6 @@ export function GameMatchCard({
           backgrounds.primaryAction,
           {
             borderRadius: 24,
-            gap: 12,
             minHeight: 42,
             paddingHorizontal: 14,
             paddingVertical: 6,
@@ -64,7 +63,6 @@ export function GameMatchCard({
         >
           Bắt đầu tìm người
         </Text>
-        <StudyIcon color={colors.white} name="arrow" size={20} />
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"

@@ -2,13 +2,12 @@
 import { useIsFocused } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { Paths } from '@/navigation/paths';
 import { useTabLeaveGuard } from '@/navigation/tabLeaveGuard';
 import type { RootTabParamList } from '@/navigation/types';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
-import { useTheme } from '@/theme';
 
 import { IllustratedTabHeader } from '@/components/molecules/IllustratedTabHeader';
 
@@ -29,7 +28,8 @@ import { isOffline } from '@/services/offline/store';
 import { GameBattleView } from './Battle';
 import { GameArt } from './components/GameArt';
 import { GameMatchCard } from './components/GameMatchCard';
-import { GameScreen, GameTitle, PlayerCard } from './components/GameUI';
+import { GameRules } from './components/GameRules';
+import { GameScreen, PlayerCard } from './components/GameUI';
 import { LeaderboardView } from './components/LeaderboardView';
 import { PkHistory } from './components/PkHistory';
 import { GameMatchingView } from './Matching';
@@ -204,7 +204,13 @@ export function GameContent({
       />
     );
   }
-  if (viewState === 'rules') return <GameRules onBack={handleReturnToLobby} />;
+  if (viewState === 'rules')
+    return (
+      <GameRules
+        level={profile?.currentHskLevel ?? 1}
+        onBack={handleReturnToLobby}
+      />
+    );
   const player = {
     level: userLevel,
     name:
@@ -217,7 +223,10 @@ export function GameContent({
     return (
       <LeaderboardView
         onBack={handleReturnToLobby}
-        player={player}
+        player={{
+          ...player,
+          rank: currentUserItem?.rank ?? leaderboardData?.myRank,
+        }}
         query={leaderboard}
       />
     );
@@ -251,66 +260,4 @@ export function GameContent({
   );
 }
 
-const rules = [
-  [
-    'Tối đa 10 câu mỗi trận',
-    'Hai người luân phiên trả lời bộ câu hỏi chung từ máy chủ.',
-  ],
-  [
-    '10 giây mỗi lượt',
-    'Hết giờ mà chưa bấm là mất câu đó, lượt chuyển sang đối thủ.',
-  ],
-  [
-    'Nhanh và đúng ăn nhiều điểm',
-    '100 điểm nền, cộng tối đa 50 theo tốc độ; đúng liên tiếp lên hệ số tới x3.',
-  ],
-  [
-    'Kết quả từ máy chủ',
-    'Trận hoàn tất: thắng +30 EXP, hòa +15 EXP, thua +5 EXP khi có trả lời hợp lệ. Trận bỏ dở không có EXP.',
-  ],
-];
-function GameRules({ onBack }: { readonly onBack: () => void }) {
-  const { colors, fonts } = useTheme();
-  const paragraph = [fonts.inkMuted, { fontSize: 14, lineHeight: 21 }];
-  return (
-    <GameScreen>
-      <GameTitle onBack={onBack} title="Thông tin luật chơi" />
-      <View style={{ gap: 12, paddingHorizontal: 16 }}>
-        <Text style={[fonts.inkNavy, fonts.weight_800, fonts.size_20]}>
-          Chế độ thi đấu
-        </Text>
-        {rules.map(([label, description]) => (
-          <View
-            key={label}
-            style={{
-              borderColor: colors.panelBorder,
-              borderRadius: 12,
-              borderWidth: 1,
-              gap: 6,
-              padding: 14,
-            }}
-          >
-            <Text style={[fonts.inkNavy, fonts.weight_700, fonts.size_16]}>
-              {label}
-            </Text>
-            <Text style={paragraph}>{description}</Text>
-          </View>
-        ))}
-        <Text style={[fonts.inkNavy, fonts.weight_800, fonts.size_16]}>
-          Đấu trường PK tiếng Trung hoạt động thế nào?
-        </Text>
-        <Text style={paragraph}>
-          Hai người cùng trình độ HSK được ghép trực tiếp và luân phiên trả lời
-          10 câu từ máy chủ, mỗi người 5 câu. Mỗi lượt có 10 giây; điểm và kết
-          quả được máy chủ xác nhận.
-        </Text>
-        <Text style={paragraph}>
-          Mỗi trận hoàn tất đủ điều kiện đều được cộng EXP, không giới hạn số
-          trận có thưởng trong ngày. Hãy trả lời hợp lệ ít nhất một câu và chơi
-          đến hết trận để nhận EXP.
-        </Text>
-      </View>
-    </GameScreen>
-  );
-}
 export default GameContent;

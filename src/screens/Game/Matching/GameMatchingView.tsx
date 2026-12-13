@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { useStudyLayout } from '@/hooks/useStudyLayout';
 import { useTheme } from '@/theme';
 
 import { Button } from '@/components/atoms';
@@ -9,10 +10,12 @@ import { useProfile } from '@/services/auth/useAuth';
 import { AppAlert } from '@/services/feedback/appAlert';
 import { type PkMatchingState } from '@/services/game/pkMatchmaking';
 
+import { Laurel } from '../components/GameArt';
 import { GameScreen, GameTitle } from '../components/GameUI';
 import { MatchingOpponentCard } from './MatchingOpponentCard';
 import { MatchingPlayerCard } from './MatchingPlayerCard';
 import { MatchingProgressBar } from './MatchingProgressBar';
+import { MatchingStage } from './MatchingStage';
 import { MatchingVsBadge } from './MatchingVsBadge';
 
 type GameMatchingViewProps = {
@@ -26,7 +29,8 @@ export function GameMatchingView({
   onReady,
   state,
 }: GameMatchingViewProps) {
-  const { colors } = useTheme();
+  const { colors, fonts, layout } = useTheme();
+  const { compact } = useStudyLayout();
   const profileQuery = useProfile();
   const profile = profileQuery.data;
   const [readyBusy, setReadyBusy] = useState(false);
@@ -39,8 +43,10 @@ export function GameMatchingView({
   const opponentName =
     opponent?.name ??
     (opponentId ? 'Người chơi #' + String(opponentId) : 'Đối thủ');
-  const myReady = !!state.room?.readyUserIds.includes(profile?.id ?? 0);
-  const peerReady = !!state.room?.readyUserIds.includes(opponentId ?? 0);
+  const myReady =
+    matched && !!state.room?.readyUserIds.includes(profile?.id ?? 0);
+  const peerReady =
+    matched && !!state.room?.readyUserIds.includes(opponentId ?? 0);
   const handleReady = async () => {
     if (readyBusy || myReady) return;
     setReadyBusy(true);
@@ -62,98 +68,111 @@ export function GameMatchingView({
       : state.phase === 'connecting'
         ? 'Đang kết nối PK'
         : 'Đang tìm đối thủ';
+
   const subtitle = failed
     ? (state.message ?? 'Không thể tải tài khoản. Vui lòng quay lại sảnh.')
     : matched
-      ? 'Đối thủ: ' +
-        opponentName +
-        '. ' +
-        (myReady
-          ? 'Đang chờ đối thủ xác nhận sẵn sàng.'
-          : 'Bấm Sẵn sàng để bắt đầu khi cả hai đã xác nhận.')
+      ? myReady
+        ? 'Đang chờ đối thủ xác nhận sẵn sàng.'
+        : 'Nhấn “Sẵn sàng vào trận” để xác nhận. Trận đấu sẽ bắt đầu khi cả hai đã sẵn sàng.'
       : state.phase === 'connecting'
-        ? 'Đang kết nối máy chủ để tìm người chơi thật.'
-        : 'Đang tìm người chơi cùng HSK ' +
-          String(level) +
-          '.' +
+        ? 'Đang kết nối với máy chủ để tìm đối thủ.'
+        : `Đang tìm người chơi cùng HSK ${level}.` +
           (state.onlineCount === undefined
             ? ''
-            : ' Có ' + String(state.onlineCount) + ' người đang kết nối.');
+            : ` Có ${state.onlineCount} người đang kết nối.`);
+  const playerStatus = failed
+    ? 'Kết nối gián đoạn'
+    : matched
+      ? myReady
+        ? 'Sẵn sàng'
+        : 'Chờ sẵn sàng'
+      : state.phase === 'connecting'
+        ? 'Đang kết nối'
+        : 'Đang chờ ghép';
+  const readyTitle = myReady ? 'Đang chờ đối thủ' : 'Sẵn sàng vào trận';
+  const buttonTitle = [fonts.weight_800, fonts.alignCenter, { fontSize: 19 }];
   return (
     <GameScreen>
       <GameTitle
+        illustration="matching"
         onBack={onCancel}
         title={matched ? 'Đã ghép trận' : 'Tìm đối thủ PK'}
       />
       <View
-        style={{
-          alignItems: 'center',
-          paddingBottom: 24,
-          paddingHorizontal: 20,
-          paddingTop: 32,
-        }}
+        style={[
+          layout.row,
+          layout.itemsCenter,
+          { paddingBottom: 66, paddingHorizontal: 15, paddingTop: 38 },
+          compact && {
+            paddingBottom: 57,
+            paddingHorizontal: 10,
+            paddingTop: 26,
+          },
+        ]}
       >
+        <MatchingStage />
+        <MatchingPlayerCard
+          busy={searching}
+          photoUrl={profile?.photo?.path}
+          statusText={playerStatus}
+          tone={failed ? 'error' : myReady ? 'matched' : 'pending'}
+          userName={
+            [profile?.fullName, profile?.username].find((name) =>
+              name?.trim(),
+            ) ?? 'Bạn'
+          }
+        />
+        <MatchingVsBadge active={searching} />
+        <MatchingOpponentCard
+          busy={searching}
+          failed={failed}
+          isMatched={matched}
+          opponentName={opponentName}
+          photoUrl={opponent?.photoUrl}
+          ready={peerReady}
+        />
+      </View>
+      <View style={{ paddingHorizontal: 17 }}>
         <View
-          style={{
-            alignItems: 'center',
-            flexDirection: 'row',
-            marginBottom: 28,
-            width: '100%',
-          }}
+          style={[
+            layout.row,
+            layout.itemsCenter,
+            layout.justifyCenter,
+            { gap: 13, minHeight: 40 },
+          ]}
         >
-          <MatchingPlayerCard
-            busy={searching}
-            photoUrl={profile?.photo?.path}
-            statusText={
-              failed
-                ? 'Kết nối gián đoạn'
-                : matched
-                  ? myReady
-                    ? 'Sẵn sàng'
-                    : 'Chờ sẵn sàng'
-                  : state.phase === 'connecting'
-                    ? 'Đang kết nối'
-                    : 'Đang chờ ghép'
-            }
-            tone={failed ? 'error' : myReady ? 'matched' : 'pending'}
-            userName={
-              [profile?.fullName, profile?.username].find((name) =>
-                name?.trim(),
-              ) ?? 'Bạn'
-            }
-          />
-          <MatchingVsBadge active={searching} />
-          <MatchingOpponentCard
-            busy={searching}
-            failed={failed}
-            isMatched={matched}
-            opponentName={opponentName}
-            photoUrl={opponent?.photoUrl}
-            ready={peerReady}
-          />
+          {failed ? undefined : <Laurel />}
+          <Text
+            accessibilityRole="header"
+            adjustsFontSizeToFit
+            minimumFontScale={0.76}
+            numberOfLines={2}
+            style={[
+              fonts.weight_900,
+              fonts.alignCenter,
+              failed ? fonts.red500 : fonts.inkNavy,
+              { flexShrink: 1, fontSize: 26, letterSpacing: -0.5 },
+              compact && { fontSize: 22 },
+            ]}
+          >
+            {title}
+          </Text>
+          {failed ? undefined : <Laurel right />}
         </View>
         <Text
-          accessibilityRole="header"
-          style={{
-            color: failed ? colors.red500 : colors.inkNavy,
-            fontSize: 24,
-            fontWeight: '800',
-            marginBottom: 12,
-            textAlign: 'center',
-          }}
-        >
-          {title}
-        </Text>
-        <Text
           accessibilityLiveRegion="polite"
-          style={{
-            color: colors.inkMuted,
-            fontSize: 14,
-            lineHeight: 22,
-            marginBottom: 24,
-            paddingHorizontal: 8,
-            textAlign: 'center',
-          }}
+          style={[
+            fonts.alignCenter,
+            fonts.inkMuted,
+            {
+              fontSize: 15,
+              lineHeight: 21,
+              marginBottom: 22,
+              marginTop: 8,
+              paddingHorizontal: 8,
+            },
+          ]}
         >
           {subtitle}
         </Text>
@@ -165,11 +184,7 @@ export function GameMatchingView({
         {matched ? (
           <Button
             accessibilityLabel={
-              readyBusy
-                ? 'Đang xác nhận sẵn sàng'
-                : myReady
-                  ? 'Đang chờ đối thủ'
-                  : 'Sẵn sàng vào trận'
+              readyBusy ? 'Đang xác nhận sẵn sàng' : readyTitle
             }
             accessibilityRole="button"
             accessibilityState={{
@@ -182,28 +197,21 @@ export function GameMatchingView({
             onPress={() => {
               void handleReady();
             }}
-            style={{
-              backgroundColor: myReady ? colors.gray50 : colors.primaryAction,
-              marginBottom: 12,
-              minHeight: 52,
-            }}
-            title={myReady ? 'Đang chờ đối thủ' : 'Sẵn sàng vào trận'}
+            style={{ marginBottom: 12, minHeight: 52 }}
+            title={readyTitle}
+            titleStyle={buttonTitle}
           />
         ) : undefined}
         <Button
           accessibilityRole="button"
           fullWidth
           onPress={onCancel}
-          style={{
-            minHeight: 52,
-            ...(failed
-              ? { backgroundColor: colors.primaryAction }
-              : { borderColor: colors.gray100 }),
-          }}
+          style={{ borderColor: colors.blueBorder, minHeight: 52 }}
           title={
             failed ? 'Về sảnh' : matched ? 'Rời màn ghép trận' : 'Dừng tìm kiếm'
           }
-          variant={failed ? 'primary' : 'outline'}
+          titleStyle={matched ? fonts.weight_700 : buttonTitle}
+          variant={matched ? 'outline' : 'primary'}
         />
       </View>
     </GameScreen>

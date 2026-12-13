@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
 import gameArt from '@/theme/assets/images/game-pk.png';
@@ -33,6 +33,66 @@ export function GameArt({ name }: { readonly name: keyof typeof frames }) {
           width: percent(sheet.width / width),
         }}
       />
+    </View>
+  );
+}
+
+export function Laurel({
+  right = false,
+  small = false,
+}: {
+  readonly right?: boolean;
+  readonly small?: boolean;
+}) {
+  const { colors } = useTheme();
+  const size = small ? { height: 22, width: 14 } : { height: 36, width: 27 };
+  return (
+    <Svg
+      accessible={false}
+      height={size.height}
+      viewBox="0 0 30 40"
+      width={size.width}
+    >
+      <G transform={right ? 'translate(30 0) scale(-1 1)' : undefined}>
+        <Path
+          d="M7 7Q6 30 29 38"
+          fill="none"
+          stroke={colors.rankGold}
+          strokeLinecap="round"
+          strokeWidth={1.3}
+        />
+        <Path
+          d="M7 10Q5 4 12 0Q13 6 7 10M8 19Q0 16 1 7Q8 11 8 19M12 27Q3 26 1 18Q9 19 12 27M19 34Q10 35 5 29Q13 27 19 34M26 37Q19 42 12 37Q18 34 26 37Z"
+          fill={colors.rankGold}
+        />
+        <Path
+          d="M9 20Q8 12 15 9Q16 16 9 20M14 28Q11 20 18 16Q19 23 14 28M21 34Q16 28 21 24Q25 29 21 34Z"
+          fill={colors.amber}
+        />
+      </G>
+    </Svg>
+  );
+}
+
+export function PanelTint() {
+  const { colors } = useTheme();
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg
+        accessible={false}
+        height="100%"
+        preserveAspectRatio="none"
+        viewBox="0 0 100 100"
+        width="100%"
+      >
+        <Defs>
+          <LinearGradient id="pkTint" x1="0" x2="0.12" y1="0" y2="1">
+            <Stop offset="0" stopColor={colors.white} stopOpacity={0} />
+            <Stop offset="1" stopColor={colors.duelSky} stopOpacity={0.36} />
+          </LinearGradient>
+        </Defs>
+        <Path d="M0 0H100V100H0Z" fill="url(#pkTint)" />
+      </Svg>
     </View>
   );
 }

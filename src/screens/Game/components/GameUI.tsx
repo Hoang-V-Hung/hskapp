@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,10 +8,13 @@ import { useTheme } from '@/theme';
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 import { UserAvatar } from '@/components/atoms/UserAvatar';
 
+import { GameHeaderArt, type HeaderIllustration } from './GameHeaderArt';
+
 export type PlayerSummary = {
   readonly level: number;
   readonly name: string;
   readonly photoUrl?: null | string;
+  readonly rank?: null | number;
   readonly totalExp: number;
 };
 
@@ -77,8 +80,12 @@ export function GameNotice({
 
 export function GameScreen({
   children = undefined,
+  footer = undefined,
   onActivity = undefined,
-}: PropsWithChildren<{ readonly onActivity?: () => void }>) {
+}: PropsWithChildren<{
+  readonly footer?: ReactNode;
+  readonly onActivity?: () => void;
+}>) {
   const { backgrounds, layout } = useTheme();
   return (
     <SafeAreaView
@@ -90,22 +97,39 @@ export function GameScreen({
       <ScrollView
         contentContainerStyle={[
           layout.fullWidth,
-          { alignSelf: 'center', maxWidth: 540, paddingBottom: 22 },
+          {
+            alignSelf: 'center',
+            maxWidth: 540,
+          },
+          footer ? { paddingBottom: 8 } : { paddingBottom: 22 },
         ]}
         showsVerticalScrollIndicator={false}
+        style={layout.flex_1}
       >
         {children}
       </ScrollView>
+      {footer ? (
+        <View
+          style={[
+            layout.fullWidth,
+            { alignSelf: 'center', maxWidth: 540, padding: 10 },
+          ]}
+        >
+          {footer}
+        </View>
+      ) : undefined}
     </SafeAreaView>
   );
 }
 
 export function GameTitle({
   duel = false,
+  illustration = undefined,
   onBack,
   title,
 }: {
   readonly duel?: boolean;
+  readonly illustration?: HeaderIllustration;
   readonly onBack: () => void;
   readonly title: string;
 }) {
@@ -122,6 +146,7 @@ export function GameTitle({
           paddingRight: 14,
           paddingVertical: 8,
         },
+        illustration && { paddingBottom: 12, paddingTop: 6, zIndex: 1 },
       ]}
     >
       <BackAction onPress={onBack} />
@@ -129,16 +154,39 @@ export function GameTitle({
         accessibilityRole="header"
         adjustsFontSizeToFit
         minimumFontScale={0.75}
-        numberOfLines={2}
+        numberOfLines={illustration ? 1 : 2}
         style={[
           fonts.inkNavy,
           fonts.weight_900,
           layout.flex_1,
           { fontSize: 23, letterSpacing: -0.55, lineHeight: 29 },
+          illustration && { fontSize: 21, includeFontPadding: false },
         ]}
       >
         {title}
       </Text>
+      {illustration ? (
+        <View
+          pointerEvents="none"
+          style={
+            illustration === 'rules'
+              ? { height: 44, maxWidth: 102, width: '28%' }
+              : { height: 44, maxWidth: 132, width: '36%' }
+          }
+        >
+          <View
+            style={[
+              layout.absolute,
+              layout.fullWidth,
+              illustration === 'rules'
+                ? { height: 68, top: -6 }
+                : { height: 73, top: -4 },
+            ]}
+          >
+            <GameHeaderArt name={illustration} />
+          </View>
+        </View>
+      ) : undefined}
       {duel ? (
         <View
           style={[
@@ -225,7 +273,9 @@ export function PlayerCard({ player }: { readonly player: PlayerSummary }) {
           </Text>
         </View>
         <Text style={[fonts.inkNavy, { fontSize: 13 }]}>
-          Level {player.level}
+          {player.rank == undefined
+            ? `Level ${player.level}`
+            : `Hạng ${player.rank} · Level ${player.level}`}
         </Text>
       </View>
       <View

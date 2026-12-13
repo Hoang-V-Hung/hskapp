@@ -1,27 +1,34 @@
 import { ActivityIndicator, Text, View } from 'react-native';
 
+import { useStudyLayout } from '@/hooks/useStudyLayout';
 import { useTheme } from '@/theme';
 
-import { UserAvatar } from '@/components/atoms';
+import { UserAvatar } from '@/components/atoms/UserAvatar';
+
+import { PanelTint } from '../components/GameArt';
 
 type MatchingPlayerCardProps = {
   readonly busy?: boolean;
   readonly photoUrl?: null | string;
   readonly placeholder?: boolean;
-  readonly statusText?: string;
+  readonly statusText: string;
   readonly tone?: 'error' | 'matched' | 'pending';
   readonly userName: string;
 };
 
+const portraitSize = { compact: 68, regular: 84 };
+
 export function MatchingPlayerCard({
-  busy = undefined,
+  busy = false,
   photoUrl = undefined,
-  placeholder = undefined,
-  statusText = 'Đang kết nối',
+  placeholder = false,
+  statusText,
   tone = 'pending',
   userName,
 }: MatchingPlayerCardProps) {
-  const { colors } = useTheme();
+  const { backgrounds, colors, fonts, layout } = useTheme();
+  const { compact } = useStudyLayout();
+  const size = compact ? portraitSize.compact : portraitSize.regular;
   const color =
     tone === 'matched'
       ? colors.success
@@ -30,106 +37,108 @@ export function MatchingPlayerCard({
         : colors.primaryAction;
   const statusBackground =
     tone === 'matched'
-      ? colors.greenTint
+      ? backgrounds.greenTint
       : tone === 'error'
-        ? colors.redTint
-        : colors.accentLightBlue;
+        ? backgrounds.redTint
+        : backgrounds.duelSky;
   return (
     <View
-      style={{
-        alignItems: 'center',
-        backgroundColor: colors.white,
-        borderColor: colors.panelBorder,
-        borderRadius: 16,
-        borderWidth: 1,
-        flex: 1,
-        justifyContent: 'center',
-        minHeight: 164,
-        minWidth: 0,
-        paddingHorizontal: 10,
-        paddingVertical: 16,
-      }}
+      style={[
+        layout.flex_1,
+        layout.itemsCenter,
+        layout.justifyCenter,
+        backgrounds.white,
+        {
+          alignSelf: 'stretch',
+          borderColor: colors.blueBorder,
+          borderRadius: 16,
+          borderWidth: 1,
+          gap: 7,
+          minHeight: 184,
+          overflow: 'hidden',
+          paddingHorizontal: 8,
+          paddingVertical: 15,
+        },
+        compact && {
+          minHeight: 160,
+          paddingHorizontal: 5,
+          paddingVertical: 11,
+        },
+      ]}
     >
+      <PanelTint />
       {placeholder ? (
         <View
-          style={{
-            alignItems: 'center',
-            backgroundColor: colors.accentLightBlue,
-            borderRadius: 28,
-            height: 56,
-            justifyContent: 'center',
-            marginBottom: 12,
-            width: 56,
-          }}
+          style={[
+            layout.itemsCenter,
+            layout.justifyCenter,
+            backgrounds.blueTint,
+            { borderRadius: size / 2, height: size, width: size },
+          ]}
         >
           <Text
-            style={{
-              color: colors.primary,
-              fontSize: 24,
-              fontWeight: '700',
-            }}
+            style={[
+              fonts.primary,
+              fonts.weight_900,
+              { fontSize: 44, includeFontPadding: false },
+            ]}
           >
             ?
           </Text>
         </View>
       ) : (
-        <UserAvatar
-          photoUrl={photoUrl}
-          size={56}
-          style={{ marginBottom: 12 }}
-        />
+        <UserAvatar photoUrl={photoUrl} size={size} />
       )}
-      <View
-        style={{
-          alignSelf: 'stretch',
-          justifyContent: 'center',
-          marginBottom: 10,
-          minHeight: 38,
-        }}
+      <Text
+        accessibilityLabel={userName}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        numberOfLines={1}
+        style={[
+          fonts.inkNavy,
+          fonts.weight_800,
+          fonts.alignCenter,
+          layout.fullWidth,
+          { fontSize: 18, lineHeight: 23 },
+        ]}
       >
-        <Text
-          numberOfLines={2}
-          style={{
-            color: colors.inkNavy,
-            fontSize: 14,
-            fontWeight: '700',
-            lineHeight: 19,
-            textAlign: 'center',
-          }}
-        >
-          {userName}
-        </Text>
-      </View>
+        {userName}
+      </Text>
       <View
-        style={{
-          alignItems: 'center',
-          backgroundColor: statusBackground,
-          borderRadius: 999,
-          flexDirection: 'row',
-          gap: 4,
-          justifyContent: 'center',
-          maxWidth: '100%',
-          minHeight: 28,
-          paddingHorizontal: 8,
-          paddingVertical: 5,
-        }}
+        style={[
+          layout.row,
+          layout.itemsCenter,
+          layout.justifyCenter,
+          statusBackground,
+          {
+            borderRadius: 20,
+            gap: 4,
+            maxWidth: '100%',
+            minHeight: 30,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+          },
+          compact && { gap: 2, paddingHorizontal: 4 },
+        ]}
       >
         {busy ? (
           <ActivityIndicator
-            color={color}
+            color={colors.primary}
             size="small"
-            style={{ transform: [{ scale: 0.7 }] }}
+            style={{ height: 16, transform: [{ scale: 0.72 }], width: 16 }}
           />
         ) : undefined}
         <Text
-          style={{
-            color,
-            flexShrink: 1,
-            fontSize: 12,
-            fontWeight: '600',
-            lineHeight: 16,
-            textAlign: 'center',
-          }}
+          adjustsFontSizeToFit
+          minimumFontScale={0.84}
+          numberOfLines={2}
+          style={[
+            fonts.weight_700,
+            fonts.alignCenter,
+            fonts.size_12,
+            compact && { fontSize: 11 },
+            { color, flexShrink: 1, lineHeight: 16 },
+          ]}
         >
           {statusText}
         </Text>

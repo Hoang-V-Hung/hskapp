@@ -393,13 +393,9 @@ export function StreakCard({
         </Text>
         {checkInMutation.isPending ? (
           <ActivityIndicator color={actionInk} size="small" />
-        ) : (
-          <HomeIcon
-            color={actionInk}
-            name={isCheckedInToday ? 'check' : 'arrow'}
-            size={20}
-          />
-        )}
+        ) : isCheckedInToday ? (
+          <HomeIcon color={actionInk} name="check" size={20} />
+        ) : undefined}
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
@@ -429,7 +425,6 @@ export function StreakCard({
         >
           Kỷ lục: {longestStreak} ngày
         </Text>
-        <HomeIcon color={colors.inkMuted} name="chevron" size={16} />
       </TouchableOpacity>
     </View>
   );

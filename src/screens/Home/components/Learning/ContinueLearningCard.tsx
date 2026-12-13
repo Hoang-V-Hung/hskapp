@@ -132,7 +132,6 @@ export function ContinueLearningCard({
           >
             Bắt đầu học
           </Text>
-          <HomeIcon color={colors.primaryAction} name="arrow" size={19} />
         </View>
       </View>
     </TouchableOpacity>

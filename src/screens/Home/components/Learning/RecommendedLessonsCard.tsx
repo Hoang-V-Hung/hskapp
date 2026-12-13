@@ -153,7 +153,6 @@ export function RecommendedLessonsCard({
                   backgrounds.blueAccent,
                   {
                     borderRadius: 12,
-                    gap: 6,
                     marginTop: 'auto',
                     minHeight: 29,
                     paddingHorizontal: 4,
@@ -170,9 +169,6 @@ export function RecommendedLessonsCard({
                 >
                   {action}
                 </Text>
-                {!loading && (
-                  <HomeIcon color={colors.white} name="arrow" size={15} />
-                )}
               </View>
             </TouchableOpacity>
           );

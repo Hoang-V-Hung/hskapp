@@ -35,24 +35,24 @@ export function MatchingProgressBar({
         flexDirection: 'row',
         gap: 8,
         justifyContent: 'center',
-        marginBottom: 24,
-        minHeight: 44,
+        marginBottom: 16,
+        minHeight: 46,
         paddingHorizontal: 16,
         paddingVertical: 10,
         width: '100%',
       }}
     >
       {active && !isMatched ? (
-        <ActivityIndicator color={colors.primaryAction} size="small" />
+        <ActivityIndicator color={colors.primary} size="small" />
       ) : undefined}
       <Text
         accessibilityLiveRegion={isMatched ? 'polite' : 'none'}
         style={{
           color: isMatched ? colors.success : colors.inkNavy,
           flexShrink: 1,
-          fontSize: 14,
+          fontSize: 15,
           fontVariant: ['tabular-nums'],
-          fontWeight: '600',
+          fontWeight: '800',
           textAlign: 'center',
         }}
       >
