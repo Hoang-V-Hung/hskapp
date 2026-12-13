@@ -1,19 +1,23 @@
-import { useEffect, useSyncExternalStore } from 'react';
-import { AppState, NativeEventEmitter } from 'react-native';
 import {
   focusManager,
   onlineManager,
   type QueryClient,
 } from '@tanstack/react-query';
+import { useEffect, useSyncExternalStore } from 'react';
+import { AppState, NativeEventEmitter } from 'react-native';
+
+import { API_ORIGIN } from '../config';
 import { subscribeAuthSession } from '../storage';
 import { offlineFiles, warmLessonMedia } from './cache';
-import { API_BASE_URL } from '../config';
 import {
   backendResponseVersion,
+  type ConnectionStatus,
+  getConnectionStatus,
   getPendingEvents,
   isOffline,
   offlineRevision,
-  setBackendReachable,
+  recordBackendResponse,
+  setConnectionStatus,
   subscribeBackendFailure,
   subscribeOffline,
 } from './store';
@@ -23,11 +27,55 @@ export const useOffline = () =>
   useSyncExternalStore(subscribeOffline, offlineRevision, offlineRevision);
 export const useIsOffline = () =>
   useSyncExternalStore(subscribeOffline, isOffline, isOffline);
+export const useConnectionStatus = () =>
+  useSyncExternalStore(
+    subscribeOffline,
+    getConnectionStatus,
+    getConnectionStatus,
+  );
 
 const PROBE_TIMEOUT = 4000;
 const CONFIRM_AFTER = 1000;
 const RETRY_OFFLINE_AFTER = 5000;
-const CHECK_ONLINE_AFTER = 30000;
+const CHECK_ONLINE_AFTER = 30_000;
+const NETWORK_CHANGE_DELAY = 300;
+const REFRESH_DELAY = 250;
+const HTTP_OK = 200;
+const HTTP_SERVER_ERROR = 500;
+
+async function checkConnection(
+  controller: AbortController,
+): Promise<ConnectionStatus> {
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, PROBE_TIMEOUT);
+  try {
+    // HomeController serves a small public response at /, outside /api/v1.
+    const response = await fetch(API_ORIGIN + '/', {
+      headers: { 'Cache-Control': 'no-cache' },
+      method: 'GET',
+      signal: controller.signal,
+    });
+    if (response.status >= HTTP_OK && response.status < HTTP_SERVER_ERROR)
+      return 'online';
+    return 'unreachable';
+  } catch {
+    const connected = await offlineFiles
+      ?.isConnected?.()
+      .catch(() => undefined);
+    return connected === false ? 'offline' : 'unreachable';
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// User-initiated retries bypass cached responses and the periodic retry delay.
+export async function retryBackendConnection() {
+  if (!isOffline()) return;
+  const status = await checkConnection(new AbortController());
+  if (status === 'online') recordBackendResponse();
+  else if (isOffline()) setConnectionStatus(status);
+}
 
 export function useOfflineRuntime(client: QueryClient) {
   useEffect(() => {
@@ -51,31 +99,17 @@ export function useOfflineRuntime(client: QueryClient) {
       confirmationPending = false;
       const controller = new AbortController();
       probeController = controller;
-      const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT);
-      let reachable = false;
-      try {
-        // The API root may return 404. Any response below 500 confirms reachability.
-        const response = await fetch(API_BASE_URL, {
-          method: 'HEAD',
-          headers: { 'Cache-Control': 'no-cache' },
-          signal: controller.signal,
-        });
-        reachable = response.status < 500;
-      } catch {
-        // A timeout or network error counts as one failed check.
-      } finally {
-        clearTimeout(timeout);
-      }
+      const status = await checkConnection(controller);
       if (probeController !== controller) return;
       probeController = undefined;
       let needsConfirmation = false;
-      if (reachable) {
-        setBackendReachable(true);
-        void warmLessonMedia(null);
+      if (status === 'online') {
+        recordBackendResponse();
+        void warmLessonMedia(undefined);
       } else if (version === backendResponseVersion()) {
         // A real API reply received during these checks takes precedence.
         needsConfirmation = !confirming && !isOffline();
-        if (!needsConfirmation) setBackendReachable(false);
+        if (!needsConfirmation) setConnectionStatus(status);
       }
       confirmationPending = needsConfirmation;
       probeTimer = needsConfirmation
@@ -98,7 +132,12 @@ export function useOfflineRuntime(client: QueryClient) {
     const connection = offlineFiles
       ? new NativeEventEmitter(offlineFiles as never).addListener(
           'hskOfflineConnection',
-          () => refresh(300),
+          (connected: boolean) => {
+            if (connected && getConnectionStatus() === 'offline') {
+              setConnectionStatus('unreachable');
+            }
+            refresh(NETWORK_CHANGE_DELAY);
+          },
         )
       : undefined;
     let wasOffline = isOffline();
@@ -116,7 +155,7 @@ export function useOfflineRuntime(client: QueryClient) {
           void client.invalidateQueries({ queryKey: ['analytics'] });
           void client.invalidateQueries({ queryKey: ['auth', 'profile'] });
           void client.invalidateQueries({ queryKey: ['leaderboard'] });
-        }, 250);
+        }, REFRESH_DELAY);
       }
       previousPending = pending;
       onlineManager.setOnline(!offline);
@@ -124,7 +163,7 @@ export function useOfflineRuntime(client: QueryClient) {
         void client.invalidateQueries();
         if (!offline) {
           void synchronize();
-          void warmLessonMedia(null);
+          void warmLessonMedia(undefined);
         }
       }
     };

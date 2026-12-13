@@ -56,7 +56,6 @@ jest.mock('@/services/feedback/appAlert', () => ({
     },
   },
 }));
-jest.mock('@/services/offline/store', () => ({ isOffline: () => false }));
 jest.mock('@/services/game/usePkGame', () => ({
   usePkGame: () => ({ answer: mockAnswer, ready: mockReady, state: mockState }),
 }));

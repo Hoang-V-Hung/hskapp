@@ -27,14 +27,14 @@ export function GameHeaderArt({ name }: { readonly name: HeaderIllustration }) {
       <Defs>
         <LinearGradient id="pkHeaderBlue" x1=".1" x2=".85" y1="0" y2="1">
           <Stop offset="0" stopColor={colors.studySky} />
-          <Stop offset=".3" stopColor={colors.primary} />
-          <Stop offset=".7" stopColor={colors.blueAccent} />
+          <Stop offset="0.3" stopColor={colors.primary} />
+          <Stop offset="0.7" stopColor={colors.blueAccent} />
           <Stop offset="1" stopColor={colors.primaryAction} />
         </LinearGradient>
         <LinearGradient id="pkHeaderFace" x1="0" x2="1" y1="0" y2=".85">
           <Stop offset="0" stopColor={colors.white} />
-          <Stop offset=".3" stopColor={colors.studySky} />
-          <Stop offset=".65" stopColor={colors.primary} />
+          <Stop offset="0.3" stopColor={colors.studySky} />
+          <Stop offset="0.65" stopColor={colors.primary} />
           <Stop offset="1" stopColor={colors.blueAccent} />
         </LinearGradient>
         <LinearGradient id="pkHeaderPaper" x1=".2" x2=".68" y1="0" y2="1">
@@ -43,8 +43,8 @@ export function GameHeaderArt({ name }: { readonly name: HeaderIllustration }) {
         </LinearGradient>
         <LinearGradient id="pkHeaderGold" x1="0" x2="0" y1="0" y2="1">
           <Stop offset="0" stopColor={colors.amber} />
-          <Stop offset=".26" stopColor={colors.rankGoldLight} />
-          <Stop offset=".5" stopColor={colors.amber} />
+          <Stop offset="0.26" stopColor={colors.rankGoldLight} />
+          <Stop offset="0.5" stopColor={colors.amber} />
           <Stop offset="1" stopColor={colors.orange} />
         </LinearGradient>
         <RadialGradient cx="50%" cy="50%" id="pkHeaderShadow" rx="50%" ry="50%">

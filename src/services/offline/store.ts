@@ -42,7 +42,8 @@ export const accountScope = (): string | null => {
   return isAuthenticated() && id ? `${API_BASE_URL}|${id}` : null;
 };
 let revision = 0;
-let backendReachable = true;
+export type ConnectionStatus = 'offline' | 'online' | 'unreachable';
+let connectionStatus: ConnectionStatus = 'online';
 let responseVersion = 0;
 let cachedScope: string | null = null;
 let cachedPacks: OfflinePack[] | undefined;
@@ -107,17 +108,19 @@ export const getPacks = (): OfflinePack[] => {
   });
   return cachedPacks;
 };
-export const isOffline = () => !backendReachable;
-export const setBackendReachable = (value: boolean) => {
-  if (backendReachable !== value) {
-    backendReachable = value;
+export const getConnectionStatus = () => connectionStatus;
+// Keep using the local cache in both failure modes, but distinguish them in the UI.
+export const isOffline = () => connectionStatus !== 'online';
+export const setConnectionStatus = (value: ConnectionStatus) => {
+  if (connectionStatus !== value) {
+    connectionStatus = value;
     notifyOffline();
   }
 };
 export const backendResponseVersion = () => responseVersion;
 export const recordBackendResponse = () => {
   responseVersion += 1;
-  setBackendReachable(true);
+  setConnectionStatus('online');
 };
 export const reportBackendFailure = () => {
   backendFailureListeners.forEach((listener) => listener());

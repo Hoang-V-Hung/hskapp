@@ -182,7 +182,7 @@ function PodiumStep({ item }: { readonly item: ExperienceLeaderboardItem }) {
               <LinearGradient id={gradient} x1="0" x2="1" y1="0" y2="0">
                 <Stop offset="0" stopColor={tint} />
                 <Stop
-                  offset=".5"
+                  offset="0.5"
                   stopColor={first ? colors.rankGoldLight : colors.white}
                 />
                 <Stop offset="1" stopColor={tint} />

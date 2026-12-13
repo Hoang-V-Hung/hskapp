@@ -32,9 +32,9 @@ export function MatchingStage() {
           </LinearGradient>
           <LinearGradient id="matchRim">
             <Stop offset="0" stopColor={colors.primary} />
-            <Stop offset=".22" stopColor={colors.studyIce} />
-            <Stop offset=".58" stopColor={colors.accentCyan} />
-            <Stop offset=".87" stopColor={colors.studyIce} />
+            <Stop offset="0.22" stopColor={colors.studyIce} />
+            <Stop offset="0.58" stopColor={colors.accentCyan} />
+            <Stop offset="0.87" stopColor={colors.studyIce} />
             <Stop offset="1" stopColor={colors.primary} />
           </LinearGradient>
           <RadialGradient cx="50%" cy="50%" id="matchGlow" rx="50%" ry="50%">

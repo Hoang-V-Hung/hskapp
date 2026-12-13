@@ -23,7 +23,6 @@ import {
   getTotalExperience,
   useExperienceLeaderboard,
 } from '@/services/leaderboard';
-import { isOffline } from '@/services/offline/store';
 
 import { GameBattleView } from './Battle';
 import { GameArt } from './components/GameArt';
@@ -124,13 +123,6 @@ export function GameContent({
     matchAttempt,
   );
   const handleSearch = () => {
-    if (isOffline()) {
-      AppAlert.warning(
-        'PK cần kết nối mạng',
-        'Hãy kết nối mạng để tìm đối thủ.',
-      );
-      return;
-    }
     setMatchAttempt((value) => value + 1);
     setViewState('matching');
   };

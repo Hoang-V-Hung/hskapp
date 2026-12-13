@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client';
 import { API_ORIGIN } from '../config';
+import { recordBackendResponse } from '../offline/store';
 import {
   getToken, getAuthSessionVersion, subscribeAuthSession,
   getPendingPkRoomId, savePendingPkRoomId, clearPendingPkRoomId,
@@ -79,6 +80,7 @@ export const startPkMatchmaking = (userId: number, hskLevel: number, onState: (s
   socket.on('pk_connected', (data: { userId: number; hskLevel: number; count: number; serverNow: number }) => {
     if (!active || version !== getAuthSessionVersion()) { socket.disconnect(); return; }
     if (data.userId !== userId) { fail('Kết nối không thuộc tài khoản hiện tại.'); return; }
+    recordBackendResponse();
     publish({ phase: 'searching', hskLevel: data.hskLevel, onlineCount: data.count, clockOffsetMs: data.serverNow - Date.now() });
     if (!requested) { requested = true; socket.emit('find_match'); }
   });

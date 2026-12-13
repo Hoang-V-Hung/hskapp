@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { startPkMatchmaking, type PkMatchingState, type PkSession } from './pkMatchmaking';
 import { applyExperienceSnapshot } from '../auth/experience';
 import { authApi } from '../auth/api';
+import { getConnectionStatus, isOffline } from '../offline/store';
+import { retryBackendConnection } from '../offline/useOffline';
 import { getAuthSessionVersion, getTokenExpires, getUser, subscribeAuthSession } from '../storage';
 
 export const usePkGame = (active: boolean, userId: number | undefined, level: number, attempt: number) => {
@@ -27,15 +29,33 @@ export const usePkGame = (active: boolean, userId: number | undefined, level: nu
     });
     const start = async () => {
       try {
+        if (isOffline()) {
+          await retryBackendConnection();
+          if (!receiving || version !== getAuthSessionVersion()) return;
+          if (getConnectionStatus() === 'offline') {
+            publish({ message: 'Hãy kết nối mạng để tìm đối thủ.', phase: 'error' });
+            return;
+          }
+        }
         const expires = getTokenExpires();
         // The authenticated HTTP client refreshes an expired token safely before
         // the socket reads it. No socket is created while this request is pending.
-        if (!expires || expires <= Date.now() + 5000) await authApi.getMe();
+        if (!expires || expires <= Date.now() + 5000) {
+          if (isOffline()) {
+            publish({
+              message: 'Chưa kết nối được máy chủ để xác thực tài khoản PK. Vui lòng thử lại.',
+              phase: 'error',
+            });
+            return;
+          }
+          await authApi.getMe();
+        }
         if (!receiving || version !== getAuthSessionVersion()) return;
         if (getUser<{ id: number }>()?.id !== userId) {
           publish({ phase: 'error', message: 'Phiên đăng nhập đã thay đổi. Vui lòng quay lại sảnh.' });
           return;
         }
+        // A valid session can still connect to PK if only the HTTP check failed.
         session.current = startPkMatchmaking(userId, level, publish);
       } catch (error) {
         if (!receiving || version !== getAuthSessionVersion()) return;

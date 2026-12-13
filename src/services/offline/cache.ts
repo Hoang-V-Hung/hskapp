@@ -16,6 +16,7 @@ export interface OfflineFiles {
     url: string,
     token: string,
   ): Promise<{ uri: string; bytes: number }>;
+  isConnected?(): Promise<boolean>;
   removePack(scope: string): Promise<void>;
 }
 export const offlineFiles = NativeModules.OfflineContent as

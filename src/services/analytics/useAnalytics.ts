@@ -12,6 +12,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { subscribeStudyEvents } from './recording';
 import type { DashboardStatsResponse } from './types';
 import { applyExperienceSnapshot } from '../auth/experience';
+import { isOffline } from '../offline/store';
+import { retryBackendConnection } from '../offline/useOffline';
 
 export const useSyncStudyEvents = (queryClient: QueryClient) => {
   useEffect(() => subscribeStudyEvents(() => {
@@ -45,6 +47,13 @@ export const useCheckIn = () => {
         throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       }
       const version = getAuthSessionVersion();
+      if (isOffline()) {
+        // Only retry the connection check. Never replay an attendance POST.
+        await retryBackendConnection();
+        if (version !== getAuthSessionVersion()) {
+          throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng thử lại.');
+        }
+      }
       const response = await analyticsApi.checkIn();
       if (version !== getAuthSessionVersion() || userId !== getUser<{ id: number }>()?.id) {
         throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng thử lại.');

@@ -104,7 +104,7 @@ export function Versus() {
       <Defs>
         <LinearGradient id="pkVS" x1="0" x2="0.3" y1="0" y2="1">
           <Stop offset="0" stopColor={colors.studySky} />
-          <Stop offset=".48" stopColor={colors.primary} />
+          <Stop offset="0.48" stopColor={colors.primary} />
           <Stop offset="1" stopColor={colors.blueAccent} />
         </LinearGradient>
       </Defs>

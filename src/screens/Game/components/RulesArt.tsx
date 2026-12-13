@@ -17,8 +17,8 @@ export function GraduationCap() {
       <Defs>
         <LinearGradient id="brim" x1="0" x2="1" y1=".3" y2=".6">
           <Stop offset="0" stopColor={colors.blueAccent} />
-          <Stop offset=".36" stopColor={colors.accentCyan} />
-          <Stop offset=".86" stopColor={colors.blueAccent} />
+          <Stop offset="0.36" stopColor={colors.accentCyan} />
+          <Stop offset="0.86" stopColor={colors.blueAccent} />
           <Stop offset="1" stopColor={colors.primaryAction} />
         </LinearGradient>
         <LinearGradient id="mortarboard" x1=".2" x2=".6" y1="0" y2="1">
@@ -67,7 +67,7 @@ export function RulesBackdrop() {
         <Defs>
           <LinearGradient id="rulesSky" x1="0" x2="1" y1="0" y2=".4">
             <Stop offset="0" stopColor={colors.blueTint} />
-            <Stop offset=".6" stopColor={colors.duelSky} />
+            <Stop offset="0.6" stopColor={colors.duelSky} />
             <Stop offset="1" stopColor={colors.accentCyan} stopOpacity={0.24} />
           </LinearGradient>
         </Defs>
@@ -89,22 +89,22 @@ export function RulesTrophy() {
       <Defs>
         <LinearGradient id="cupGold" x1="0" x2="1" y1="0" y2=".12">
           <Stop offset="0" stopColor={colors.amber} />
-          <Stop offset=".1" stopColor={colors.rankGoldLight} />
-          <Stop offset=".24" stopColor={colors.orangeLight} />
-          <Stop offset=".33" stopColor={colors.rankGoldLight} />
-          <Stop offset=".62" stopColor={colors.amber} />
-          <Stop offset=".88" stopColor={colors.orange} />
+          <Stop offset="0.1" stopColor={colors.rankGoldLight} />
+          <Stop offset="0.24" stopColor={colors.orangeLight} />
+          <Stop offset="0.33" stopColor={colors.rankGoldLight} />
+          <Stop offset="0.62" stopColor={colors.amber} />
+          <Stop offset="0.88" stopColor={colors.orange} />
           <Stop offset="1" stopColor={colors.rankGoldLight} />
         </LinearGradient>
         <LinearGradient id="bookCover" x1="0" x2=".8" y1="0" y2="1">
           <Stop offset="0" stopColor={colors.studyIce} />
-          <Stop offset=".46" stopColor={colors.accentCyan} />
+          <Stop offset="0.46" stopColor={colors.accentCyan} />
           <Stop offset="1" stopColor={colors.primary} />
         </LinearGradient>
         <LinearGradient id="bookEdge">
           <Stop offset="0" stopColor={colors.primary} />
-          <Stop offset=".22" stopColor={colors.accentCyan} />
-          <Stop offset=".55" stopColor={colors.blueAccent} />
+          <Stop offset="0.22" stopColor={colors.accentCyan} />
+          <Stop offset="0.55" stopColor={colors.blueAccent} />
           <Stop offset="1" stopColor={colors.heroBlue} />
         </LinearGradient>
       </Defs>
