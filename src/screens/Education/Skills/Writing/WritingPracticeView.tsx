@@ -1,19 +1,35 @@
 // @refresh reset
-import { readLearningDraft, clearLearningDraft, useLearningDraft } from '@/services/offline/drafts';
+import {
+  readLearningDraft,
+  clearLearningDraft,
+  useLearningDraft,
+} from '@/services/offline/drafts';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  practiceContent,
+  PracticeHint,
+  PracticeProgress,
+  PracticeNumber,
+  PracticePanel,
+} from '../../components/PracticeUI';
+import { StudyIcon } from '@/components/atoms/StudyIcon';
 import { PracticeHeader } from '../../components/PracticeHeader';
 import { useStudyTimer } from '@/hooks/useStudyTimer';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 import React, { useCallback, useState, useEffect, useRef } from 'react';
-import { View, Text, SafeAreaView, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { AppAlert } from '@/services/feedback/appAlert';
 import Svg, { Path } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
 import { ms, hs, vs, useTheme } from '@/theme';
-import { SubmitConfirmModal, QuestionGridModal } from '@/screens/Education/components';
+import {
+  SubmitConfirmModal,
+  QuestionGridModal,
+} from '@/screens/Education/components';
 import { vocabularyApi } from '@/services/vocabulary';
 import { recordVocabularyProgress } from '@/services/analytics/recording';
 
-interface WritingPracticeWord {
+export interface WritingPracticeWord {
   id: string;
   character: string;
   pinyin: string;
@@ -21,7 +37,10 @@ interface WritingPracticeWord {
 }
 import { PRELOADED_CHAR_DATA } from './writingCharData';
 import { orderWritingWords } from './flashcardSession';
-import { getWritingCharacters, getWritingGridLayout } from './writingCharacters';
+import {
+  getWritingCharacters,
+  getWritingGridLayout,
+} from './writingCharacters';
 import { WRITING_WEBVIEW_SOURCE } from './writingDocument';
 
 interface Props {
@@ -206,117 +225,306 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
 
   if (isLoading) {
     return (
-      <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: ms(16), color: '#4B5563' }}>Đang tải dữ liệu...</Text>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        onTouchStart={studyTimer.markActivity}
+        onTouchMove={studyTimer.markActivity}
+        style={{
+          flex: 1,
+          backgroundColor: colors.white,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Text style={{ fontSize: ms(16), color: colors.inkMuted }}>
+          Đang tải dữ liệu...
+        </Text>
       </SafeAreaView>
     );
   }
 
   if (!currentWord) {
     return (
-      <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: ms(16), color: '#4B5563', marginBottom: vs(16) }}>Không có từ vựng nào trong chủ đề này.</Text>
-        <TouchableOpacity onPress={onBack} style={{ padding: ms(12), backgroundColor: colors.primaryAction, borderRadius: ms(8) }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Quay lại</Text>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        onTouchStart={studyTimer.markActivity}
+        onTouchMove={studyTimer.markActivity}
+        style={{
+          flex: 1,
+          backgroundColor: colors.white,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Text
+          style={{
+            fontSize: ms(16),
+            color: colors.inkMuted,
+            marginBottom: vs(16),
+          }}
+        >
+          Không có từ vựng nào trong chủ đề này.
+        </Text>
+        <TouchableOpacity
+          onPress={onBack}
+          style={{
+            padding: ms(12),
+            backgroundColor: colors.primaryAction,
+            borderRadius: ms(8),
+          }}
+        >
+          <Text style={{ color: colors.white, fontWeight: 'bold' }}>
+            Quay lại
+          </Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      onTouchStart={studyTimer.markActivity}
+      onTouchMove={studyTimer.markActivity}
+      style={{ flex: 1, backgroundColor: colors.white }}
+    >
       <PracticeHeader
+        progressBar={
+          <PracticeProgress completed={answeredCount} total={totalCount} />
+        }
         title="Luyện tập kỹ năng viết"
-        subtitle={`${answeredCount}/${totalCount} số lượng từ`}
+        subtitle={`${answeredCount}/${totalCount} từ đã viết`}
         onBack={handleExitPress}
         onOpenGrid={() => setShowGridModal(true)}
         onSubmit={() => setShowSubmitModal(true)}
-        submitLabel={'Nộp bài'}
+        submitLabel="Hoàn thành"
       />
 
       {/* Main Content */}
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: hs(16), paddingTop: vs(24), paddingBottom: vs(24) }}
+        style={{ flex: 1, backgroundColor: colors.primaryLight }}
+        contentContainerStyle={practiceContent}
         scrollEnabled={!isDrawing}
         showsVerticalScrollIndicator
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ alignItems: 'center', marginBottom: vs(24) }}>
-          <Text style={{ fontSize: ms(24), fontWeight: '700', color: '#111827', marginBottom: vs(4) }}>{currentWord.pinyin}</Text>
-          <Text style={{ fontSize: ms(16), color: '#4B5563' }}>{currentWord.meaning}</Text>
-        </View>
-
-        <View
-          onLayout={event => setWritingWidth(event.nativeEvent.layout.width)}
-          onTouchStart={() => setIsDrawing(true)}
-          onTouchEnd={() => setIsDrawing(false)}
-          onTouchCancel={() => setIsDrawing(false)}
-          style={{
-            width: '100%', flexShrink: 0, backgroundColor: '#FFFFFF', overflow: 'hidden',
-            ...(writingWidth > 0
-              ? { height: writingLayout.height }
-              : { aspectRatio: writingLayout.columns / writingLayout.rows }),
-          }}
-        >
-          <WebView
-            ref={webViewRef}
-            originWhitelist={['*']}
-            source={WRITING_WEBVIEW_SOURCE}
-            style={{ flex: 1, backgroundColor: 'transparent' }}
-            javaScriptEnabled={true}
-            domStorageEnabled={true}
-            allowFileAccess={true}
-            scrollEnabled={false}
-            nestedScrollEnabled
-            overScrollMode="never"
-            bounces={false}
-            onMessage={handleWebViewMessage}
-            onLoadStart={() => { webViewReady.current = false; }}
-            onLoadEnd={() => {
-              webViewReady.current = true;
-              sendCurrentWord();
+        <PracticeHint>Viết theo thứ tự nét trong ô bên dưới.</PracticeHint>
+        <PracticePanel>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <PracticeNumber index={currentIndex + 1} />
+            <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+              <Text
+                style={{
+                  fontSize: ms(22),
+                  fontWeight: '700',
+                  color: colors.inkNavy,
+                  textAlign: 'center',
+                }}
+              >
+                {currentWord.pinyin}
+              </Text>
+              <Text
+                style={{
+                  fontSize: ms(16),
+                  color: colors.inkMuted,
+                  textAlign: 'center',
+                }}
+              >
+                {currentWord.meaning}
+              </Text>
+            </View>
+            <View style={{ width: 32 }}>
+              {statuses[currentWord.id] === 'done' ? (
+                <View accessible accessibilityLabel="Đã viết">
+                  <StudyIcon name="check" color={colors.success} size={24} />
+                </View>
+              ) : undefined}
+            </View>
+          </View>
+          <View
+            onLayout={(event) =>
+              setWritingWidth(event.nativeEvent.layout.width)
+            }
+            onTouchStart={() => setIsDrawing(true)}
+            onTouchEnd={() => setIsDrawing(false)}
+            onTouchCancel={() => setIsDrawing(false)}
+            style={{
+              width: '100%',
+              alignSelf: 'center',
+              maxWidth: writingCharacters.length === 1 ? 286 : 500,
+              flexShrink: 0,
+              backgroundColor: colors.white,
+              overflow: 'hidden',
+              ...(writingWidth > 0
+                ? { height: writingLayout.height }
+                : { aspectRatio: writingLayout.columns / writingLayout.rows }),
             }}
-          />
-        </View>
+          >
+            <WebView
+              accessibilityLabel="Khung luyện viết"
+              ref={webViewRef}
+              originWhitelist={['*']}
+              source={WRITING_WEBVIEW_SOURCE}
+              style={{ flex: 1, backgroundColor: 'transparent' }}
+              javaScriptEnabled={true}
+              domStorageEnabled={true}
+              allowFileAccess={true}
+              scrollEnabled={false}
+              nestedScrollEnabled
+              overScrollMode="never"
+              bounces={false}
+              onMessage={handleWebViewMessage}
+              onLoadStart={() => {
+                webViewReady.current = false;
+              }}
+              onLoadEnd={() => {
+                webViewReady.current = true;
+                sendCurrentWord();
+              }}
+            />
+          </View>
 
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: hs(24), marginTop: vs(24) }}>
-          <TouchableOpacity onPress={handleClear} style={{ alignItems: 'center' }}>
-            <View style={{ width: ms(48), height: ms(48), borderRadius: ms(24), backgroundColor: '#F3F4F6', justifyContent: 'center', alignItems: 'center', marginBottom: vs(8) }}>
-              <Svg height={ms(24)} viewBox="0 0 24 24" width={ms(24)}>
-                <Path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" fill="none" stroke="#4B5563" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'center',
+              gap: 10,
+              marginTop: 4,
+            }}
+          >
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={handleClear}
+              style={{
+                flex: 1,
+                minHeight: 44,
+                gap: 6,
+                flexDirection: 'row',
+                justifyContent: 'center',
+                alignItems: 'center',
+                paddingHorizontal: 4,
+                borderRadius: 10,
+                backgroundColor: colors.primaryLight,
+              }}
+            >
+              <Svg height={ms(20)} viewBox="0 0 24 24" width={ms(20)}>
+                <Path
+                  d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"
+                  fill="none"
+                  stroke={colors.inkMuted}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </Svg>
-            </View>
-            <Text style={{ fontSize: ms(14), color: '#4B5563', fontWeight: '600' }}>Xoá nét</Text>
-          </TouchableOpacity>
+              <Text
+                style={{
+                  fontSize: ms(14),
+                  color: colors.inkMuted,
+                  fontWeight: '600',
+                }}
+              >
+                Xoá nét
+              </Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleAnimate} style={{ alignItems: 'center' }}>
-            <View style={{ width: ms(48), height: ms(48), borderRadius: ms(24), backgroundColor: '#DBEAFE', justifyContent: 'center', alignItems: 'center', marginBottom: vs(8) }}>
-              <Svg height={ms(24)} viewBox="0 0 24 24" width={ms(24)}>
-                <Path d="M5 3l14 9-14 9V3z" fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={handleAnimate}
+              style={{
+                flex: 1,
+                minHeight: 44,
+                gap: 6,
+                flexDirection: 'row',
+                justifyContent: 'center',
+                alignItems: 'center',
+                paddingHorizontal: 4,
+                borderRadius: 10,
+                backgroundColor: colors.blueTint,
+              }}
+            >
+              <Svg height={ms(20)} viewBox="0 0 24 24" width={ms(20)}>
+                <Path
+                  d="M5 3l14 9-14 9V3z"
+                  fill="none"
+                  stroke={colors.blueAccent}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </Svg>
-            </View>
-            <Text style={{ fontSize: ms(14), color: '#2563EB', fontWeight: '600' }}>Hướng dẫn</Text>
-          </TouchableOpacity>
-        </View>
+              <Text
+                style={{
+                  fontSize: ms(14),
+                  color: colors.blueAccent,
+                  fontWeight: '600',
+                }}
+              >
+                Hướng dẫn
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </PracticePanel>
       </ScrollView>
 
       {/* Bottom Navigation */}
-      <View style={{ flexDirection: 'row', paddingHorizontal: hs(16), paddingVertical: vs(16), borderTopWidth: 1, borderTopColor: '#E5E7EB', backgroundColor: '#FFFFFF' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          paddingHorizontal: hs(16),
+          paddingVertical: vs(10),
+          borderTopWidth: 1,
+          borderTopColor: colors.fieldBorder,
+          backgroundColor: colors.white,
+        }}
+      >
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={handlePrev}
           disabled={currentIndex === 0}
-          style={{ flex: 1, paddingVertical: vs(12), alignItems: 'center', borderRadius: ms(8), borderWidth: 1, borderColor: '#D1D5DB', marginRight: hs(8), opacity: currentIndex === 0 ? 0.5 : 1 }}
+          style={{
+            flex: 1,
+            paddingVertical: vs(12),
+            alignItems: 'center',
+            borderRadius: ms(8),
+            borderWidth: 1,
+            borderColor: colors.fieldBorder,
+            marginRight: hs(8),
+            opacity: currentIndex === 0 ? 0.7 : 1,
+          }}
         >
-          <Text style={{ color: '#4B5563', fontSize: ms(16), fontWeight: '700' }}>Câu trước</Text>
+          <Text
+            style={{
+              color: colors.inkMuted,
+              fontSize: ms(16),
+              fontWeight: '700',
+            }}
+          >
+            Từ trước
+          </Text>
         </TouchableOpacity>
-        
+
         <TouchableOpacity
-          onPress={handleNext}
-          disabled={currentIndex === words.length - 1}
-          style={{ flex: 1, paddingVertical: vs(12), alignItems: 'center', borderRadius: ms(8), backgroundColor: colors.primaryAction, marginLeft: hs(8), opacity: currentIndex === words.length - 1 ? 0.5 : 1 }}
+          accessibilityRole="button"
+          onPress={
+            currentIndex === words.length - 1
+              ? () => setShowSubmitModal(true)
+              : handleNext
+          }
+          style={{
+            flex: 1,
+            paddingVertical: vs(12),
+            alignItems: 'center',
+            borderRadius: ms(8),
+            backgroundColor: colors.primaryAction,
+            marginLeft: hs(8),
+          }}
         >
-          <Text style={{ color: '#FFFFFF', fontSize: ms(16), fontWeight: '700' }}>Câu tiếp</Text>
+          <Text
+            style={{ color: colors.white, fontSize: ms(16), fontWeight: '700' }}
+          >
+            {currentIndex === words.length - 1 ? 'Hoàn thành' : 'Từ tiếp'}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -327,7 +535,10 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
         title="Danh sách từ vựng"
         items={gridItems}
         showLegend={false}
-        onSelectItem={(_item, idx) => setCurrentIndex(idx)}
+        onSelectItem={(_item, idx) => {
+          setShowGridModal(false);
+          setCurrentIndex(idx);
+        }}
       />
 
       {/* Submit Modal */}
@@ -335,15 +546,26 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
         visible={showSubmitModal}
         onClose={() => setShowSubmitModal(false)}
         onConfirm={handleConfirmSubmit}
-        title="Xác nhận nộp bài"
+        title="Hoàn thành bài luyện viết?"
+        confirmButtonText="Hoàn thành"
         customMessage={
-          <Text style={{ fontSize: ms(16), color: '#4B5563', textAlign: 'center', lineHeight: vs(22) }}>
-            Bạn đã luyện viết xong <Text style={{ fontWeight: '700', color: '#111827' }}>{answeredCount}/{totalCount}</Text> từ.{'\n'}
-            Bạn có chắc chắn muốn nộp bài?
+          <Text
+            style={{
+              fontSize: ms(16),
+              color: colors.inkMuted,
+              textAlign: 'center',
+              lineHeight: vs(22),
+            }}
+          >
+            Bạn đã luyện viết xong{' '}
+            <Text style={{ fontWeight: '700', color: colors.inkNavy }}>
+              {answeredCount}/{totalCount}
+            </Text>{' '}
+            từ.{'\n'}
+            Bạn muốn xem kết quả ngay bây giờ?
           </Text>
         }
       />
-
     </SafeAreaView>
   );
 };

@@ -1,48 +1,56 @@
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import IconButton from '@/components/atoms/IconButton';
-import { useAudioPlayback, audioTime } from '@/services/audio/AudioProvider';
+
 import { ms, useControlSizes, useTheme } from '@/theme';
 
+import IconButton from '@/components/atoms/IconButton';
+
+import { audioTime, useAudioPlayback } from '@/services/audio/AudioProvider';
+
+const seekSeconds = 5;
+const regular = { disabled: 0.45, fontSize: 12, gap: 4 };
+const highlighted = { disabled: 0.8, fontSize: 14, gap: 7 };
+
 export function QuestionAudioPlayer({
-  url,
   label,
+  prominent = false,
   seekable = false,
-  textColor,
+  textColor = undefined,
+  url = undefined,
 }: {
-  url?: string | null;
-  label: string;
-  seekable?: boolean;
-  textColor?: string;
+  readonly label: string;
+  readonly prominent?: boolean;
+  readonly seekable?: boolean;
+  readonly textColor?: string;
+  readonly url?: null | string;
 }) {
   const audio = useAudioPlayback(url);
+  const handlePlay = audio.toggle;
+  const style = prominent ? highlighted : regular;
+  const fontSize = prominent ? style.fontSize : ms(style.fontSize);
   const { colors } = useTheme();
   const sizes = useControlSizes();
   const labelColor = textColor ?? colors.primaryAction;
   return (
     <View
       style={{
-        flexDirection: 'row',
         alignItems: 'center',
-        flex: 1,
+        flex: prominent && seekable ? undefined : 1,
+        flexDirection: 'row',
+        gap: style.gap,
         minWidth: 0,
-        gap: 4,
       }}
     >
       <IconButton
         accessibilityLabel={`${audio.playing ? 'Tạm dừng' : 'Phát'} audio ${label}`}
         accessibilityState={{ busy: audio.loading }}
-        onPress={audio.toggle}
-        style={{
-          backgroundColor: colors.accentLightBlue,
-          borderRadius: sizes.touchTarget / 2,
-        }}
-        color={colors.dialogAction}
+        color={prominent ? colors.white : colors.dialogAction}
+        onPress={handlePlay}
         renderIcon={(size, color) =>
           audio.loading ? (
             <ActivityIndicator color={color} size="small" />
           ) : (
-            <Svg width={size} height={size} viewBox="0 0 24 24">
+            <Svg height={size} viewBox="0 0 24 24" width={size}>
               <Path
                 d={
                   audio.playing
@@ -54,13 +62,18 @@ export function QuestionAudioPlayer({
             </Svg>
           )
         }
+        style={{
+          backgroundColor: prominent ? colors.primary : colors.accentLightBlue,
+          borderRadius: sizes.touchTarget / 2,
+        }}
       />
-      <View style={{ flex: 1, minWidth: 0, gap: 6, paddingHorizontal: 4 }}>
+      <View style={{ flex: 1, gap: 6, minWidth: 0, paddingHorizontal: 4 }}>
         <Text
+          adjustsFontSizeToFit
           numberOfLines={1}
           style={{
-            fontSize: ms(12),
             color: labelColor,
+            fontSize,
             fontVariant: ['tabular-nums'],
           }}
         >
@@ -68,41 +81,51 @@ export function QuestionAudioPlayer({
         </Text>
         <View
           style={{
-            height: 4,
+            backgroundColor: prominent ? colors.fieldBorder : colors.gray100,
             borderRadius: 2,
-            backgroundColor: colors.gray100,
+            height: prominent ? 5 : 4,
             overflow: 'hidden',
           }}
         >
           <View
             style={{
-              width: `${audio.progress}%`,
-              height: '100%',
               backgroundColor: colors.dialogAction,
+              height: '100%',
+              width: `${audio.progress}%`,
             }}
           />
         </View>
       </View>
       {seekable
-        ? [-5, 5].map((offset) => (
+        ? [-seekSeconds, seekSeconds].map((offset) => (
             <TouchableOpacity
-              key={offset}
+              accessibilityLabel={`${offset < 0 ? 'Lùi' : 'Tiến'} ${seekSeconds} giây audio ${label}`}
               accessibilityRole="button"
-              accessibilityLabel={`${offset < 0 ? 'Lùi' : 'Tiến'} 5 giây audio ${label}`}
               disabled={!audio.duration}
-              onPress={() => audio.seek(offset)}
+              key={offset}
+              onPress={() => {
+                audio.seek(offset);
+              }}
               style={{
-                minWidth: sizes.touchTarget,
-                minHeight: sizes.touchTarget,
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: audio.duration ? 1 : 0.45,
+                minHeight: sizes.touchTarget,
+                minWidth: sizes.touchTarget,
+                opacity: audio.duration ? 1 : style.disabled,
               }}
             >
               <Text
                 style={{
-                  fontSize: ms(12),
-                  color: labelColor,
+                  ...(prominent && {
+                    backgroundColor: colors.blueTint,
+                    borderRadius: 16,
+                    overflow: 'hidden',
+                    paddingVertical: 5,
+                    textAlign: 'center',
+                    width: sizes.touchTarget,
+                  }),
+                  color: prominent ? colors.blueAccent : labelColor,
+                  fontSize,
                   fontWeight: '600',
                 }}
               >
@@ -111,7 +134,7 @@ export function QuestionAudioPlayer({
               </Text>
             </TouchableOpacity>
           ))
-        : null}
+        : undefined}
     </View>
   );
 }

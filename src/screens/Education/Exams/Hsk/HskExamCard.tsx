@@ -1,322 +1,413 @@
-import React from 'react';
-import { TouchableOpacity, Text, View } from 'react-native';
-import Svg, { Path, Circle } from 'react-native-svg';
-import { ExamResult, HskExam } from '../../types';
-import { ms, hs, vs, useTheme } from '@/theme';
+import type { ExamResult, HskExam } from '../../types';
+
+import { Text, TouchableOpacity, View } from 'react-native';
+
+import { useTheme } from '@/theme';
+
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+
 import {
   formatExamPrice,
   hasExamPrice,
   payosEnabled,
 } from '@/services/exams/purchases';
 
-interface Props {
-  item: HskExam;
-  order?: 'pending' | 'checking' | 'paid';
-  ordinal: number;
-  width: number;
-  onPress: () => void;
-  result?: ExamResult;
-  onHistoryPress?: () => void;
-}
+import { LearningArt } from '../../components/LearningArt';
+import { StudyGradient, useStudyLayout } from '../../components/LearningUI';
 
-export const HskExamCard = ({
+const sampleStyle = {
+  arrow: 17,
+  badgePadding: 9,
+  buttonHeight: 33,
+  buttonPadding: 22,
+  buttonRadius: 24,
+  buttonText: 16,
+  icon: 15,
+  space: 9,
+  text: 13,
+};
+const rowStyle = {
+  actionWidth: 94,
+  arrow: 14,
+  badgePadding: 6,
+  buttonHeight: 29,
+  buttonPadding: 7,
+  buttonRadius: 9,
+  buttonText: 13,
+  compactActionWidth: 84,
+  icon: 13,
+  maxInlineScale: 1.2,
+  minInlineWidth: 310,
+  space: 6,
+  text: 12,
+};
+
+type Props = {
+  readonly featured?: boolean;
+  readonly item: HskExam;
+  readonly onHistoryPress?: () => void;
+  readonly onPress: () => void;
+  readonly order?: 'checking' | 'paid' | 'pending';
+  readonly ordinal: number;
+  readonly result?: ExamResult;
+};
+
+export function HskExamCard({
+  featured = false,
   item,
-  order,
-  ordinal,
-  width,
+  onHistoryPress = undefined,
   onPress,
-  result,
-  onHistoryPress,
-}: Props) => {
-  const { colors } = useTheme();
-  const watermarkText = String(ordinal).padStart(2, '0');
-  const isCompleted = !!result;
-  const counted =
-    item.listeningCount + item.readingCount + (item.writingCount ?? 0);
-  const showBreakdown =
-    counted > 0 &&
-    (item.totalQuestions === undefined || counted === item.totalQuestions);
-  let accessLabel = 'Kiểm tra quyền';
-  if (!item.totalQuestions) accessLabel = 'Chưa có câu hỏi';
-  else if (item.unsupportedSkills?.length) accessLabel = 'Chưa hỗ trợ trên app';
-  else if (item.access?.canAttempt) {
-    accessLabel = item.access.isFree
-      ? 'Miễn phí · Làm bài'
-      : item.access.isPurchased
-        ? 'Đã mua · Làm bài'
-        : 'Làm bài';
-  } else if (order) {
-    accessLabel =
-      order === 'pending'
-        ? 'Đơn đang chờ · Kiểm tra'
-        : 'Đang xác nhận · Kiểm tra';
-  } else if (hasExamPrice(item.access))
-    accessLabel = payosEnabled
-      ? 'Mua đề · ' + formatExamPrice(item.access.price)
-      : 'Đề đã khóa';
-
-  return (
-    <View style={{ width, marginBottom: vs(16) }}>
-      {/* Main Card - ấn vào đây mở popup */}
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={item.name + ', ' + accessLabel}
-        activeOpacity={0.7}
-        onPress={onPress}
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: ms(8),
-          borderWidth: 1.5,
-          borderColor: isCompleted ? '#22C55E' : '#111827',
-          padding: ms(14),
-          minHeight: vs(160),
-          overflow: 'hidden',
-          justifyContent: 'space-between',
-        }}
+  order = undefined,
+  ordinal,
+  result = undefined,
+}: Props) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
+  const { compact, fontScale, width } = useStudyLayout();
+  const actionsBelow =
+    fontScale > rowStyle.maxInlineScale ||
+    width / fontScale < rowStyle.minInlineWidth;
+  const sizes = featured ? sampleStyle : rowStyle;
+  const number = String(ordinal).padStart(2, '0');
+  const { action, note, price, showArrow = true } = examAction(item, order);
+  const title = /đề mẫu/i.test(item.name)
+    ? 'Đề mẫu'
+    : /^hsk\s*\d+\s*·\s*đề h\d+\s*·/i.test(item.name)
+      ? `Đề thi ${number}`
+      : item.name;
+  const badge =
+    price && !featured ? (
+      <Text
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        style={[
+          fonts.weight_800,
+          fonts.warningText,
+          fonts.alignCenter,
+          {
+            fontSize: 14,
+            fontVariant: ['tabular-nums'],
+            includeFontPadding: false,
+            lineHeight: 20,
+            maxWidth: '100%',
+          },
+        ]}
       >
+        {price}
+      </Text>
+    ) : note || price ? (
+      <View
+        style={[
+          layout.row,
+          layout.itemsCenter,
+          item.access?.canAttempt
+            ? featured
+              ? backgrounds.accentGreen
+              : backgrounds.greenTint
+            : backgrounds.orangeLight,
+          {
+            alignSelf: 'center',
+            borderRadius: 12,
+            gap: 2,
+            maxWidth: '100%',
+            paddingHorizontal: sizes.badgePadding,
+            paddingVertical: 3,
+          },
+        ]}
+      >
+        {item.access?.isPurchased && item.access.canAttempt ? (
+          <StudyIcon color={colors.success} name="check" size={12} />
+        ) : undefined}
         <Text
-          accessible={false}
-          importantForAccessibility="no"
-          allowFontScaling={false}
-          numberOfLines={1}
-          style={{
-            position: 'absolute',
-            bottom: 4,
-            right: 8,
-            fontSize: Math.min(ms(76), (width - 24) / watermarkText.length),
-            fontWeight: '900',
-            color: 'rgba(239, 68, 68, 0.08)',
-          }}
+          style={[
+            fonts.weight_700,
+            item.access?.canAttempt ? fonts.inkNavy : fonts.warningText,
+            fonts.alignCenter,
+            { flexShrink: 1, fontSize: 12, includeFontPadding: false },
+          ]}
         >
-          {watermarkText}
+          {note ?? price}
         </Text>
-        {/* Top Row */}
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-          }}
-        >
-          <Text
-            style={{
-              fontSize: ms(16),
-              fontWeight: '800',
-              color: '#111827',
-              flex: 1,
-              paddingRight: hs(8),
-            }}
-            numberOfLines={2}
-          >
-            {item.name}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text
+      </View>
+    ) : undefined;
+  const button = (
+    <View
+      style={[
+        layout.row,
+        layout.itemsCenter,
+        layout.justifyCenter,
+        featured ? backgrounds.white : backgrounds.violetLight,
+        {
+          alignSelf: featured ? 'flex-start' : 'stretch',
+          borderRadius: sizes.buttonRadius,
+          gap: 4,
+          minHeight: sizes.buttonHeight,
+          paddingHorizontal: sizes.buttonPadding,
+        },
+      ]}
+    >
+      <Text
+        style={[
+          fonts.weight_800,
+          fonts.alignCenter,
+          featured ? fonts.inkNavy : fonts.studyDeep,
+          { flexShrink: 1, fontSize: sizes.buttonText },
+        ]}
+      >
+        {action}
+      </Text>
+      {showArrow ? (
+        <StudyIcon
+          color={featured ? colors.inkNavy : colors.studyBlue}
+          name="arrow"
+          size={sizes.arrow}
+        />
+      ) : undefined}
+    </View>
+  );
+  return (
+    <View style={featured ? undefined : { marginBottom: 9 }}>
+      <TouchableOpacity
+        accessibilityLabel={[item.name, note ?? price, action]
+          .filter(Boolean)
+          .join(', ')}
+        accessibilityRole="button"
+        activeOpacity={0.87}
+        onPress={onPress}
+        style={
+          featured
+            ? [backgrounds.studyDeep, { borderRadius: 16, overflow: 'hidden' }]
+            : [
+                layout.row,
+                layout.itemsCenter,
+                actionsBelow && layout.wrap,
+                backgrounds.white,
+                {
+                  borderColor: result ? colors.greenBorder : colors.panelBorder,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  elevation: 1,
+                  gap: 8,
+                  minHeight: 54,
+                  paddingHorizontal: 8,
+                  paddingVertical: 6,
+                  shadowColor: colors.inkNavy,
+                  shadowOffset: { height: 2, width: 0 },
+                  shadowOpacity: 0.05,
+                  shadowRadius: 4,
+                },
+              ]
+        }
+      >
+        {featured ? (
+          <>
+            <StudyGradient
+              end={colors.studyDeep}
+              start={colors.studyGlow}
+              waves
+            />
+            <LearningArt
+              art="exam"
               style={{
-                fontSize: ms(14),
-                color: '#EF4444',
-                fontWeight: '700',
-                marginRight: hs(4),
+                bottom: 0,
+                maxWidth: 194,
+                position: 'absolute',
+                right: '2%',
+                width: '40%',
+              }}
+            />
+            <View
+              style={{
+                gap: 6,
+                justifyContent: 'center',
+                minHeight: 126,
+                paddingLeft: '5%',
+                paddingVertical: 14,
+                width: '61%',
               }}
             >
-              {item.timeLimit} phút
-            </Text>
-            <Svg height={ms(14)} viewBox="0 0 24 24" width={ms(14)}>
-              <Circle
-                cx="12"
-                cy="12"
-                r="10"
-                fill="none"
-                stroke="#EF4444"
-                strokeWidth={2}
-              />
-              <Path
-                d="M12 6v6l3 2"
-                stroke="#EF4444"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          </View>
-        </View>
-
-        {/* Bottom Info */}
-        <View style={{ gap: vs(8), marginTop: vs(24) }}>
-          {showBreakdown ? (
-            <>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Svg
-                  height={ms(16)}
-                  viewBox="0 0 24 24"
-                  width={ms(16)}
-                  style={{ marginRight: hs(8) }}
-                >
-                  <Path
-                    d="M3 18v-6a9 9 0 0 1 18 0v6"
-                    fill="none"
-                    stroke="#EF4444"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <Path
-                    d="M21 19a2 2 0 0 1-2 2h-1v-4h3v2zM3 19a2 2 0 0 0 2 2h1v-4H3v2z"
-                    stroke="#EF4444"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    fill="none"
-                  />
-                </Svg>
+              <View
+                style={[
+                  layout.row,
+                  layout.wrap,
+                  layout.itemsCenter,
+                  { columnGap: 8, rowGap: 4 },
+                ]}
+              >
                 <Text
-                  style={{
-                    fontSize: ms(14),
-                    color: '#374151',
-                    fontWeight: '600',
-                  }}
+                  style={[
+                    fonts.white,
+                    fonts.weight_900,
+                    {
+                      fontSize: 26,
+                      includeFontPadding: false,
+                      letterSpacing: -0.5,
+                    },
+                    compact && { fontSize: 21 },
+                  ]}
                 >
-                  {item.listeningCount} câu nghe
+                  {title}
                 </Text>
+                {badge}
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Svg
-                  height={ms(16)}
-                  viewBox="0 0 24 24"
-                  width={ms(16)}
-                  style={{ marginRight: hs(8) }}
-                >
-                  <Path
-                    d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"
-                    fill="none"
-                    stroke="#EF4444"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <Path
-                    d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"
-                    fill="none"
-                    stroke="#EF4444"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
-                <Text
-                  style={{
-                    fontSize: ms(14),
-                    color: '#374151',
-                    fontWeight: '600',
-                  }}
-                >
-                  {item.readingCount} câu đọc
-                </Text>
-              </View>
-              {!!item.writingCount && (
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Svg
-                    height={ms(16)}
-                    viewBox="0 0 24 24"
-                    width={ms(16)}
-                    style={{ marginRight: hs(8) }}
-                  >
-                    <Path
-                      d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"
-                      fill="none"
-                      stroke="#EF4444"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Svg>
-                  <Text
-                    style={{
-                      fontSize: ms(14),
-                      color: '#374151',
-                      fontWeight: '600',
-                    }}
-                  >
-                    {item.writingCount} câu viết
-                  </Text>
-                </View>
-              )}
-            </>
-          ) : (
-            <Text
-              style={{ fontSize: ms(14), color: '#374151', fontWeight: '600' }}
+              <ExamDetails featured item={item} />
+              <View style={{ marginTop: 6 }}>{button}</View>
+            </View>
+          </>
+        ) : (
+          <>
+            <View
+              style={[
+                layout.justifyCenter,
+                layout.itemsCenter,
+                backgrounds.violetLight,
+                { borderRadius: 9, height: 35, width: 37 },
+              ]}
             >
-              {item.totalQuestions ?? 0} câu hỏi
-            </Text>
-          )}
-        </View>
-
-        <Text
-          style={{
-            color: colors.primaryAction,
-            marginTop: vs(14),
-            fontSize: ms(14),
-            fontWeight: '700',
-          }}
-        >
-          {accessLabel}
-        </Text>
+              <Text
+                adjustsFontSizeToFit
+                numberOfLines={1}
+                style={[fonts.weight_900, fonts.inkNavy, { fontSize: 18 }]}
+              >
+                {number}
+              </Text>
+            </View>
+            <View style={[layout.flex_1, { gap: 6, minWidth: 0 }]}>
+              <Text
+                numberOfLines={2}
+                style={[
+                  fonts.inkNavy,
+                  fonts.weight_900,
+                  {
+                    fontSize: 16,
+                    includeFontPadding: false,
+                    letterSpacing: -0.3,
+                  },
+                  compact && { fontSize: 14 },
+                ]}
+              >
+                {title}
+              </Text>
+              <ExamDetails item={item} />
+            </View>
+            <View
+              style={[
+                layout.justifyCenter,
+                {
+                  gap: 4,
+                  width: compact
+                    ? rowStyle.compactActionWidth
+                    : rowStyle.actionWidth,
+                },
+                actionsBelow && [
+                  layout.row,
+                  layout.wrap,
+                  layout.itemsCenter,
+                  layout.justifyBetween,
+                  { width: '100%' },
+                ],
+              ]}
+            >
+              {badge}
+              {button}
+            </View>
+          </>
+        )}
       </TouchableOpacity>
-
-      {/* History Tag - hoàn toàn tách biệt */}
-      {isCompleted && result && (
+      {result ? (
         <TouchableOpacity
-          activeOpacity={0.7}
+          accessibilityRole="button"
           onPress={onHistoryPress}
-          style={{
-            backgroundColor: '#F0FDF4',
-            borderRadius: ms(8),
-            padding: ms(8),
-            marginTop: vs(6),
-            borderWidth: 1,
-            borderColor: '#D1FAE5',
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
+          style={[
+            layout.row,
+            layout.itemsCenter,
+            layout.justifyBetween,
+            backgrounds.greenTint,
+            {
+              borderRadius: 10,
+              marginTop: 4,
+              minHeight: 40,
+              paddingHorizontal: 12,
+            },
+          ]}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Svg height={ms(14)} viewBox="0 0 24 24" width={ms(14)}>
-              <Circle
-                cx="12"
-                cy="12"
-                r="10"
-                fill="none"
-                stroke="#059669"
-                strokeWidth="2"
-              />
-              <Path
-                d="M8 12l3 3 5-5"
-                fill="none"
-                stroke="#059669"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-            <Text
-              style={{
-                fontSize: ms(12),
-                color: '#059669',
-                fontWeight: '700',
-                marginLeft: hs(4),
-              }}
-            >
-              Lịch sử
-            </Text>
-          </View>
-          <Text
-            style={{ fontSize: ms(14), color: '#DC2626', fontWeight: '800' }}
-          >
+          <Text style={[fonts.weight_700, fonts.success]}>Lịch sử</Text>
+          <Text style={[fonts.weight_800, fonts.success]}>
             {result.score === null ? 'Chưa chấm tự động' : `${result.score}%`}
           </Text>
         </TouchableOpacity>
-      )}
+      ) : undefined}
     </View>
   );
-};
+}
+
+function examAction(item: HskExam, order: Props['order']) {
+  if (!item.totalQuestions)
+    return { action: 'Chi tiết', note: 'Chưa có câu hỏi' };
+  if (item.unsupportedSkills?.length)
+    return { action: 'Chi tiết', note: 'Chưa hỗ trợ trên app' };
+  if (item.access?.canAttempt) {
+    return {
+      action: 'Làm bài',
+      note: item.access.isFree
+        ? 'Miễn phí'
+        : item.access.isPurchased
+          ? 'Đã mua'
+          : '',
+      showArrow: false,
+    };
+  }
+  if (order)
+    return {
+      action: 'Kiểm tra',
+      note: order === 'pending' ? 'Đơn đang chờ' : 'Đang xác nhận',
+    };
+  if (hasExamPrice(item.access))
+    return payosEnabled
+      ? {
+          action: 'Mua đề',
+          price: formatExamPrice(item.access.price),
+          showArrow: false,
+        }
+      : { action: 'Chi tiết', note: 'Đề đã khóa' };
+  return { action: 'Kiểm tra', note: 'Kiểm tra quyền' };
+}
+
+function ExamDetails({ featured, item }: Pick<Props, 'featured' | 'item'>) {
+  const { colors, fonts, layout } = useTheme();
+  const text = featured ? colors.white : colors.inkMuted;
+  const time = featured ? colors.white : colors.streakRed;
+  const { compact } = useStudyLayout();
+  const sizes = featured ? sampleStyle : rowStyle;
+  const size = sizes.icon;
+  const info = { fontSize: sizes.text, includeFontPadding: false };
+  return (
+    <View
+      style={[
+        layout.row,
+        layout.wrap,
+        layout.itemsCenter,
+        { gap: compact ? 4 : sizes.space },
+      ]}
+    >
+      <View style={[layout.row, layout.itemsCenter, { gap: 4 }]}>
+        <StudyIcon color={text} name="document" size={size} />
+        <Text style={[fonts.weight_500, info, { color: text }]}>
+          {item.totalQuestions ?? 0} {compact ? 'câu' : 'câu hỏi'}
+        </Text>
+      </View>
+      <View
+        style={{
+          backgroundColor: featured ? colors.white : colors.fieldBorder,
+          height: 11,
+          width: 1,
+        }}
+      />
+      <View style={[layout.row, layout.itemsCenter, { gap: 4 }]}>
+        <StudyIcon color={time} name="clock" size={size} />
+        <Text style={[fonts.weight_500, info, { color: time }]}>
+          {item.timeLimit} phút
+        </Text>
+      </View>
+    </View>
+  );
+}

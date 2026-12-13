@@ -20,6 +20,7 @@ interface Props {
   aspectRatio?: number;
   maxHeight?: number;
   showHint?: boolean;
+  hint?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }
@@ -29,6 +30,7 @@ export const ReadingPracticeImage = ({
   aspectRatio = 1,
   maxHeight,
   showHint = true,
+  hint,
   style,
   accessibilityLabel = 'Phóng to hình bài tập',
 }: Props) => {
@@ -115,7 +117,7 @@ export const ReadingPracticeImage = ({
             }}
             onError={() => setFailed(true)}
           />
-          {showHint ? <Text
+          {showHint ? hint ?? <Text
             style={{ fontSize: ms(12), color: colors.primaryAction, marginTop: vs(8) }}
           >
             Chạm vào hình để phóng to

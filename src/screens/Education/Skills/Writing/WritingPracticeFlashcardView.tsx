@@ -1,9 +1,16 @@
 import React, { useReducer, useRef, useState } from 'react';
-import { View, Text, SafeAreaView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { AppAlert } from '@/services/feedback/appAlert';
-import Svg, { Path } from 'react-native-svg';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  practiceContent,
+  PracticePanel,
+  PracticeProgress,
+  PracticeNumber,
+} from '../../components/PracticeUI';
+import type { WritingPracticeWord } from './WritingPracticeView';
 import { ScreenHeader } from '@/components/molecules';
-import { ms, hs, vs, useTheme } from '@/theme';
+import { ms, vs, useTheme } from '@/theme';
 import { vocabularyApi } from '@/services/vocabulary';
 import { useStudyTimer } from '@/hooks/useStudyTimer';
 import { recordVocabularyProgress } from '@/services/analytics/recording';
@@ -15,13 +22,6 @@ import {
 } from './flashcardSession';
 import type { FlashcardRating } from './flashcardSession';
 
-interface WritingPracticeWord {
-  id: string;
-  character: string;
-  pinyin: string;
-  meaning: string;
-}
-
 interface Props {
   hskLevel: number;
   topic: string;
@@ -29,10 +29,13 @@ interface Props {
   onFinishFlashcards: (wordOrder: string[]) => void;
 }
 
-const { width } = Dimensions.get('window');
-
-export const WritingPracticeFlashcardView = ({ hskLevel, topic, onBack, onFinishFlashcards }: Props) => {
-  const { colors } = useTheme();
+export const WritingPracticeFlashcardView = ({
+  hskLevel,
+  topic,
+  onBack,
+  onFinishFlashcards,
+}: Props) => {
+  const { backgrounds, colors, fonts, layout } = useTheme();
   const [words, setWords] = useState<WritingPracticeWord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [session, dispatch] = useReducer(flashcardSessionReducer, [], createFlashcardSession);
@@ -106,145 +109,247 @@ export const WritingPracticeFlashcardView = ({ hskLevel, topic, onBack, onFinish
 
   const isLastCard = session.index === cardIds.length - 1;
   const meaningVisible = showMeaning || isComplete;
+  const total = isComplete ? session.wordIds.length : cardIds.length;
+  const reviewed = isComplete
+    ? total
+    : Object.keys(
+        session.phase === 'review' ? session.reviewRatings : session.ratings,
+      ).length;
+  const button = [
+    layout.flex_1,
+    layout.itemsCenter,
+    layout.justifyCenter,
+    { minHeight: 46, padding: 9, borderRadius: 10 },
+  ];
+  const outline = [
+    ...button,
+    backgrounds.white,
+    { borderColor: colors.fieldBorder, borderWidth: 1 },
+  ];
 
   if (isLoading) {
     return (
-      <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: ms(16), color: '#4B5563' }}>Đang tải dữ liệu...</Text>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        onTouchStart={studyTimer.markActivity}
+        onTouchMove={studyTimer.markActivity}
+        style={{
+          flex: 1,
+          backgroundColor: colors.white,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Text style={{ fontSize: ms(16), color: colors.inkMuted }}>
+          Đang tải dữ liệu...
+        </Text>
       </SafeAreaView>
     );
   }
 
   if (!word) {
     return (
-      <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: ms(16), color: '#4B5563', marginBottom: vs(16) }}>Không có từ vựng nào.</Text>
-        <TouchableOpacity onPress={onBack} style={{ padding: ms(12), backgroundColor: colors.primaryAction, borderRadius: ms(8) }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Quay lại</Text>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        onTouchStart={studyTimer.markActivity}
+        onTouchMove={studyTimer.markActivity}
+        style={{
+          flex: 1,
+          backgroundColor: colors.white,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Text
+          style={{
+            fontSize: ms(16),
+            color: colors.inkMuted,
+            marginBottom: vs(16),
+          }}
+        >
+          Không có từ vựng nào.
+        </Text>
+        <TouchableOpacity
+          onPress={onBack}
+          style={{
+            padding: ms(12),
+            backgroundColor: colors.primaryAction,
+            borderRadius: ms(8),
+          }}
+        >
+          <Text style={{ color: colors.white, fontWeight: 'bold' }}>
+            Quay lại
+          </Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      {/* Header */}
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      onTouchStart={studyTimer.markActivity}
+      onTouchMove={studyTimer.markActivity}
+      style={{ flex: 1, backgroundColor: colors.white }}
+    >
       <ScreenHeader
+        title={
+          isComplete
+            ? 'Đã ôn xong bài'
+            : session.phase === 'review'
+              ? 'Ôn lại từ chưa nhớ'
+              : 'Ôn từ trước khi viết'
+        }
+        subtitle={`${reviewed}/${total} từ đã ôn`}
+        titleColor={colors.inkNavy}
+        titleNumberOfLines={2}
+        titleStyle={{ fontSize: 17 }}
         onBack={onBack}
         rightElement={
-          <TouchableOpacity onPress={finishFlashcards} style={{ paddingHorizontal: hs(12), paddingVertical: vs(6), backgroundColor: '#E5E7EB', borderRadius: ms(16) }}>
-            <Text style={{ fontSize: ms(14), fontWeight: '700', color: '#4B5563' }}>Bỏ qua</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={finishFlashcards}
+            style={[
+              backgrounds.primaryAction,
+              layout.justifyCenter,
+              { paddingHorizontal: 14, minHeight: 44, borderRadius: 9 },
+            ]}
+          >
+            <Text style={[fonts.white, fonts.weight_700]}>
+              {isComplete ? 'Tập viết' : 'Bỏ qua'}
+            </Text>
           </TouchableOpacity>
         }
       />
-
-      <View style={{ paddingHorizontal: hs(24), paddingTop: vs(16), flex: 1 }}>
-        <Text style={{ fontSize: ms(24), fontWeight: '800', color: '#111827', marginBottom: vs(24) }}>
-          {isComplete ? 'Đã ôn xong bài' : session.phase === 'review' ? 'Ôn lại từ chưa nhớ' : 'Ôn từ trước khi viết'}
-        </Text>
-
-        {/* Flashcard */}
-        <TouchableOpacity activeOpacity={0.9} onPress={toggleMeaning} disabled={isComplete} style={styles.card}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', padding: ms(16) }}>
-            <Svg height={ms(24)} viewBox="0 0 24 24" width={ms(24)}>
-              <Path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" fill="none" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
-            <Text style={{ fontSize: ms(14), color: '#6B7280', fontWeight: '500' }}>
-              {isComplete ? `${session.wordIds.length}/${session.wordIds.length}` : `${session.index + 1}/${cardIds.length}`}
-            </Text>
-          </View>
-          
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-            <Text style={{ fontSize: ms(72), fontWeight: '500', color: '#111827' }}>
-              {word.character}
-            </Text>
-            {meaningVisible && (
-              <View style={{ alignItems: 'center', marginTop: vs(16) }}>
-                <Text style={{ fontSize: ms(20), color: '#4B5563', marginBottom: vs(8) }}>{word.pinyin}</Text>
-                <Text style={{ fontSize: ms(18), color: '#111827', fontWeight: '600' }}>{word.meaning}</Text>
-              </View>
-            )}
-            {!meaningVisible && (
-              <Text style={{ fontSize: ms(16), color: '#9CA3AF', marginTop: vs(24) }}>
-                Chạm để xem nghĩa
+      <View style={{ paddingHorizontal: 15, paddingBottom: 10 }}>
+        <PracticeProgress completed={reviewed} total={total} />
+      </View>
+      <ScrollView
+        style={backgrounds.primaryLight}
+        contentContainerStyle={practiceContent}
+      >
+        <PracticePanel>
+          <TouchableOpacity
+            accessibilityRole="button"
+            activeOpacity={0.9}
+            onPress={toggleMeaning}
+            disabled={isComplete}
+          >
+            <View style={[layout.row, layout.itemsCenter, { gap: 10 }]}>
+              <PracticeNumber index={session.index + 1} />
+              <Text style={[fonts.weight_700, fonts.size_16, fonts.inkNavy]}>
+                Từ vựng HSK {hskLevel}
               </Text>
-            )}
-          </View>
-        </TouchableOpacity>
-
-        {/* Navigation */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: vs(24) }}>
-          <TouchableOpacity onPress={handlePrev} disabled={session.index === 0 || isComplete} style={[styles.navBtn, (session.index === 0 || isComplete) && { opacity: 0.5 }]}>
-            <Text style={{ fontSize: ms(24), color: '#38BDF8', fontWeight: '800' }}>{'<'}</Text>
+            </View>
+            <View
+              style={[
+                layout.itemsCenter,
+                layout.justifyCenter,
+                { gap: 12, minHeight: 270, paddingVertical: 24 },
+              ]}
+            >
+              <Text
+                style={[
+                  fonts.alignCenter,
+                  fonts.inkNavy,
+                  fonts.weight_600,
+                  { fontSize: word.character.length > 4 ? 42 : 60 },
+                ]}
+              >
+                {word.character}
+              </Text>
+              {meaningVisible ? (
+                <>
+                  <Text
+                    style={[
+                      fonts.primaryAction,
+                      fonts.size_20,
+                      fonts.alignCenter,
+                    ]}
+                  >
+                    {word.pinyin}
+                  </Text>
+                  <Text
+                    style={[fonts.inkMuted, fonts.size_16, fonts.alignCenter]}
+                  >
+                    {word.meaning}
+                  </Text>
+                </>
+              ) : (
+                <Text style={[fonts.inkMuted, fonts.size_16]}>
+                  Chạm để xem nghĩa
+                </Text>
+              )}
+            </View>
           </TouchableOpacity>
-          <TouchableOpacity onPress={handleNext} disabled={isLastCard || isComplete} style={[styles.navBtn, (isLastCard || isComplete) && { opacity: 0.5 }]}>
-            <Text style={{ fontSize: ms(24), color: '#38BDF8', fontWeight: '800' }}>{'>'}</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ flex: 1 }} />
-
-        {/* Action Buttons */}
-        <View style={{ flexDirection: 'row', gap: hs(16), marginBottom: vs(32) }}>
-          {isComplete ? (
-            <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primaryAction }]} onPress={() => {
+          {!isComplete && (
+            <View style={[layout.row, { gap: 12 }]}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={session.index === 0}
+                onPress={handlePrev}
+                style={[
+                  ...button,
+                  backgrounds.primaryLight,
+                  session.index === 0 && { opacity: 0.5 },
+                ]}
+              >
+                <Text style={[fonts.inkNavy, fonts.weight_700]}>Từ trước</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={isLastCard}
+                onPress={handleNext}
+                style={[
+                  ...button,
+                  backgrounds.primaryLight,
+                  isLastCard && { opacity: 0.5 },
+                ]}
+              >
+                <Text style={[fonts.inkNavy, fonts.weight_700]}>Từ tiếp</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </PracticePanel>
+        <View
+          style={[
+            layout.row,
+            { gap: 12 },
+            !meaningVisible && { opacity: 0.55 },
+          ]}
+        >
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={!meaningVisible}
+            style={outline}
+            onPress={() => {
+              if (!isComplete) {
+                rateWord('unknown');
+                return;
+              }
               lastRating.current = null;
               dispatch({ type: 'reset', wordIds: session.wordIds });
               setShowMeaning(false);
-            }}>
-              <Text style={{ color: '#FFFFFF', fontSize: ms(16), fontWeight: '700' }}>Ôn lại</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity disabled={!showMeaning} style={[styles.actionBtn, { backgroundColor: '#3B82F6', opacity: showMeaning ? 1 : 0.5 }]} onPress={() => rateWord('unknown')}>
-              <Text style={{ color: '#FFFFFF', fontSize: ms(16), fontWeight: '700' }}>Chưa nhớ</Text>
-            </TouchableOpacity>
-          )}
-
-          {isComplete ? (
-            <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primaryAction }]} onPress={finishFlashcards}>
-              <Text style={{ color: '#FFFFFF', fontSize: ms(16), fontWeight: '700' }}>Tập viết ngay</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity disabled={!showMeaning} style={[styles.actionBtn, { backgroundColor: '#38BDF8', opacity: showMeaning ? 1 : 0.5 }]} onPress={() => rateWord('remembered')}>
-              <Text style={{ color: '#FFFFFF', fontSize: ms(16), fontWeight: '700' }}>Đã nhớ</Text>
-            </TouchableOpacity>
-          )}
+            }}
+          >
+            <Text style={[fonts.inkNavy, fonts.weight_700, fonts.size_16]}>
+              {isComplete ? 'Ôn lại' : 'Chưa nhớ'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={!meaningVisible}
+            style={[...button, backgrounds.primaryAction]}
+            onPress={
+              isComplete ? finishFlashcards : () => rateWord('remembered')
+            }
+          >
+            <Text style={[fonts.white, fonts.weight_700, fonts.size_16]}>
+              {isComplete ? 'Tập viết ngay' : 'Đã nhớ'}
+            </Text>
+          </TouchableOpacity>
         </View>
-
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  card: {
-    width: '100%',
-    height: width * 0.9,
-    backgroundColor: '#FFFFFF',
-    borderRadius: ms(8),
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-    alignItems: 'center',
-  },
-  navBtn: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    paddingVertical: vs(12),
-    alignItems: 'center',
-    marginHorizontal: hs(4),
-    borderRadius: ms(4),
-  },
-  actionBtn: {
-    flex: 1,
-    paddingVertical: vs(16),
-    alignItems: 'center',
-    borderRadius: ms(4),
-  }
-});

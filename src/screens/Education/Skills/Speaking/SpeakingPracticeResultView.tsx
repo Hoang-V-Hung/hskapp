@@ -1,39 +1,65 @@
-import React from 'react';
-import { View, Text, SafeAreaView } from 'react-native';
-import { SpeakingPracticeResult } from '../../types';
-import { ms, hs, vs } from '@/theme';
-import { PracticeResultCard } from '../components';
+import type { SpeakingPracticeResult } from '../../types';
 
-interface Props {
-  result: SpeakingPracticeResult;
-  onBackToSetup: () => void;
-  onRetake: () => void;
-}
+import { Text } from 'react-native';
 
-export const SpeakingPracticeResultView = ({ result, onBackToSetup, onRetake }: Props) => {
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#E5E7EB' }}>
-      <View style={{ paddingHorizontal: hs(16), paddingTop: vs(24), paddingBottom: vs(32) }}>
-        <Text style={{ fontSize: ms(22), fontWeight: '800', color: '#111827', marginBottom: vs(8) }}>
-          Luyện tập kỹ năng nói
-        </Text>
-        <Text style={{ fontSize: ms(14), color: '#4B5563', lineHeight: vs(22) }}>
-          {result.gradedCount > 0
-            ? 'Điểm trung bình được tính từ các câu đã chấm phát âm. Câu chưa ghi âm hoặc chấm lỗi chưa được tính điểm.'
-            : 'Chưa có câu nào được chấm thành công. Bạn có thể luyện lại để nhận điểm phát âm.'}
-        </Text>
-      </View>
+import { useTheme } from '@/theme';
 
-      <View style={{ paddingHorizontal: hs(16), alignItems: 'center', marginTop: vs(16) }}>
-        <PracticeResultCard
-          score={result.score ?? '—'}
-          scoreSuffix={result.score !== null ? '/100' : ''}
-          scoreColor={result.score !== null ? '#1E3A8A' : '#4B5563'}
-          subtitle={`${result.recordedCount ?? 0}/${result.totalCount} câu đã ghi âm · ${result.gradedCount ?? 0}/${result.totalCount} câu đã chấm`}
-          onBackToSetup={onBackToSetup}
-          onRetake={onRetake}
-        />
-      </View>
-    </SafeAreaView>
-  );
+import {
+  PracticeResultScreen,
+  PracticeWordReview,
+} from '../components/PracticeResultCard';
+type Props = {
+  readonly onBackToSetup: () => void;
+  readonly onRetake: () => void;
+  readonly result: SpeakingPracticeResult;
 };
+export function SpeakingPracticeResultView({
+  onBackToSetup,
+  onRetake,
+  result,
+}: Props) {
+  const { fonts } = useTheme();
+  return (
+    <PracticeResultScreen
+      completed={result.recordedCount}
+      items={result.review ?? []}
+      label="câu đã ghi âm"
+      onBackToSetup={onBackToSetup}
+      onRetake={onRetake}
+      renderItem={({ index, item }) => (
+        <PracticeWordReview
+          character={item.character}
+          done={item.score !== undefined}
+          index={index + 1}
+          label={
+            item.score === undefined
+              ? item.recorded
+                ? 'Chưa chấm được'
+                : 'Chưa ghi âm'
+              : `${item.score}/100`
+          }
+          meaning={item.meaning}
+          pinyin={item.pinyin}
+        />
+      )}
+      subtitle="Luyện tập kỹ năng nói"
+      summary={
+        <>
+          <Text style={[fonts.primaryAction, fonts.weight_700, fonts.size_16]}>
+            {result.score !== null && result.gradedCount > 0
+              ? `Điểm trung bình ${result.score}/100`
+              : 'Chưa có điểm phát âm'}
+          </Text>
+          <Text style={[fonts.inkMuted, { fontSize: 15, lineHeight: 22 }]}>
+            Đã chấm {result.gradedCount}/{result.totalCount} câu.{' '}
+            {result.gradedCount > 0
+              ? 'Chỉ các câu chấm thành công được tính vào điểm trung bình.'
+              : 'Hãy luyện lại để nhận điểm phát âm.'}
+          </Text>
+        </>
+      }
+      title="Kết quả luyện nói"
+      total={result.totalCount}
+    />
+  );
+}

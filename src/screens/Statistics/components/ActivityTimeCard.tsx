@@ -1,47 +1,115 @@
-import React from 'react';
-import { View, Text } from 'react-native';
-import { hs, vs, ms } from '@/theme';
-import { config } from '@/theme/_config';
-import { formatStudySeconds } from './LearningTimeCard';
 import type { DashboardStatsResponse } from '@/services/analytics/types';
 
-interface ActivityTimeCardProps {
-  dataStatus?: string;
-  activityTimes?: DashboardStatsResponse['activityTimes'];
-}
+import { Text, View } from 'react-native';
 
+import { useTheme } from '@/theme';
+
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+import { vocabularyReviewIcon } from '@/components/molecules/VocabularyStatsGrid';
+
+import { StatHeading, StatPanel } from './StatisticsUI';
+import { formatStudySeconds } from './studyTime';
+
+type Props = {
+  readonly activityTimes: DashboardStatsResponse['activityTimes'];
+  readonly dataStatus: string | undefined;
+};
+
+const full = 100;
 const activities = [
-  { key: 'review', label: 'Ôn từ vựng', color: config.colors.primary },
-  { key: 'practice', label: 'Luyện kỹ năng', color: '#10B981' },
-  { key: 'exam', label: 'Thi thử HSK', color: '#8B5CF6' },
-  { key: 'pk', label: 'Đấu PK', color: '#F59E0B' },
+  {
+    color: 'primary',
+    icon: vocabularyReviewIcon,
+    key: 'review',
+    label: 'Ôn từ vựng',
+  },
+  {
+    color: 'activityGreen',
+    icon: 'exercise',
+    key: 'practice',
+    label: 'Luyện kỹ năng',
+  },
+  {
+    color: 'activityPurple',
+    icon: 'mockExam',
+    key: 'exam',
+    label: 'Thi thử HSK',
+  },
+  { color: 'amber', icon: 'duel', key: 'pk', label: 'Đấu PK' },
 ] as const;
 
-export function ActivityTimeCard({ dataStatus, activityTimes }: ActivityTimeCardProps) {
-  const total = activityTimes ? Object.values(activityTimes).reduce((sum, seconds) => sum + seconds, 0) : 0;
-  const missing = dataStatus ?? (!activityTimes ? 'Chưa có dữ liệu' : undefined);
+export function ActivityTimeCard({ activityTimes, dataStatus }: Props) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
+  const total = activities.reduce(
+    (sum, { key }) => sum + (activityTimes?.[key] ?? 0),
+    0,
+  );
+  const missing = dataStatus ?? (activityTimes ? undefined : 'Chưa có dữ liệu');
+
   return (
-    <View style={{ paddingHorizontal: hs(16), marginBottom: vs(16) }}>
-      <View style={{ backgroundColor: '#FFFFFF', borderColor: '#F0F2F5', borderRadius: ms(16), borderWidth: 1, elevation: 1.5, padding: ms(16), shadowColor: '#000', shadowOffset: { width: hs(0), height: vs(2) }, shadowOpacity: 0.05, shadowRadius: 5 }}>
-        <Text style={{ color: '#000000', fontSize: ms(16), fontWeight: '700', marginLeft: hs(12), marginBottom: vs(16) }}>Thời gian theo hoạt động</Text>
-        <View style={{ rowGap: vs(14) }}>
-          {activities.map(activity => {
-            const seconds = activityTimes?.[activity.key] ?? 0;
-            const percent = total > 0 ? seconds / total * 100 : 0;
-            return (
-              <View key={activity.key}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: hs(8), justifyContent: 'space-between', marginBottom: vs(4) }}>
-                  <Text style={{ color: '#000000', fontSize: ms(14), fontWeight: '600' }}>{activity.label}</Text>
-                  <Text style={{ color: '#6B7280', fontSize: ms(12) }}>{missing ?? (formatStudySeconds(seconds) + ' · ' + Math.round(percent) + '%')}</Text>
+    <StatPanel>
+      <StatHeading icon="activity" title="Thời gian theo hoạt động" />
+      <View style={{ gap: 15, paddingBottom: 8, paddingHorizontal: 2 }}>
+        {activities.map(({ color, icon, key, label }) => {
+          const seconds = activityTimes?.[key] ?? 0;
+          const percent = total > 0 ? (seconds / total) * full : 0;
+          const detail =
+            missing ??
+            `${formatStudySeconds(seconds)} · ${Math.round(percent)}%`;
+          return (
+            <View
+              accessibilityLabel={`${label}, ${detail}`}
+              accessible
+              key={key}
+              style={[layout.row, layout.itemsCenter, { gap: 13 }]}
+            >
+              <StudyIcon color={colors.heroBlue} name={icon} size={24} />
+              <View style={[layout.flex_1, { gap: 6 }]}>
+                <View
+                  style={[
+                    layout.row,
+                    layout.wrap,
+                    layout.itemsCenter,
+                    layout.justifyBetween,
+                    { columnGap: 6, rowGap: 2 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      fonts.inkNavy,
+                      fonts.weight_700,
+                      { fontSize: 15, lineHeight: 20 },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                  <Text
+                    style={[fonts.inkMuted, { fontSize: 13, lineHeight: 18 }]}
+                  >
+                    {detail}
+                  </Text>
                 </View>
-                <View style={{ backgroundColor: '#F1F5F9', borderRadius: ms(3), height: vs(6), width: '100%', overflow: 'hidden' }}>
-                  <View style={{ backgroundColor: activity.color, height: '100%', width: percent + '%' as `${number}%` }} />
+                <View
+                  style={[
+                    backgrounds.primaryLight,
+                    { borderRadius: 5, height: 8, overflow: 'hidden' },
+                  ]}
+                >
+                  <View
+                    style={{
+                      backgroundColor: colors[color],
+                      borderRadius: 4,
+                      height: '100%',
+                      minWidth: seconds > 0 ? 4 : 0,
+                      width: `${percent}%`,
+                    }}
+                  />
                 </View>
               </View>
-            );
-          })}
-        </View>
+            </View>
+          );
+        })}
       </View>
-    </View>
+    </StatPanel>
   );
 }

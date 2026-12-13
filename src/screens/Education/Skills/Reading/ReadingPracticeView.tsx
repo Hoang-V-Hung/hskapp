@@ -1,16 +1,48 @@
 // @refresh reset
-import { readLearningDraft, clearLearningDraft, useLearningDraft } from '@/services/offline/drafts';
+import {
+  readLearningDraft,
+  clearLearningDraft,
+  useLearningDraft,
+} from '@/services/offline/drafts';
 import { PracticeBookmarkButton } from '../../components/PracticeBookmarkButton';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  practiceContent,
+  PracticeHint,
+  PracticeProgress,
+  PracticeFooter,
+  PracticePanel,
+  PracticeQuestionRow,
+  PracticeImageHint,
+} from '../../components/PracticeUI';
 import { PracticeHeader } from '../../components/PracticeHeader';
 import { useStudyTimer } from '@/hooks/useStudyTimer';
-import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { View, Text, SafeAreaView, TouchableOpacity, SectionList, TextInput, useWindowDimensions } from 'react-native';
+import React, {
+  useState,
+  useMemo,
+  useCallback,
+  useRef,
+  useEffect,
+} from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  SectionList,
+  useWindowDimensions,
+} from 'react-native';
 import { AppAlert } from '@/services/feedback/appAlert';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
-import Svg, { Path } from 'react-native-svg';
+import {
+  PracticeChoices,
+  PracticeInput,
+} from '../../components/PracticeAnswers';
 import { ReadingPracticeQuestion } from '../../types';
-import { ms, hs, vs, useTheme } from '@/theme';
-import { SubmitConfirmModal, QuestionGridModal } from '@/screens/Education/components';
+import { ms, vs, useTheme } from '@/theme';
+import {
+  SubmitConfirmModal,
+  QuestionGridModal,
+} from '@/screens/Education/components';
 import { ReadingPracticeImage } from './ReadingPracticeImage';
 
 interface Props {
@@ -85,242 +117,221 @@ const buildReadingSections = (questions: ReadingPracticeQuestion[]): ReadingQues
   return sections;
 };
 
-const ReadingInstructionHeader = ({ group, maxImageHeight }: { group: ReadingInstructionGroup; maxImageHeight: number }) => (
-  <View style={{ backgroundColor: '#E5E7EB', paddingBottom: vs(12) }}>
-    <View style={{ backgroundColor: '#FFFFFF', borderRadius: ms(12), borderWidth: 1, borderColor: '#E5E7EB', padding: ms(12) }}>
-      <Text accessibilityRole="header" style={{ fontSize: ms(14), color: '#1E3A8A', fontWeight: '700', marginBottom: vs(6) }}>{group.label}</Text>
-      <Text style={{ fontSize: ms(14), color: '#111827', fontWeight: '600', lineHeight: vs(22) }}>{group.instruction}</Text>
-      {group.contextImageUrl ? <ReadingPracticeImage key={group.contextImageUrl} uri={group.contextImageUrl} maxHeight={maxImageHeight} /> : null}
-    </View>
-  </View>
-);
-
-const ReadingExample = ({ example }: { example: NonNullable<ReadingPracticeQuestion['example']> }) => (
-  <View style={{ backgroundColor: '#F3F4F6', borderRadius: ms(8), padding: ms(12), marginTop: vs(12), gap: vs(6) }}>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-      <Text style={{ fontSize: ms(14), color: '#111827', fontWeight: '700' }}>Ví dụ</Text>
-      <Text style={{ fontSize: ms(14), color: '#1E3A8A', fontWeight: '700' }}>Chọn {example.answer}</Text>
-    </View>
-    <Text style={{ fontSize: ms(16), color: '#111827', lineHeight: vs(24) }}>{example.sentence}</Text>
-    {example.pinyin ? <Text accessibilityLabel={`Pinyin: ${example.pinyin}`} style={{ fontSize: ms(14), color: '#4B5563', lineHeight: vs(22) }}>{example.pinyin}</Text> : null}
-  </View>
-);
-
-const ReadingQuestionCard = React.memo(({ question, instructionGroup, isGroupStart, selectedOptionId, onSelectOption, bookmarked, onToggleBookmark }: {
-  question: ReadingPracticeQuestion;
-  instructionGroup?: ReadingInstructionGroup;
-  isGroupStart?: boolean;
-  selectedOptionId?: string;
-  onSelectOption: (qId: string, oId: string) => void;
-  bookmarked?: boolean;
-  onToggleBookmark: (qId: string) => void;
-}) => {
-
-  const renderFlag = () => (
-    <PracticeBookmarkButton index={question.index} selected={bookmarked} onPress={() => onToggleBookmark(question.id)} />
-  );
-
-  const renderNumber = (index: number) => (
-    <View style={{ backgroundColor: '#E5E7EB', borderRadius: ms(12), width: ms(24), height: ms(24), justifyContent: 'center', alignItems: 'center', marginRight: hs(12) }}>
-      <Text style={{ fontSize: ms(14), fontWeight: '700', color: '#374151' }}>{index}</Text>
-    </View>
-  );
-
-  const renderSentence = () => (
-    <View style={{ flex: 1, gap: vs(6) }}>
-      <Text style={{ fontSize: ms(16), color: '#111827', lineHeight: vs(24) }}>{question.sentence}</Text>
-      {question.pinyin ? (
-        <Text accessibilityLabel={`Pinyin: ${question.pinyin}`} style={{ fontSize: ms(14), color: '#4B5563', lineHeight: vs(22) }}>{question.pinyin}</Text>
-      ) : null}
-    </View>
-  );
-
-  const renderGroupHeader = () => {
-    if (!question.groupImages && !question.groupVocabs) return null;
-    return (
-      <View style={{ marginBottom: vs(16) }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: vs(12) }}>
-          <View style={{ width: 4, height: 16, backgroundColor: '#1E3A8A', marginRight: 8, borderRadius: 2 }} />
-          <Text style={{ fontSize: ms(16), fontWeight: '800', color: '#111827' }}>Các phương án</Text>
-        </View>
-
-        {question.groupImages && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: hs(8), marginBottom: vs(16) }}>
-            {question.groupImages.map(img => (
-              <View key={img.id} style={{ width: '31%', backgroundColor: '#FFFFFF', borderRadius: ms(8), borderWidth: 1, borderColor: '#E5E7EB' }}>
-                <View style={{ margin: ms(4), backgroundColor: '#1E3A8A', borderRadius: 10, width: 20, height: 20, justifyContent: 'center', alignItems: 'center' }}>
-                  <Text style={{ color: '#FFF', fontSize: 10, fontWeight: 'bold' }}>{img.label}</Text>
-                </View>
-                {img.imageUrl && <ReadingPracticeImage uri={img.imageUrl} showHint={false} accessibilityLabel={`Phóng to ảnh ${img.label}`} />}
-              </View>
-            ))}
-          </View>
-        )}
-
-        {question.groupVocabs && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: hs(8), marginBottom: vs(16) }}>
-            {question.groupVocabs.map(voc => (
-              <View key={voc.id} style={{ width: '48%', backgroundColor: '#FFFFFF', borderRadius: ms(8), borderWidth: 1, borderColor: '#E5E7EB', paddingVertical: vs(12), paddingHorizontal: hs(12), flexDirection: 'row', alignItems: 'center' }}>
-                <View style={{ backgroundColor: '#1E3A8A', borderRadius: 12, width: 24, height: 24, justifyContent: 'center', alignItems: 'center', marginRight: hs(8) }}>
-                  <Text style={{ color: '#FFF', fontSize: 12, fontWeight: 'bold' }}>{voc.label}</Text>
-                </View>
-                <Text style={{ fontSize: ms(14), color: '#374151', fontWeight: '500' }}>{voc.text}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-      </View>
-    );
-  };
-
-  const renderInlineOptions = () => (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: hs(8), marginTop: vs(16), marginLeft: hs(36) }}>
-      {question.options.map(opt => {
-        const isSelected = selectedOptionId === opt.id;
-        return (
-          <TouchableOpacity
-            key={opt.id}
-            onPress={() => onSelectOption(question.id, opt.id)}
-            style={{
-              width: ms(36), height: ms(36), borderRadius: ms(18),
-              backgroundColor: isSelected ? '#1E3A8A' : '#FFFFFF',
-              borderWidth: 1, borderColor: isSelected ? '#1E3A8A' : '#D1D5DB',
-              justifyContent: 'center', alignItems: 'center',
-            }}
-          >
-            <Text style={{ color: isSelected ? '#FFFFFF' : '#374151', fontWeight: '700', fontSize: ms(14) }}>
-              {opt.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-
+function ReadingInstructionHeader({
+  group,
+  maxImageHeight,
+}: {
+  group: ReadingInstructionGroup;
+  maxImageHeight: number;
+}) {
+  const { backgrounds, fonts } = useTheme();
   return (
-    <View>
-      {instructionGroup?.example && isGroupStart ? <View style={{ marginBottom: vs(12) }}><ReadingExample example={instructionGroup.example} /></View> : null}
-      {renderGroupHeader()}
-      <View style={{
-        backgroundColor: '#FFFFFF',
-        borderRadius: ms(12),
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-        padding: ms(16),
-        marginBottom: vs(16),
-      }}>
-        {!instructionGroup && question.instruction ? (
-          <Text style={{ fontSize: ms(14), color: '#111827', fontWeight: '600', lineHeight: vs(22), marginBottom: vs(16) }}>{question.instruction}</Text>
-        ) : null}
-        {!instructionGroup?.contextImageUrl && question.contextImageUrl ? <ReadingPracticeImage key={question.contextImageUrl} uri={question.contextImageUrl} /> : null}
-        {!instructionGroup?.example && question.example ? <ReadingExample example={question.example} /> : null}
-        {question.imageUrl && question.type !== 'TRUE_FALSE' ? (
-          <ReadingPracticeImage key={question.imageUrl} uri={question.imageUrl} aspectRatio={question.imageAspectRatio} />
-        ) : null}
-        {question.type === 'GUIDED_PRACTICE' && (
-          <View>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: vs(12) }}>
-              {renderNumber(question.index)}
-              {renderSentence()}
-              {renderFlag()}
-            </View>
-            <Text style={{ fontSize: ms(14), color: '#4B5563', lineHeight: vs(22), marginBottom: vs(12) }}>
-              Đây là bài luyện tổng hợp, gồm các mục trong hình. Ghi câu trả lời theo từng mục để tự luyện. Bài này chưa có đáp án để chấm tự động.
-            </Text>
-            <TextInput
-              accessibilityLabel="Câu trả lời cho các mục trong hình"
-              multiline
-              textAlignVertical="top"
-              value={selectedOptionId || ''}
-              onChangeText={value => onSelectOption(question.id, value)}
-              placeholder="Ghi câu trả lời theo thứ tự các mục trong hình…"
-              placeholderTextColor="#6B7280"
-              style={{ minHeight: vs(100), borderWidth: 1, borderColor: '#D1D5DB', borderRadius: ms(8), padding: ms(12), color: '#111827', fontSize: ms(14), lineHeight: vs(22) }}
-            />
-          </View>
-        )}
-        {question.type === 'TRUE_FALSE' && (
-          <View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <View style={{ flexDirection: 'row' }}>
-                {renderNumber(question.index)}
-                <View>
-                  <Text style={{ fontSize: ms(14), color: '#6B7280', marginBottom: 2 }}>{question.pinyin}</Text>
-                  <Text style={{ fontSize: ms(18), fontWeight: '800', color: '#111827' }}>{question.character}</Text>
-                </View>
-              </View>
-              {renderFlag()}
-            </View>
-            <View style={{ flexDirection: 'row', marginTop: vs(12) }}>
-              <View style={{ width: '42%', backgroundColor: '#FFFFFF', borderRadius: ms(8), borderWidth: 1, borderColor: '#E5E7EB', justifyContent: 'center', padding: ms(8) }}>
-                {question.imageUrl && <ReadingPracticeImage uri={question.imageUrl} showHint={false} accessibilityLabel={`Phóng to ảnh câu ${question.index}`} />}
-              </View>
-              <View style={{ flex: 1, marginLeft: hs(16), justifyContent: 'space-evenly' }}>
-                {question.options.map(opt => {
-                  const isSelected = selectedOptionId === opt.id;
-                  return (
-                    <TouchableOpacity key={opt.id} onPress={() => onSelectOption(question.id, opt.id)} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: isSelected ? '#EFF6FF' : '#FFFFFF', borderWidth: 1, borderColor: isSelected ? '#1E3A8A' : '#E5E7EB', borderRadius: ms(8), paddingVertical: vs(8), paddingHorizontal: hs(12) }}>
-                      <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: isSelected ? '#1E3A8A' : '#9CA3AF', justifyContent: 'center', alignItems: 'center', marginRight: hs(8), backgroundColor: isSelected ? '#1E3A8A' : 'transparent' }}>
-                         {isSelected && <Svg width={ms(12)} height={ms(12)} viewBox="0 0 24 24"><Path d="M5 13l4 4L19 7" stroke="#FFFFFF" strokeWidth="3" fill="none" strokeLinecap="round" /></Svg>}
-                      </View>
-                      <Text style={{ fontSize: ms(14), color: isSelected ? '#1E3A8A' : '#4B5563', fontWeight: '500' }}>{opt.text}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          </View>
-        )}
-
-        {(question.type === 'GROUP_IMAGE' || question.type === 'GROUP_VOCAB') && (
-          <View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <View style={{ flexDirection: 'row', flex: 1, marginRight: hs(12) }}>
-                {renderNumber(question.index)}
-                {renderSentence()}
-              </View>
-              {renderFlag()}
-            </View>
-            {renderInlineOptions()}
-          </View>
-        )}
-
-        {(question.type === 'MULTIPLE_CHOICE' || question.type === 'FILL_BLANK' || question.type === 'MATCH_IMAGE') && (
-          <View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: vs(16) }}>
-              <View style={{ flexDirection: 'row', flex: 1, marginRight: hs(12) }}>
-                {renderNumber(question.index)}
-                {renderSentence()}
-              </View>
-              {renderFlag()}
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: hs(8) }}>
-              {question.options.map(opt => {
-                const isSelected = selectedOptionId === opt.id;
-                return (
-                  <View key={opt.id} style={{ width: '48%', backgroundColor: isSelected ? '#EFF6FF' : '#FFFFFF', borderWidth: 1, borderColor: isSelected ? '#1E3A8A' : '#E5E7EB', borderRadius: ms(8), marginBottom: vs(8) }}>
-                    {opt.imageUrl ? <ReadingPracticeImage uri={opt.imageUrl} showHint={false} accessibilityLabel={`Phóng to ảnh đáp án ${opt.label} câu ${question.index}`} style={{ margin: ms(8) }} /> : null}
-                    <TouchableOpacity onPress={() => onSelectOption(question.id, opt.id)} accessibilityRole="radio" accessibilityLabel={`Đáp án ${opt.label} câu ${question.index}`} accessibilityState={{ checked: isSelected }} style={{ minHeight: ms(44), flexDirection: 'row', alignItems: 'center', paddingVertical: vs(12), paddingHorizontal: hs(12) }}>
-                    <View style={{ width: ms(24), height: ms(24), borderRadius: ms(12), backgroundColor: isSelected ? '#1E3A8A' : '#F3F4F6', justifyContent: 'center', alignItems: 'center', marginRight: hs(8) }}>
-                      <Text style={{ color: isSelected ? '#FFFFFF' : '#6B7280', fontWeight: '700', fontSize: ms(14) }}>{opt.label}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      {opt.text ? <Text style={{ fontSize: ms(14), color: isSelected ? '#1E3A8A' : '#4B5563', fontWeight: isSelected ? '700' : '500' }}>{opt.text}</Text> : null}
-                      {opt.pinyin && opt.pinyin !== opt.text ? <Text style={{ fontSize: ms(12), color: '#4B5563', lineHeight: vs(18), marginTop: vs(4) }}>{opt.pinyin}</Text> : null}
-                    </View>
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
-      </View>
+    <View style={backgrounds.primaryLight}>
+      <PracticePanel>
+        <Text
+          accessibilityRole="header"
+          style={[fonts.primaryAction, fonts.weight_700, fonts.size_16]}
+        >
+          {group.label}
+        </Text>
+        <Text
+          style={[
+            fonts.inkNavy,
+            fonts.weight_600,
+            { fontSize: 15, lineHeight: 21 },
+          ]}
+        >
+          {group.instruction}
+        </Text>
+        {group.contextImageUrl ? (
+          <ReadingPracticeImage
+            key={group.contextImageUrl}
+            uri={group.contextImageUrl}
+            hint={<PracticeImageHint />}
+            style={{ marginVertical: 0 }}
+            maxHeight={maxImageHeight}
+          />
+        ) : undefined}
+      </PracticePanel>
     </View>
+  );
+}
+
+function ReadingExample({
+  example,
+}: {
+  example: NonNullable<ReadingPracticeQuestion['example']>;
+}) {
+  const { backgrounds, fonts, layout } = useTheme();
+  return (
+    <View
+      style={[backgrounds.blueTint, { borderRadius: 10, padding: 12, gap: 6 }]}
+    >
+      <View style={[layout.row, layout.justifyBetween]}>
+        <Text style={[fonts.primaryAction, fonts.weight_700]}>Ví dụ</Text>
+        <Text style={[fonts.primaryAction, fonts.weight_700]}>
+          Chọn {example.answer}
+        </Text>
+      </View>
+      <Text style={[fonts.inkNavy, fonts.size_16]}>{example.sentence}</Text>
+      {example.pinyin ? (
+        <Text
+          accessibilityLabel={`Pinyin: ${example.pinyin}`}
+          style={fonts.inkMuted}
+        >
+          {example.pinyin}
+        </Text>
+      ) : undefined}
+    </View>
+  );
+}
+
+const ReadingQuestionCard = React.memo(function ReadingQuestionCard({
+  question,
+  instructionGroup,
+  isGroupStart,
+  selectedOptionId,
+  onSelectOption,
+  bookmarked,
+  onToggleBookmark,
+}: {
+  readonly question: ReadingPracticeQuestion;
+  readonly instructionGroup?: ReadingInstructionGroup;
+  readonly isGroupStart: boolean;
+  readonly selectedOptionId?: string;
+  readonly onSelectOption: (id: string, value: string) => void;
+  readonly bookmarked?: boolean;
+  readonly onToggleBookmark: (id: string) => void;
+}) {
+  const { backgrounds, fonts, layout } = useTheme();
+  const example = instructionGroup?.example
+    ? isGroupStart
+      ? instructionGroup.example
+      : undefined
+    : question.example;
+  const group = question.groupImages ?? question.groupVocabs;
+  const sentence = question.character || question.sentence;
+  return (
+    <PracticePanel>
+      <PracticeQuestionRow
+        index={question.index}
+        action={
+          <PracticeBookmarkButton
+            index={question.index}
+            selected={bookmarked}
+            onPress={() => {
+              onToggleBookmark(question.id);
+            }}
+          />
+        }
+      >
+        <View style={layout.flex_1} />
+      </PracticeQuestionRow>
+      {!instructionGroup && question.instruction ? (
+        <Text style={[fonts.inkNavy, fonts.weight_700, fonts.size_16]}>
+          {question.instruction}
+        </Text>
+      ) : undefined}
+      {!instructionGroup?.contextImageUrl && question.contextImageUrl ? (
+        <ReadingPracticeImage
+          key={question.contextImageUrl}
+          uri={question.contextImageUrl}
+          hint={<PracticeImageHint />}
+          style={{ marginVertical: 0 }}
+        />
+      ) : undefined}
+      {example ? <ReadingExample example={example} /> : undefined}
+      {group?.length ? (
+        <>
+          <Text style={[fonts.inkNavy, fonts.weight_700, fonts.size_16]}>
+            Các phương án
+          </Text>
+          <View style={[layout.row, { flexWrap: 'wrap', gap: 8 }]}>
+            {group.map((option) => (
+              <View
+                key={option.id}
+                style={[
+                  layout.itemsCenter,
+                  backgrounds.primaryLight,
+                  { width: '31%', gap: 4, borderRadius: 8, padding: 5 },
+                ]}
+              >
+                <Text style={[fonts.weight_700, fonts.primaryAction]}>
+                  {option.label}
+                </Text>
+                {option.imageUrl ? (
+                  <ReadingPracticeImage
+                    uri={option.imageUrl}
+                    showHint={false}
+                    accessibilityLabel={`Phóng to ảnh ${option.label}`}
+                  />
+                ) : undefined}
+                {option.text ? (
+                  <Text style={[fonts.inkNavy, fonts.size_16]}>
+                    {option.text}
+                  </Text>
+                ) : undefined}
+              </View>
+            ))}
+          </View>
+        </>
+      ) : undefined}
+      {sentence && sentence !== instructionGroup?.instruction ? (
+        <Text
+          style={[
+            fonts.inkNavy,
+            fonts.weight_700,
+            { fontSize: 18, lineHeight: 26 },
+          ]}
+        >
+          {sentence}
+        </Text>
+      ) : undefined}
+      {question.pinyin ? (
+        <Text
+          accessibilityLabel={`Pinyin: ${question.pinyin}`}
+          style={[fonts.inkMuted, { fontSize: 15 }]}
+        >
+          {question.pinyin}
+        </Text>
+      ) : undefined}
+      {question.imageUrl ? (
+        <ReadingPracticeImage
+          key={question.imageUrl}
+          uri={question.imageUrl}
+          aspectRatio={question.imageAspectRatio}
+          hint={<PracticeImageHint />}
+          style={{ marginVertical: 0 }}
+        />
+      ) : undefined}
+      {question.type === 'GUIDED_PRACTICE' ? (
+        <>
+          <Text style={[fonts.inkNavy, fonts.weight_700, fonts.size_16]}>
+            Câu trả lời của bạn
+          </Text>
+          <Text style={[fonts.inkMuted, { fontSize: 15, lineHeight: 22 }]}>
+            Ghi câu trả lời theo từng mục trong hình. Phần tự luyện này không
+            chấm tự động.
+          </Text>
+          <PracticeInput
+            label="Câu trả lời cho các mục trong hình"
+            answer={selectedOptionId ?? ''}
+            onChange={(value) => {
+              onSelectOption(question.id, value);
+            }}
+            placeholder="Ghi câu trả lời theo thứ tự các mục trong hình…"
+          />
+        </>
+      ) : (
+        <PracticeChoices
+          question={question}
+          selectedOptionId={selectedOptionId}
+          onSelectOption={onSelectOption}
+        />
+      )}
+    </PracticePanel>
   );
 });
-
 import { educationApi } from '@/services/education/api';
 import { OfflineUnavailableError } from '@/services/offline/transport';
 import { transformQuestionToReading } from '@/services/education/transformers';
@@ -449,46 +460,99 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
     return true;
   });
 
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = questions.filter((question) =>
+    answers[question.id]?.trim(),
+  ).length;
   const totalCount = questions.length;
   const remainingCount = totalCount - answeredCount;
-  const hasGuidedPractice = questions.some(question => question.type === 'GUIDED_PRACTICE');
-  const isManualOnly = questions.length > 0 && questions.every(question => question.requiresManualReview);
-  const countUnit = hasGuidedPractice ? 'bài luyện' : 'câu';
-  const submitLabel = isManualOnly ? 'Hoàn thành' : 'Nộp bài';
+  const hasGuidedPractice = questions.some(
+    (question) => question.type === 'GUIDED_PRACTICE',
+  );
+  const isManualOnly =
+    questions.length > 0 &&
+    questions.every((question) => question.requiresManualReview);
+  const countUnit = hasGuidedPractice ? 'mục' : 'câu';
+  const submitLabel = 'Hoàn thành';
 
-  const gridItems = useMemo(() => questions.map((q, idx) => ({
-    id: q.id,
-    index: q.index,
-    isAnswered: !!answers[q.id],
-    isBookmarked: !!bookmarks[q.id],
-    isCurrent: idx === currentIndex,
-  })), [questions, answers, bookmarks, currentIndex]);
+  const gridItems = useMemo(
+    () =>
+      questions.map((q, idx) => ({
+        id: q.id,
+        index: q.index,
+        isAnswered: !!answers[q.id],
+        isBookmarked: !!bookmarks[q.id],
+        isCurrent: idx === currentIndex,
+      })),
+    [questions, answers, bookmarks, currentIndex],
+  );
 
   if (isLoading) {
     return (
-      <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#E5E7EB', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: ms(16), color: '#4B5563' }}>Đang tải dữ liệu...</Text>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        onTouchStart={studyTimer.markActivity}
+        onTouchMove={studyTimer.markActivity}
+        style={{
+          flex: 1,
+          backgroundColor: colors.white,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Text style={{ fontSize: 16, color: colors.inkMuted }}>
+          Đang tải dữ liệu...
+        </Text>
       </SafeAreaView>
     );
   }
 
   if (questions.length === 0) {
     return (
-      <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#E5E7EB', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: ms(16), color: '#4B5563', marginBottom: vs(16) }}>Không có câu hỏi nào.</Text>
-        <TouchableOpacity onPress={onBack} style={{ padding: ms(12), backgroundColor: colors.primaryAction, borderRadius: ms(8) }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Quay lại</Text>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        onTouchStart={studyTimer.markActivity}
+        onTouchMove={studyTimer.markActivity}
+        style={{
+          flex: 1,
+          backgroundColor: colors.white,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Text
+          style={{ fontSize: 16, color: colors.inkMuted, marginBottom: vs(16) }}
+        >
+          Không có câu hỏi nào.
+        </Text>
+        <TouchableOpacity
+          onPress={onBack}
+          style={{
+            padding: ms(12),
+            backgroundColor: colors.primaryAction,
+            borderRadius: ms(8),
+          }}
+        >
+          <Text style={{ color: colors.white, fontWeight: 'bold' }}>
+            Quay lại
+          </Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#E5E7EB' }}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      onTouchStart={studyTimer.markActivity}
+      onTouchMove={studyTimer.markActivity}
+      style={{ flex: 1, backgroundColor: colors.white }}
+    >
       <PracticeHeader
+        progressBar={
+          <PracticeProgress completed={answeredCount} total={totalCount} />
+        }
         title="Luyện tập kỹ năng đọc"
-        subtitle={`${answeredCount}/${totalCount} ${countUnit}`}
+        subtitle={`${answeredCount}/${totalCount} ${countUnit} đã làm`}
         onBack={handleExitPress}
         onOpenGrid={() => setShowGridModal(true)}
         onSubmit={() => setShowSubmitModal(true)}
@@ -500,10 +564,15 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
         sections={sections}
         stickySectionHeadersEnabled
         removeClippedSubviews={false}
-        keyExtractor={item => item.id}
-        renderSectionHeader={({ section }) => section.instructionGroup ? (
-          <ReadingInstructionHeader group={section.instructionGroup} maxImageHeight={maxPinnedImageHeight} />
-        ) : null}
+        keyExtractor={(item) => item.id}
+        renderSectionHeader={({ section }) =>
+          section.instructionGroup ? (
+            <ReadingInstructionHeader
+              group={section.instructionGroup}
+              maxImageHeight={maxPinnedImageHeight}
+            />
+          ) : null
+        }
         renderItem={({ item, index, section }) => (
           <ReadingQuestionCard
             question={item}
@@ -515,28 +584,43 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
             onToggleBookmark={handleToggleBookmark}
           />
         )}
-        contentContainerStyle={{ padding: ms(16) }}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        style={{ backgroundColor: colors.primaryLight }}
+        contentContainerStyle={practiceContent}
+        ListHeaderComponent={
+          <PracticeHint>Đọc yêu cầu rồi chọn hoặc nhập đáp án.</PracticeHint>
+        }
         showsVerticalScrollIndicator={false}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
         onScrollToIndexFailed={(info) => {
           if (!pendingScroll.current || scrollRetryCount.current >= 3) return;
           scrollRetryCount.current++;
-          sectionListRef.current?.getScrollResponder()?.scrollTo({ y: Math.max(0, info.averageItemLength * info.index), animated: false });
+          sectionListRef.current
+            ?.getScrollResponder()
+            ?.scrollTo({
+              y: Math.max(0, info.averageItemLength * info.index),
+              animated: false,
+            });
           if (scrollRetryTimer.current) clearTimeout(scrollRetryTimer.current);
           scrollRetryTimer.current = setTimeout(() => {
-            if (pendingScroll.current) sectionListRef.current?.scrollToLocation({ ...pendingScroll.current, animated: true, viewPosition: 0 });
+            if (pendingScroll.current)
+              sectionListRef.current?.scrollToLocation({
+                ...pendingScroll.current,
+                animated: true,
+                viewPosition: 0,
+              });
           }, 250);
         }}
         ListFooterComponent={
-          <View style={{ backgroundColor: '#FAF9F6', borderRadius: ms(12), padding: ms(24), alignItems: 'center', marginTop: vs(8), marginBottom: vs(24) }}>
-            <Text style={{ fontSize: ms(14), color: '#6B7280', marginBottom: vs(16), fontWeight: '500' }}>
-              Đã trả lời <Text style={{ fontWeight: '800', color: '#111827' }}>{answeredCount}</Text>/{totalCount} {countUnit}. Còn {remainingCount} chưa trả lời
-            </Text>
-            <TouchableOpacity onPress={() => setShowSubmitModal(true)} style={{ backgroundColor: colors.primaryAction, borderRadius: ms(8), paddingHorizontal: hs(32), paddingVertical: vs(12) }}>
-              <Text style={{ color: '#FFFFFF', fontSize: ms(16), fontWeight: '700' }}>{submitLabel}</Text>
-            </TouchableOpacity>
-          </View>
+          <PracticeFooter
+            completed={answeredCount}
+            total={totalCount}
+            unit={countUnit}
+            onSubmit={() => setShowSubmitModal(true)}
+            submitLabel={submitLabel}
+          />
         }
       />
 
@@ -545,10 +629,18 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
         visible={showSubmitModal}
         onClose={() => setShowSubmitModal(false)}
         onConfirm={handleConfirmSubmit}
-        title={isManualOnly ? 'Hoàn thành bài tự luyện?' : undefined}
+        title={
+          isManualOnly
+            ? 'Hoàn thành bài tự luyện?'
+            : 'Hoàn thành bài luyện đọc?'
+        }
         confirmButtonText={submitLabel}
         remainingCount={remainingCount}
-        remainingWarningText={hasGuidedPractice ? `Còn ${remainingCount} bài luyện chưa ghi câu trả lời.` : undefined}
+        remainingWarningText={
+          hasGuidedPractice
+            ? `Còn ${remainingCount} bài luyện chưa ghi câu trả lời.`
+            : undefined
+        }
       />
 
       {/* Grid Modal */}
@@ -564,5 +656,8 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
 };
 
 export const ReadingPracticeView = (props: Props) => (
-  <ReadingPracticeSession key={`${props.hskLevel}:${props.practiceSetId}`} {...props} />
+  <ReadingPracticeSession
+    key={`${props.hskLevel}:${props.practiceSetId}`}
+    {...props}
+  />
 );

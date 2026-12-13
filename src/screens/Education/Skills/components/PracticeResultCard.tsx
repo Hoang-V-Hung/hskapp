@@ -1,139 +1,261 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { ms, hs, vs, useTheme } from '@/theme';
+import type { ReactNode } from 'react';
+import type { ListRenderItem } from 'react-native';
 
-export interface PracticeResultCardProps {
-  score: number | string;
-  scoreSuffix?: string;
-  scoreColor?: string;
-  subtitle: string;
-  onBackToSetup: () => void;
-  onRetake: () => void;
-  backButtonText?: string;
-  retakeButtonText?: string;
-  containerStyle?: StyleProp<ViewStyle>;
+import { FlatList, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useTheme } from '@/theme';
+
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+import ScreenHeader from '@/components/molecules/ScreenHeader';
+
+import {
+  practiceContent,
+  PracticePanel,
+  PracticeProgress,
+} from '../../components/PracticeUI';
+
+type ResultProps<T> = {
+  readonly filters?: ReactNode;
+  readonly items: readonly T[];
+  readonly renderItem: ListRenderItem<T>;
+  readonly subtitle: string;
+  readonly title: string;
+} & SummaryProps;
+
+type SummaryProps = {
+  readonly changeLabel?: string;
+  readonly completed: number;
+  readonly label: string;
+  readonly onBackToSetup: () => void;
+  readonly onRetake: () => void;
+  readonly summary: ReactNode;
+  readonly total: number;
+};
+
+export function PracticeResultScreen<T extends { id: string }>({
+  filters = undefined,
+  items,
+  onBackToSetup,
+  renderItem,
+  subtitle,
+  title,
+  ...card
+}: ResultProps<T>) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
+  return (
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[layout.flex_1, backgrounds.white]}
+    >
+      <ScreenHeader
+        onBack={onBackToSetup}
+        style={{ paddingHorizontal: 14, paddingVertical: 12 }}
+        subtitle={subtitle}
+        title={title}
+        titleColor={colors.inkNavy}
+        titleStyle={{ fontSize: 20 }}
+      />
+      <FlatList
+        contentContainerStyle={practiceContent}
+        data={items}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={
+          <>
+            <PracticeResultCard {...card} onBackToSetup={onBackToSetup} />
+            {(items.length > 0 || Boolean(filters)) && (
+              <Text
+                accessibilityRole="header"
+                style={[
+                  fonts.weight_800,
+                  fonts.primaryAction,
+                  {
+                    fontSize: 20,
+                    marginBottom: 13,
+                    marginLeft: 6,
+                    marginTop: 4,
+                  },
+                ]}
+              >
+                Xem lại bài làm
+              </Text>
+            )}
+
+            {filters}
+          </>
+        }
+        renderItem={renderItem}
+        showsVerticalScrollIndicator={false}
+        style={backgrounds.primaryLight}
+      />
+    </SafeAreaView>
+  );
 }
 
-export const PracticeResultCard = ({
-  score,
-  scoreSuffix = '',
-  scoreColor = '#1E3A8A',
-  subtitle,
+export function PracticeWordReview({
+  character,
+  done,
+  index,
+  label,
+  meaning,
+  pinyin,
+}: {
+  readonly character: string;
+  readonly done: boolean;
+  readonly index: number;
+  readonly label: string;
+  readonly meaning: string;
+  readonly pinyin: string;
+}) {
+  const { fonts, layout } = useTheme();
+  return (
+    <PracticePanel>
+      <View style={[layout.row, layout.itemsCenter, { gap: 8 }]}>
+        <Text
+          style={[
+            fonts.inkNavy,
+            fonts.weight_700,
+            layout.flex_1,
+            { fontSize: 18, lineHeight: 26 },
+          ]}
+        >
+          {index}. {character}
+        </Text>
+        <Text style={[fonts.weight_700, done ? fonts.success : fonts.inkMuted]}>
+          {label}
+        </Text>
+      </View>
+      <Text style={[fonts.inkMuted, { fontSize: 15, lineHeight: 22 }]}>
+        {[pinyin, meaning].filter(Boolean).join(' · ')}
+      </Text>
+    </PracticePanel>
+  );
+}
+
+export function ReviewFilters({
+  active,
+  count,
+  label,
+  onChange,
+  total,
+}: {
+  readonly active: boolean;
+  readonly count: number;
+  readonly label: string;
+  readonly onChange: (active: boolean) => void;
+  readonly total: number;
+}) {
+  const { colors, fonts, layout } = useTheme();
+  return (
+    <View style={[layout.row, { gap: 8, marginBottom: 11 }]}>
+      {[`Tất cả (${total})`, `${label} (${count})`].map((name, index) => {
+        const selected = active === (index === 1);
+        return (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            key={name}
+            onPress={() => {
+              onChange(index === 1);
+            }}
+            style={[
+              layout.flex_1,
+              layout.justifyCenter,
+              layout.itemsCenter,
+              {
+                backgroundColor: selected ? colors.primaryAction : colors.white,
+                borderColor: selected
+                  ? colors.primaryAction
+                  : colors.fieldBorder,
+                borderRadius: 22,
+                borderWidth: 1,
+                minHeight: 44,
+                padding: 6,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                fonts.weight_700,
+                fonts.alignCenter,
+                selected ? fonts.white : fonts.inkNavy,
+              ]}
+            >
+              {name}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+function PracticeResultCard({
+  changeLabel = 'Đổi học liệu',
+  completed,
+  label,
   onBackToSetup,
   onRetake,
-  backButtonText = 'Đổi học liệu',
-  retakeButtonText = 'Làm lại',
-  containerStyle,
-}: PracticeResultCardProps) => {
-  const { colors } = useTheme();
+  summary,
+  total,
+}: SummaryProps) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
+  const action = [
+    layout.flex_1,
+    layout.row,
+    layout.justifyCenter,
+    layout.itemsCenter,
+    {
+      borderRadius: 9,
+      gap: 8,
+      minHeight: 44,
+      paddingHorizontal: 6,
+      paddingVertical: 8,
+    },
+  ];
+
   return (
-    <View
-      style={[
-        {
-          backgroundColor: '#FAF8F1',
-          borderRadius: ms(8),
-          paddingVertical: vs(40),
-          paddingHorizontal: hs(16),
-          alignItems: 'center',
-          alignSelf: 'center',
-          width: '90%',
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.05,
-          shadowRadius: 4,
-          elevation: 3,
-          marginBottom: vs(24),
-        },
-        containerStyle,
-      ]}
-    >
-      <Text
-        style={{
-          fontSize: ms(48),
-          fontWeight: '800',
-          color: scoreColor,
-          marginBottom: vs(8),
-        }}
-      >
-        {score}
-        {scoreSuffix}
-      </Text>
-
-      <Text
-        style={{
-          fontSize: ms(14),
-          color: '#4B5563',
-          fontWeight: '600',
-          textAlign: 'center',
-          marginBottom: vs(24),
-          lineHeight: vs(22),
-        }}
-      >
-        {subtitle}
-      </Text>
-
-      <View style={{ flexDirection: 'row', gap: hs(12), width: '100%' }}>
+    <PracticePanel summary>
+      <PracticeProgress
+        completed={completed}
+        label={label}
+        summary
+        total={total}
+      />
+      <View style={{ gap: 6 }}>{summary}</View>
+      <View style={[layout.row, { gap: 12, marginTop: 4 }]}>
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={onBackToSetup}
-          style={{
-            flex: 1,
-            borderWidth: 1,
-            borderColor: '#D1D5DB',
-            backgroundColor: '#FFFFFF',
-            borderRadius: ms(8),
-            paddingVertical: vs(12),
-            alignItems: 'center',
-            flexDirection: 'row',
-            justifyContent: 'center',
-            gap: hs(6),
-          }}
+          style={[
+            ...action,
+            { borderColor: colors.fieldBorder, borderWidth: 1 },
+          ]}
         >
-          <Svg height={ms(14)} viewBox="0 0 24 24" width={ms(14)}>
-            <Path
-              d="M20 12H4M10 18l-6-6 6-6"
-              fill="none"
-              stroke="#4B5563"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-          <Text style={{ color: '#374151', fontSize: ms(14), fontWeight: '700' }}>
-            {backButtonText}
+          <StudyIcon color={colors.primaryAction} name="swap" size={19} />
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={[
+              fonts.weight_700,
+              fonts.inkNavy,
+              { flexShrink: 1, fontSize: 15 },
+            ]}
+          >
+            {changeLabel}
           </Text>
         </TouchableOpacity>
-
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={onRetake}
-          style={{
-            flex: 1,
-            backgroundColor: colors.primaryAction,
-            borderRadius: ms(8),
-            paddingVertical: vs(12),
-            alignItems: 'center',
-            flexDirection: 'row',
-            justifyContent: 'center',
-            gap: hs(6),
-          }}
+          style={[...action, backgrounds.primaryAction]}
         >
-          <Svg height={ms(14)} viewBox="0 0 24 24" width={ms(14)}>
-            <Path
-              d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-          <Text style={{ color: '#FFFFFF', fontSize: ms(14), fontWeight: '700' }}>
-            {retakeButtonText}
+          <StudyIcon color={colors.white} name="redo" size={20} />
+          <Text style={[fonts.white, fonts.weight_700, fonts.size_16]}>
+            Làm lại
           </Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </PracticePanel>
   );
-};
-
-export default PracticeResultCard;
+}

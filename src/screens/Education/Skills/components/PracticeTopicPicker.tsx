@@ -1,23 +1,23 @@
-import React from 'react';
 import type { SkillTopicSummary } from '@/services/education/types';
+
 import { TopicPickerModal } from './TopicPickerModal';
 
-interface Props {
-  topics: SkillTopicSummary[];
-  selectedTopic: string;
-  onSelectTopic: (topic: string) => void;
-}
+type Props = {
+  readonly onSelectTopic: (topic: string) => void;
+  readonly selectedTopic: string;
+  readonly topics: SkillTopicSummary[];
+};
 
 const categoryLabels = {
+  other: 'Bài luyện khác',
   textbook: 'Bài theo giáo trình',
   vocabulary: 'Ôn từ vựng (biên soạn)',
-  other: 'Bài luyện khác',
 };
 
 const topicLabel = (topic: SkillTopicSummary): string => {
   if (topic.sourceKind !== 'vocabulary') return topic.titleVi;
-  const unit = topic.titleVi.match(
-    /^Bài\s*(\d+):\s*Ôn từ vựng HSK\s*\d+\s*\(biên soạn\)$/i,
+  const unit = /^bài\s*(\d+):\s*ôn từ vựng hsk\s*\d+\s*\(biên soạn\)$/i.exec(
+    topic.titleVi,
   );
   return unit ? `Bài ôn ${Number(unit[1])}` : topic.titleVi;
 };
@@ -35,15 +35,16 @@ const topicDescription = (topic: SkillTopicSummary): string => {
 const topicGroup = (topic: SkillTopicSummary): string =>
   `HSK ${topic.hskLevel} · ${categoryLabels[topic.sourceKind]}`;
 
-export const PracticeTopicPicker = ({
-  topics,
-  selectedTopic,
+export function PracticeTopicPicker({
   onSelectTopic,
-}: Props) => {
+  selectedTopic,
+  topics,
+}: Props) {
   const selected = topics.find((topic) => topic.topicKey === selectedTopic);
-  const categoryOrder = { textbook: 0, vocabulary: 1, other: 2 };
+  const categoryOrder = { other: 2, textbook: 0, vocabulary: 1 };
   // Keep lesson order within each source group; do not interleave two lesson 1s.
-  const groupedTopics = [...topics].sort(
+  const groupedTopics = [...topics];
+  groupedTopics.sort(
     (left, right) =>
       left.hskLevel - right.hskLevel ||
       categoryOrder[left.sourceKind] - categoryOrder[right.sourceKind],
@@ -51,22 +52,25 @@ export const PracticeTopicPicker = ({
 
   return (
     <TopicPickerModal
-      title="Chọn bài luyện"
-      modalTitle="Chọn bài luyện"
       description="Số câu cho biết số lượt luyện tập trong bài."
-      selectedLabel={selected ? topicLabel(selected) : 'Chọn bài luyện'}
+      getTopicDescription={topicDescription}
+      getTopicGroup={topicGroup}
+      getTopicKey={(topic) => `${topic.hskLevel}:${topic.topicKey}`}
+      getTopicLabel={topicLabel}
+      isSelected={(topic) => topic.topicKey === selectedTopic}
+      modalTitle="Chọn bài luyện"
+      onSelectTopic={(topic) => {
+        onSelectTopic(topic.topicKey);
+      }}
       selectedDescription={
         selected
           ? `${topicGroup(selected)} · ${topicDescription(selected)}`
           : undefined
       }
+      selectedLabel={selected ? topicLabel(selected) : 'Chọn bài luyện'}
+      skill="NOI"
+      title="Chọn bài luyện nói"
       topics={groupedTopics}
-      getTopicLabel={topicLabel}
-      getTopicDescription={topicDescription}
-      getTopicGroup={topicGroup}
-      getTopicKey={(topic) => `${topic.hskLevel}:${topic.topicKey}`}
-      isSelected={(topic) => topic.topicKey === selectedTopic}
-      onSelectTopic={(topic) => onSelectTopic(topic.topicKey)}
     />
   );
-};
+}

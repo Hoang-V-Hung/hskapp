@@ -1,75 +1,137 @@
-import React from 'react';
-import { TouchableOpacity, Text, ImageBackground, View } from 'react-native';
-import { ms, vs, hs } from '@/theme';
-import { SkillType } from '../../types';
+import type { SkillType } from '../../types';
 
-interface Props {
-  title: string;
-  skillId?: SkillType;
-  isSelected?: boolean;
-  onPress: () => void;
-}
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-const SKILL_IMAGES: Record<SkillType, any> = {
-  NGHE: require('@/theme/assets/images/skill_listening.png'),
-  NOI: require('@/theme/assets/images/skill_speaking.png'),
-  DOC: require('@/theme/assets/images/skill_reading.png'),
-  VIET: require('@/theme/assets/images/skill_writing.png'),
+import { useTheme } from '@/theme';
+
+import { StudyGradient, useStudyLayout } from '../../components/LearningUI';
+import { SkillArtwork } from './SkillArtwork';
+
+export const skillInfo = {
+  DOC: {
+    banner: 'reading',
+    end: 'studyLavender',
+    icon: 'book',
+    label: 'Đọc',
+    start: 'violetLight',
+  },
+  NGHE: {
+    banner: 'listening',
+    end: 'studyIce',
+    icon: 'headphones',
+    label: 'Nghe',
+    start: 'blueTint',
+  },
+  NOI: {
+    banner: 'speaking',
+    end: 'studyMint',
+    icon: 'mic',
+    label: 'Nói',
+    start: 'studySeafoam',
+  },
+  VIET: {
+    banner: 'writing',
+    end: 'studyPeach',
+    icon: 'pen',
+    label: 'Viết',
+    start: 'studyCoral',
+  },
+} as const;
+
+type Props = {
+  readonly isSelected: boolean;
+  readonly onPress: () => void;
+  readonly skillId: SkillType;
 };
 
-export const SkillBoxCard = ({ title, skillId = 'NGHE', isSelected, onPress }: Props) => {
-  const imageSource = SKILL_IMAGES[skillId] || SKILL_IMAGES.NGHE;
+const radius = 18;
+const labelHeight = { regular: 33, tall: 39 };
 
+export function SkillBoxCard({ isSelected, onPress, skillId }: Props) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
+  const { compact, tall } = useStudyLayout();
+  const { end, label, start } = skillInfo[skillId];
+  const height = tall ? labelHeight.tall : labelHeight.regular;
   return (
     <TouchableOpacity
-      activeOpacity={0.85}
+      accessibilityLabel={`Kỹ năng ${label}`}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
+      activeOpacity={0.88}
       onPress={onPress}
-      style={{
-        width: '48%',
-        height: vs(145),
-        borderRadius: ms(16),
-        overflow: 'hidden',
-        marginBottom: vs(16),
-        backgroundColor: '#FFF8F0',
-        borderWidth: isSelected ? 2.5 : 1,
-        borderColor: isSelected ? '#1E3A8A' : '#E5E7EB',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 4,
-        elevation: 3,
-      }}
+      style={[
+        layout.flex_1,
+        layout.justifyEnd,
+        backgrounds[start],
+        {
+          borderRadius: radius,
+          overflow: 'hidden',
+        },
+      ]}
     >
-      <ImageBackground
-        source={imageSource}
-        style={{
-          flex: 1,
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          paddingBottom: vs(10),
-        }}
-        resizeMode="cover"
+      <StudyGradient end={colors[end]} start={colors[start]} />
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            borderBottomLeftRadius: radius,
+            borderBottomRightRadius: radius,
+            bottom: height,
+            overflow: 'hidden',
+          },
+        ]}
       >
-        <View
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.92)',
-            borderRadius: ms(20),
-            paddingHorizontal: hs(16),
-            paddingVertical: vs(5),
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.8)',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.1,
-            shadowRadius: 2,
+        <SkillArtwork skillId={skillId} />
+      </View>
+      <View
+        style={[
+          backgrounds.white,
+          layout.justifyCenter,
+          {
+            borderRadius: 24,
             elevation: 2,
-          }}
+            margin: 6,
+            minHeight: height,
+            paddingHorizontal: 7,
+            paddingVertical: 4,
+            shadowColor: colors.primaryAction,
+            shadowOffset: { height: 2, width: 0 },
+            shadowOpacity: 0.08,
+            shadowRadius: 5,
+          },
+          compact && { paddingHorizontal: 4 },
+        ]}
+      >
+        <Text
+          adjustsFontSizeToFit
+          minimumFontScale={0.72}
+          numberOfLines={1}
+          style={[
+            fonts.inkNavy,
+            fonts.weight_900,
+            fonts.alignCenter,
+            { fontSize: 16, includeFontPadding: false, letterSpacing: -0.35 },
+            tall && { fontSize: 17 },
+            compact && { fontSize: 14 },
+          ]}
         >
-          <Text style={{ fontSize: ms(16), fontWeight: '800', color: '#1E3A8A', letterSpacing: 0.5 }}>
-            {title}
-          </Text>
-        </View>
-      </ImageBackground>
+          Kỹ năng {label}
+        </Text>
+      </View>
+      {isSelected ? (
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderColor: colors.studyBlue,
+              borderRadius: radius,
+              borderWidth: 2,
+            },
+          ]}
+        />
+      ) : undefined}
     </TouchableOpacity>
   );
-};
+}

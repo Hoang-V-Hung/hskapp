@@ -1,37 +1,86 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, ActivityIndicator, Modal, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Keyboard, ScrollView, useWindowDimensions } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppAlert } from '@/services/feedback/appAlert';
-import { ScreenHeader } from '@/components/molecules';
-import { HskExamCard } from './HskExamCard';
-import ExamPurchaseModal from './ExamPurchaseModal';
-import { examSaleIssue, payosEnabled, pendingExamPayments, trackedExamPayments } from '@/services/exams/purchases';
-import { isOffline } from '@/services/offline/store';
-import { examsApi, ExamResponseMismatchError } from '@/services/exams/api';
-import { transformBackendExamToApp } from '@/services/exams/transformers';
-import { HskExam, ExamResult } from '../../types';
-import { ms, hs, vs, useTheme, useControlSizes } from '@/theme';
-import InputError from '@/components/atoms/InputError';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useControlSizes, useTheme } from '@/theme';
+
 import IconButton from '@/components/atoms/IconButton';
+import InputError from '@/components/atoms/InputError';
 import PopupCloseIcon from '@/components/atoms/PopupCloseIcon';
 
-interface Props {
-  hskLevel: number;
-  onBack: () => void;
-  onSelectExam?: (examId: string, durationMin: number) => void;
-  examResults?: Record<string, ExamResult>;
-  onViewResult?: (examId: string) => void;
+import { ExamResponseMismatchError, examsApi } from '@/services/exams/api';
+import {
+  examSaleIssue,
+  payosEnabled,
+  pendingExamPayments,
+  trackedExamPayments,
+} from '@/services/exams/purchases';
+import { transformBackendExamToApp } from '@/services/exams/transformers';
+import { AppAlert } from '@/services/feedback/appAlert';
+import { isOffline } from '@/services/offline/store';
+
+import { LearningBackHeader, SectionTitle } from '../../components/LearningUI';
+import { ExamResult, HskExam } from '../../types';
+import ExamPurchaseModal from './ExamPurchaseModal';
+import { HskExamCard } from './HskExamCard';
+
+type Props = {
+  readonly examResults?: Record<string, ExamResult>;
+  readonly hskLevel: number;
+  readonly onBack: () => void;
+  readonly onSelectExam?: (examId: string, durationMin: number) => void;
+  readonly onViewResult?: (examId: string) => void;
+};
+
+const dialogTitle = { lineHeight: 26, padding: 24 };
+const maximumDuration = 180;
+
+export function HskExamListView({
+  examResults = undefined,
+  hskLevel,
+  onBack,
+  onSelectExam = undefined,
+  onViewResult = undefined,
+}: Props) {
+  return (
+    <ExamList
+      examResults={examResults}
+      hskLevel={hskLevel}
+      key={hskLevel}
+      onBack={onBack}
+      onSelectExam={onSelectExam}
+      onViewResult={onViewResult}
+    />
+  );
 }
 
-export const HskExamListView = ({ hskLevel, onBack, onSelectExam, examResults, onViewResult }: Props) => {
+function ExamList({
+  examResults = undefined,
+  hskLevel,
+  onBack,
+  onSelectExam = undefined,
+  onViewResult = undefined,
+}: Props) {
   const { colors } = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const { left, right } = useSafeAreaInsets();
-  const gridPadding = hs(12);
-  const cardWidth = (width - left - right - gridPadding * 2) * 0.48;
+  const { fontScale } = useWindowDimensions();
   const controlSizes = useControlSizes();
   // Align the icon with the first line, regardless of how many lines the title wraps to.
-  const closeButtonTop = ms(24) + (ms(26) * fontScale - controlSizes.touchTarget) / 2;
+  const closeButtonTop =
+    dialogTitle.padding +
+    (dialogTitle.lineHeight * fontScale - controlSizes.touchTarget) / 2;
   const [fullList, setFullList] = useState<HskExam[]>([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -41,84 +90,121 @@ export const HskExamListView = ({ hskLevel, onBack, onSelectExam, examResults, o
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const [selectedExam, setSelectedExam] = useState<HskExam | null>(null);
-  const [purchase, setPurchase] = useState<{ id: number; visible: boolean }>();
-  const closePurchase = useCallback(() => setPurchase(undefined), []);
+  const [selectedExam, setSelectedExam] = useState<HskExam>();
+  const [purchase, setPurchase] = useState<
+    { id: number; visible: boolean } | undefined
+  >(() => {
+    const saved = payosEnabled ? pendingExamPayments(hskLevel)[0] : undefined;
+    return saved ? { id: saved.examId, visible: !saved.state } : undefined;
+  });
+  const closePurchase = useCallback(() => {
+    setPurchase(undefined);
+  }, []);
   const returnToList = useCallback(() => {
-    setPurchase(current => current?.visible ? { ...current, visible: false } : current);
+    setPurchase((current) =>
+      current?.visible ? { ...current, visible: false } : current,
+    );
   }, []);
   const refreshedExams = useRef(new Map<string, HskExam>());
   const updateExam = useCallback((detail: HskExam) => {
     refreshedExams.current.set(detail.id, detail);
-    setFullList(list => list.map(item => item.id === detail.id ? detail : item));
+    setFullList((list) =>
+      list.map((item) => (item.id === detail.id ? detail : item)),
+    );
   }, []);
   const [examTime, setExamTime] = useState<string>('');
   const [examTimeError, setExamTimeError] = useState<string>();
 
-  const loadPage = useCallback(async (nextPage: number, requestGeneration: number) => {
-    requestInFlight.current = true;
-    try {
-      const response = await examsApi.getExams({ hskLevel, page: nextPage, limit: 10 });
-      if (generation.current !== requestGeneration) return;
-      const exams = response.data.map((exam) => refreshedExams.current.get(String(exam.id)) ?? transformBackendExamToApp(exam, true));
-      setFullList(previous => nextPage === 1 ? exams : [...previous, ...exams]);
-      setPage(nextPage);
-      setTotalPages(response.totalPages);
-    } catch (error) {
-      if (generation.current === requestGeneration) AppAlert.error('Không thể tải đề thi', error instanceof ExamResponseMismatchError ? error.message : 'Vui lòng kiểm tra kết nối và thử lại.');
-    } finally {
-      if (generation.current === requestGeneration) {
-        requestInFlight.current = false;
-        setIsLoading(false);
-        setIsLoadingMore(false);
-        setRefreshing(false);
+  const loadPage = useCallback(
+    async (nextPage: number, requestGeneration: number) => {
+      requestInFlight.current = true;
+      try {
+        const response = await examsApi.getExams({
+          hskLevel,
+          limit: 10,
+          page: nextPage,
+        });
+        if (generation.current !== requestGeneration) return;
+        const exams = response.data.map(
+          (exam) =>
+            refreshedExams.current.get(String(exam.id)) ??
+            transformBackendExamToApp(exam, true),
+        );
+        setFullList((previous) =>
+          nextPage === 1 ? exams : [...previous, ...exams],
+        );
+        setPage(nextPage);
+        setTotalPages(response.totalPages);
+      } catch (error) {
+        if (generation.current === requestGeneration)
+          AppAlert.error(
+            'Không thể tải đề thi',
+            error instanceof ExamResponseMismatchError
+              ? error.message
+              : 'Vui lòng kiểm tra kết nối và thử lại.',
+          );
+      } finally {
+        if (generation.current === requestGeneration) {
+          requestInFlight.current = false;
+          setIsLoading(false);
+          setIsLoadingMore(false);
+          setRefreshing(false);
+        }
       }
-    }
-  }, [hskLevel]);
+    },
+    [hskLevel],
+  );
 
   useEffect(() => {
     const requestGeneration = ++generation.current;
-    refreshedExams.current.clear();
-    setFullList([]);
-    setPage(0);
-    setTotalPages(1);
-    setSelectedExam(null);
-    const saved = payosEnabled ? pendingExamPayments(hskLevel)[0] : undefined;
-    setPurchase(saved ? { id: saved.examId, visible: !saved.state } : undefined);
-    setIsLoading(true);
-    setIsLoadingMore(false);
-    setRefreshing(false);
     void loadPage(1, requestGeneration);
-    return () => { generation.current += 1; };
-  }, [loadPage, hskLevel]);
+    return () => {
+      generation.current += 1;
+    };
+  }, [loadPage]);
 
   const handlePressExam = (item: HskExam) => {
-    if (item.access?.canAttempt !== true && payosEnabled && item.totalQuestions && !item.unsupportedSkills?.length) {
-      if (isOffline()) AppAlert.info('Đang ngoại tuyến', 'Kết nối mạng để kiểm tra hoặc mua đề này.');
+    if (
+      item.access?.canAttempt !== true &&
+      payosEnabled &&
+      item.totalQuestions &&
+      !item.unsupportedSkills?.length
+    ) {
+      if (isOffline())
+        AppAlert.info(
+          'Đang ngoại tuyến',
+          'Kết nối mạng để kiểm tra hoặc mua đề này.',
+        );
       else setPurchase({ id: Number(item.id), visible: true });
       return;
     }
     const problem = examSaleIssue(item);
     if (problem || !item.access?.canAttempt) {
-      AppAlert.warning('Chưa thể làm đề', problem || 'Đề thi chưa được mở khóa.');
+      AppAlert.warning(
+        'Chưa thể làm đề',
+        problem ?? 'Đề thi chưa được mở khóa.',
+      );
       return;
     }
     setSelectedExam(item);
     setExamTimeError(undefined);
     setExamTime(item.timeLimit.toString());
-    console.log('[HskExamListView] selectedExam set, Modal should open');
   };
 
   const handleStartExam = () => {
-    console.log('[HskExamListView] handleStartExam called, selectedExam:', selectedExam?.id);
     if (selectedExam) {
       const duration = Number(examTime);
-      if (!/^\d+$/.test(examTime) || !Number.isInteger(duration) || duration < 1 || duration > 180) {
+      if (
+        !/^\d+$/.test(examTime) ||
+        !Number.isInteger(duration) ||
+        duration < 1 ||
+        duration > maximumDuration
+      ) {
         setExamTimeError('Vui lòng nhập thời gian từ 1 đến 180 phút.');
         return;
       }
       onSelectExam?.(selectedExam.id, duration);
-      setSelectedExam(null);
+      setSelectedExam(undefined);
     }
   };
 
@@ -129,7 +215,11 @@ export const HskExamListView = ({ hskLevel, onBack, onSelectExam, examResults, o
     }
   };
 
-  const orders = new Map(trackedExamPayments(hskLevel).map(order => [order.examId, order.state ?? 'pending'] as const));
+  const orders = new Map(
+    trackedExamPayments(hskLevel).map(
+      (order) => [order.examId, order.state ?? 'pending'] as const,
+    ),
+  );
   const refreshList = () => {
     if (refreshing) return;
     setRefreshing(true);
@@ -137,158 +227,305 @@ export const HskExamListView = ({ hskLevel, onBack, onSelectExam, examResults, o
     void loadPage(1, ++generation.current);
   };
 
+  // Keep the server's numbering even when a checkout moves a row between sections.
+  const rows = React.useMemo(() => {
+    const numbered = fullList.map((item, index) => ({
+      item,
+      ordinal: index + 1,
+    }));
+    const sample =
+      numbered.find(({ item }) => /đề mẫu/i.test(item.name)) ??
+      numbered.find(({ item }) => item.access?.isFree);
+    const remaining = numbered.filter((row) => row !== sample);
+    const purchased = remaining.filter(({ item }) => item.access?.isPurchased);
+    const other = remaining.filter(({ item }) => !item.access?.isPurchased);
+    return [
+      ...(sample ? [{ ...sample, featured: true, heading: undefined }] : []),
+      ...purchased.map((row, index) => ({
+        ...row,
+        featured: false,
+        heading: index === 0 ? 'Đề thi đã mua' : undefined,
+      })),
+      ...other.map((row, index) => ({
+        ...row,
+        featured: false,
+        heading:
+          index === 0
+            ? purchased.length > 0
+              ? 'Đề thi khác'
+              : 'Danh sách đề thi'
+            : undefined,
+      })),
+    ];
+  }, [fullList]);
+
   if (isLoading && !purchase) {
     return (
-      <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
-        <ScreenHeader title={`HSK ${hskLevel} - Đề thi thử`} titleNumberOfLines={2} onBack={onBack} />
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color="#1E3A8A" />
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={{ backgroundColor: colors.studyPaper, flex: 1 }}
+      >
+        <LearningBackHeader
+          onBack={onBack}
+          title={`HSK ${hskLevel} · Đề thi thử`}
+        />
+        <View
+          style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}
+        >
+          <ActivityIndicator color={colors.studyBlue} size="large" />
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
-      <ScreenHeader title={`HSK ${hskLevel} - Đề thi thử`} titleNumberOfLines={2} onBack={onBack} />
-
-      <FlatList
-        data={fullList}
-        keyExtractor={(item) => item.id}
-        numColumns={2}
-        columnWrapperStyle={{ justifyContent: 'space-between', marginBottom: vs(16) }}
-        contentContainerStyle={{ paddingHorizontal: gridPadding, paddingTop: vs(8), paddingBottom: vs(80) }}
-        showsVerticalScrollIndicator={false}
-        refreshing={refreshing}
-        onRefresh={refreshList}
-        renderItem={({ item, index }) => (
-          <HskExamCard 
-            key={item.id} 
-            item={item} 
-            order={orders.get(Number(item.id))}
-            ordinal={index + 1}
-            width={cardWidth}
-            onPress={() => handlePressExam(item)} 
-            result={examResults?.[item.id]}
-            onHistoryPress={() => onViewResult?.(item.id)}
-          />
-        )}
-        onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.5}
-        ListFooterComponent={
-          <View style={{ alignItems: 'center', marginTop: vs(12), marginBottom: vs(16) }}>
-            {page >= totalPages && (
-              <Text style={{ color: '#9CA3AF', fontSize: ms(14), fontWeight: '500' }}>
-                Đã hiển thị toàn bộ {fullList.length} đề thi
-              </Text>
-            )}
-          </View>
-        }
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={{ backgroundColor: colors.studyPaper, flex: 1 }}
+    >
+      <LearningBackHeader
+        onBack={onBack}
+        title={`HSK ${hskLevel} · Đề thi thử`}
       />
 
-      {purchase && <ExamPurchaseModal key={purchase.id} examId={purchase.id} level={hskLevel}
-        listedExam={fullList.find(item => Number(item.id) === purchase.id)} onExamChange={updateExam}
-        visible={purchase.visible} onReturnToList={returnToList} onClose={closePurchase} />}
+      <FlatList
+        contentContainerStyle={{ paddingBottom: 20, paddingHorizontal: 12 }}
+        data={rows}
+        keyExtractor={({ item }) => item.id}
+        ListEmptyComponent={
+          isLoading ? undefined : (
+            <View
+              style={{ alignItems: 'center', gap: 12, paddingVertical: 44 }}
+            >
+              <Text style={{ color: colors.inkMuted }}>
+                Chưa có đề thi để hiển thị.
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={refreshList}
+                style={{ padding: 12 }}
+              >
+                <Text style={{ color: colors.studyBlue, fontWeight: '700' }}>
+                  Tải lại
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )
+        }
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.5}
+        onRefresh={refreshList}
+        refreshing={refreshing}
+        renderItem={({ item: { featured, heading, item, ordinal } }) => (
+          <>
+            {heading ? <SectionTitle title={heading} /> : undefined}
+            <HskExamCard
+              featured={featured}
+              item={item}
+              onHistoryPress={() => onViewResult?.(item.id)}
+              onPress={() => {
+                handlePressExam(item);
+              }}
+              order={orders.get(Number(item.id))}
+              ordinal={ordinal}
+              result={examResults?.[item.id]}
+            />
+          </>
+        )}
+        showsVerticalScrollIndicator={false}
+        style={{ alignSelf: 'center', flex: 1, maxWidth: 560, width: '100%' }}
+      />
 
-      {isLoadingMore && (
-        <View style={{
-          position: 'absolute', bottom: vs(24), alignSelf: 'center',
-          backgroundColor: 'rgba(17, 24, 39, 0.92)', borderRadius: ms(24),
-          flexDirection: 'row', alignItems: 'center', paddingHorizontal: hs(16), paddingVertical: vs(10),
-        }}>
-          <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: hs(8) }} />
-          <Text style={{ color: '#FFFFFF', fontSize: ms(14), fontWeight: '700' }}>Đang tải thêm...</Text>
+      {purchase ? (
+        <ExamPurchaseModal
+          examId={purchase.id}
+          key={purchase.id}
+          level={hskLevel}
+          listedExam={fullList.find((item) => Number(item.id) === purchase.id)}
+          onClose={closePurchase}
+          onExamChange={updateExam}
+          onReturnToList={returnToList}
+          visible={purchase.visible}
+        />
+      ) : undefined}
+
+      {isLoadingMore ? (
+        <View
+          style={{
+            alignItems: 'center',
+            alignSelf: 'center',
+            backgroundColor: 'rgba(17, 24, 39, 0.92)',
+            borderRadius: 24,
+            bottom: 24,
+            flexDirection: 'row',
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            position: 'absolute',
+          }}
+        >
+          <ActivityIndicator
+            color={colors.white}
+            size="small"
+            style={{ marginRight: 8 }}
+          />
+          <Text
+            style={{ color: colors.white, fontSize: 14, fontWeight: '700' }}
+          >
+            Đang tải thêm...
+          </Text>
         </View>
-      )}
+      ) : undefined}
 
       {/* Time Selection Modal */}
       <Modal
-        visible={!!selectedExam}
-        transparent={true}
         animationType="fade"
-        onRequestClose={() => setSelectedExam(null)}
+        onRequestClose={() => {
+          setSelectedExam(undefined);
+        }}
+        transparent
+        visible={!!selectedExam}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
         >
-          <TouchableOpacity 
-            activeOpacity={1} 
-            onPress={() => Keyboard.dismiss()} 
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => {
+              Keyboard.dismiss();
+            }}
+            style={{
+              alignItems: 'center',
+              backgroundColor: 'rgba(0,0,0,0.5)',
+              flex: 1,
+              justifyContent: 'center',
+            }}
           >
-            <TouchableOpacity 
-              activeOpacity={1} 
-              onPress={() => {}} 
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={() => {}}
               style={{
-                width: '80%',
-                maxWidth: 420,
-                maxHeight: '90%',
                 backgroundColor: colors.dialogBackground,
-                borderRadius: ms(16),
-                position: 'relative'
+                borderRadius: 16,
+                maxHeight: '90%',
+                maxWidth: 420,
+                position: 'relative',
+                width: '80%',
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: ms(56), paddingVertical: ms(24) }}>
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  justifyContent: 'center',
+                  paddingHorizontal: 56,
+                  paddingVertical: dialogTitle.padding,
+                }}
+              >
                 <Text
                   accessibilityRole="header"
-                  textBreakStrategy="balanced"
                   lineBreakStrategyIOS="standard"
-                  style={{ flex: 1, minWidth: 0, fontSize: ms(18), lineHeight: ms(26), includeFontPadding: false, fontWeight: '700', color: colors.dialogText, textAlign: 'center' }}
+                  style={{
+                    color: colors.dialogText,
+                    flex: 1,
+                    fontSize: 18,
+                    fontWeight: '700',
+                    includeFontPadding: false,
+                    lineHeight: dialogTitle.lineHeight,
+                    minWidth: 0,
+                    textAlign: 'center',
+                  }}
+                  textBreakStrategy="balanced"
                 >
                   {selectedExam?.name}
                 </Text>
                 <IconButton
                   accessibilityLabel="Đóng chọn thời gian làm bài"
-                  style={{ position: 'absolute', top: closeButtonTop, right: ms(8) }}
-                  onPress={() => { Keyboard.dismiss(); setSelectedExam(null); }}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setSelectedExam(undefined);
+                  }}
                   renderIcon={() => <PopupCloseIcon />}
+                  style={{
+                    position: 'absolute',
+                    right: 8,
+                    top: closeButtonTop,
+                  }}
                 />
               </View>
               <ScrollView
                 bounces={false}
+                contentContainerStyle={{
+                  paddingBottom: 28,
+                  paddingHorizontal: 24,
+                }}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
                 style={{ flexGrow: 0, flexShrink: 1 }}
-                contentContainerStyle={{ paddingHorizontal: ms(24), paddingBottom: ms(28) }}
               >
-              <Text style={{ fontSize: ms(14), fontWeight: '700', color: colors.dialogText, marginBottom: vs(8) }}>
-                Thời gian (phút)
-              </Text>
+                <Text
+                  style={{
+                    color: colors.dialogText,
+                    fontSize: 14,
+                    fontWeight: '700',
+                    marginBottom: 8,
+                  }}
+                >
+                  Thời gian (phút)
+                </Text>
 
-              <TextInput
-                style={{
-                  borderWidth: 1.5,
-                  borderColor: examTimeError ? colors.red500 : colors.dialogBorder,
-                  borderRadius: ms(8),
-                  paddingHorizontal: hs(12),
-                  paddingVertical: vs(10),
-                  fontSize: ms(16),
-                  color: colors.dialogText,
-                  fontWeight: '600',
-                  marginBottom: vs(4),
-                  backgroundColor: colors.dialogBackground
-                }}
-                keyboardType="numeric"
-                value={examTime}
-                onChangeText={value => { setExamTime(value); setExamTimeError(undefined); }}
-              />
-              <InputError message={examTimeError} />
-              <Text style={{ fontSize: ms(14), color: colors.dialogText, marginBottom: vs(28) }}>
-                Từ 1 đến 180 phút
-              </Text>
+                <TextInput
+                  keyboardType="numeric"
+                  onChangeText={(value) => {
+                    setExamTime(value);
+                    setExamTimeError(undefined);
+                  }}
+                  style={{
+                    backgroundColor: colors.dialogBackground,
+                    borderColor: examTimeError
+                      ? colors.red500
+                      : colors.dialogBorder,
+                    borderRadius: 8,
+                    borderWidth: 1.5,
+                    color: colors.dialogText,
+                    fontSize: 16,
+                    fontWeight: '600',
+                    marginBottom: 4,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                  }}
+                  value={examTime}
+                />
+                <InputError message={examTimeError} />
+                <Text
+                  style={{
+                    color: colors.dialogText,
+                    fontSize: 14,
+                    marginBottom: 28,
+                  }}
+                >
+                  Từ 1 đến 180 phút
+                </Text>
 
-              <TouchableOpacity
-                style={{
-                  backgroundColor: colors.primaryAction,
-                  borderRadius: ms(8),
-                  paddingVertical: vs(14),
-                  alignItems: 'center'
-                }}
-                onPress={handleStartExam}
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: ms(16), fontWeight: '700' }}>Bắt đầu làm bài</Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleStartExam}
+                  style={{
+                    alignItems: 'center',
+                    backgroundColor: colors.studyBlue,
+                    borderRadius: 8,
+                    paddingVertical: 14,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: colors.white,
+                      fontSize: 16,
+                      fontWeight: '700',
+                    }}
+                  >
+                    Bắt đầu làm bài
+                  </Text>
+                </TouchableOpacity>
               </ScrollView>
             </TouchableOpacity>
           </TouchableOpacity>
@@ -296,4 +533,4 @@ export const HskExamListView = ({ hskLevel, onBack, onSelectExam, examResults, o
       </Modal>
     </SafeAreaView>
   );
-};
+}

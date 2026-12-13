@@ -14,7 +14,7 @@ export type ListeningQuestionType = 'IMAGE_SELECT' | 'VOCAB_SELECT' | 'TRUE_FALS
 export interface ListeningPracticeOption {
   id: string;
   label: string; // A, B, C, D, E, F
-  imageUrl?: any;
+  imageUrl?: string;
   text?: string;        // Chinese text e.g. 后天
   pinyin?: string;      // Pinyin e.g. hòutiān
 }
@@ -45,16 +45,16 @@ export interface QuestionOption {
   id: string;
   label: string;
   text?: string;
-  imageUrl?: any;
+  imageUrl?: string;
 }
 
 export interface ExamQuestion {
   id: string;
   type: QuestionType;
   index: number;
-  audioUrl?: any;
+  audioUrl?: string;
   sharedAudio?: boolean;
-  imageUrl?: any;
+  imageUrl?: string;
   text?: string;
   options: QuestionOption[];
   correctOptionId: string;
@@ -124,7 +124,7 @@ export interface ReadingPracticeOption {
   label: string; // A, B, C, D
   text?: string;
   pinyin?: string;
-  imageUrl?: any;
+  imageUrl?: string;
 }
 
 export interface ReadingPracticeQuestion {
@@ -135,7 +135,7 @@ export interface ReadingPracticeQuestion {
   instruction?: string;
   pinyin?: string;      // Pinyin (đối với True/False hoặc câu lẻ)
   character?: string;   // Chữ Hán to (đối với True/False)
-  imageUrl?: any;       // Hình ảnh (đối với True/False)
+  imageUrl?: string;       // Hình ảnh (đối với True/False)
   imageAspectRatio?: number;
   contextImageUrl?: string;
   requiresManualReview?: boolean;
@@ -150,7 +150,13 @@ export interface ReadingPracticeQuestion {
   };
 }
 
+export type SpeakingReview = Omit<SpeakingPracticeQuestion, 'audioUrl'> & {
+  recorded: boolean;
+  score?: number;
+};
+
 export interface SpeakingPracticeResult {
+  review?: SpeakingReview[];
   score: number | null;
   recordedCount: number;
   gradedCount: number;

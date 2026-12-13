@@ -1,198 +1,221 @@
-import React, { useState } from 'react';
+import type { SkillType } from '../../types';
+
+import { useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
   Modal,
-  TouchableWithoutFeedback,
   ScrollView,
   StyleProp,
+  Text,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View,
   ViewStyle,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { ms, hs, vs, useTheme } from '@/theme';
 
-export interface TopicPickerModalProps<T = any> {
-  title?: string;
-  selectedLabel: string;
-  selectedDescription?: string;
-  topics: T[];
-  getTopicLabel: (topic: T) => string;
-  getTopicDescription?: (topic: T) => string;
-  getTopicGroup?: (topic: T) => string;
-  isSelected: (topic: T) => boolean;
-  onSelectTopic: (topic: T) => void;
-  getTopicKey?: (topic: T, index: number) => string | number;
-  modalTitle?: string;
-  description?: string;
-  emptyMessage?: string;
-  containerStyle?: StyleProp<ViewStyle>;
-}
+import { useTheme } from '@/theme';
 
-export function TopicPickerModal<T = any>({
-  title = 'Chọn chủ đề / bài học',
-  selectedLabel,
-  selectedDescription,
-  topics,
-  getTopicLabel,
-  getTopicDescription,
-  getTopicGroup,
-  isSelected,
-  onSelectTopic,
-  getTopicKey,
-  modalTitle = 'Chủ đề',
-  description,
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+
+import { SectionTitle } from '../../components/LearningUI';
+import { skillInfo } from './SkillBoxCard';
+
+export type TopicPickerModalProps<T> = {
+  readonly containerStyle?: StyleProp<ViewStyle>;
+  readonly description?: string;
+  readonly emptyMessage?: string;
+  readonly getTopicDescription?: (topic: T) => string;
+  readonly getTopicGroup?: (topic: T) => string;
+  readonly getTopicKey?: (topic: T, index: number) => number | string;
+  readonly getTopicLabel: (topic: T) => string;
+  readonly isSelected: (topic: T) => boolean;
+  readonly modalTitle?: string;
+  readonly onSelectTopic: (topic: T) => void;
+  readonly selectedDescription?: string;
+  readonly selectedLabel: string;
+  readonly skill: SkillType;
+  readonly title?: string;
+  readonly topics: T[];
+};
+
+export function TopicPickerModal<T>({
+  containerStyle = undefined,
+  description = undefined,
   emptyMessage = 'Chưa có bài luyện để chọn.',
-  containerStyle,
+  getTopicDescription = undefined,
+  getTopicGroup = undefined,
+  getTopicKey = undefined,
+  getTopicLabel,
+  isSelected,
+  modalTitle = 'Chủ đề',
+  onSelectTopic,
+  selectedDescription = undefined,
+  selectedLabel,
+  skill,
+  title = 'Chọn chủ đề / bài học',
+  topics,
 }: TopicPickerModalProps<T>) {
-  const { colors } = useTheme();
+  const { backgrounds, colors, fonts, layout } = useTheme();
   const [showTopicModal, setShowTopicModal] = useState(false);
-  const groups = new Map<string, { topic: T; index: number }[]>();
-  topics.forEach((topic, index) => {
+  const groups = new Map<string, { index: number; topic: T }[]>();
+  for (const [index, topic] of topics.entries()) {
     const group = getTopicGroup?.(topic) ?? '';
     const items = groups.get(group) ?? [];
-    items.push({ topic, index });
+    items.push({ index, topic });
     groups.set(group, items);
-  });
+  }
 
   return (
     <View style={containerStyle}>
-      {title ? (
-        <Text
-          style={{
-            fontSize: ms(16),
-            fontWeight: '800',
-            color: colors.dialogText,
-            marginBottom: vs(12),
-          }}
-        >
-          {title}
-        </Text>
-      ) : null}
-
+      {title ? <SectionTitle compact title={title} /> : undefined}
       <TouchableOpacity
-        accessibilityRole="button"
         accessibilityLabel={[title, selectedLabel, selectedDescription]
           .filter(Boolean)
           .join('. ')}
+        accessibilityRole="button"
         accessibilityState={{ expanded: showTopicModal }}
-        onPress={() => setShowTopicModal(true)}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderWidth: 1,
-          borderColor: colors.dialogBorder,
-          backgroundColor: colors.dialogBackground,
-          borderRadius: ms(12),
-          paddingVertical: vs(12),
-          paddingHorizontal: hs(16),
+        onPress={() => {
+          setShowTopicModal(true);
         }}
+        style={[
+          layout.row,
+          layout.itemsCenter,
+          backgrounds.white,
+          {
+            borderColor: colors.panelBorder,
+            borderRadius: 14,
+            borderWidth: 1,
+            elevation: 2,
+            gap: 10,
+            minHeight: 66,
+            padding: 11,
+            shadowColor: colors.inkNavy,
+            shadowOffset: { height: 3, width: 0 },
+            shadowOpacity: 0.06,
+            shadowRadius: 6,
+          },
+        ]}
       >
-        <View style={{ flex: 1, minWidth: 0, marginRight: hs(12), gap: vs(4) }}>
+        <View
+          style={[
+            layout.itemsCenter,
+            layout.justifyCenter,
+            backgrounds.blueTint,
+            { borderRadius: 11, height: 42, width: 42 },
+          ]}
+        >
+          <StudyIcon
+            color={colors.studyBlue}
+            name={skillInfo[skill].icon}
+            size={23}
+          />
+        </View>
+        <View style={[layout.flex_1, { gap: 3 }]}>
           <Text
-            style={{
-              fontSize: ms(14),
-              lineHeight: ms(20),
-              color: colors.dialogText,
-              fontWeight: '600',
-            }}
+            lineBreakStrategyIOS="standard"
+            style={[
+              fonts.inkNavy,
+              fonts.weight_700,
+              { fontSize: 14, lineHeight: 20 },
+            ]}
+            textBreakStrategy="balanced"
           >
             {selectedLabel}
           </Text>
           {selectedDescription ? (
             <Text
-              style={{ fontSize: ms(12), lineHeight: ms(18), color: colors.dialogText }}
+              lineBreakStrategyIOS="standard"
+              style={[fonts.inkMuted, { fontSize: 13, lineHeight: 17 }]}
+              textBreakStrategy="balanced"
             >
               {selectedDescription}
             </Text>
-          ) : null}
+          ) : undefined}
         </View>
-        <Svg height={ms(16)} viewBox="0 0 24 24" width={ms(16)}>
-          <Path
-            d="M7 15l5 5 5-5M7 9l5-5 5 5"
-            fill="none"
-            stroke={colors.dialogAction}
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
+        <StudyIcon color={colors.studyBlue} name="down" size={20} />
       </TouchableOpacity>
 
       <Modal
-        visible={showTopicModal}
-        transparent
         animationType="fade"
-        onRequestClose={() => setShowTopicModal(false)}
+        onRequestClose={() => {
+          setShowTopicModal(false);
+        }}
+        transparent
+        visible={showTopicModal}
       >
-        <TouchableWithoutFeedback onPress={() => setShowTopicModal(false)}>
+        <TouchableWithoutFeedback
+          onPress={() => {
+            setShowTopicModal(false);
+          }}
+        >
           <View
             style={{
+              backgroundColor: 'rgba(0,0,0,0.3)',
               flex: 1,
               justifyContent: 'center',
-              paddingVertical: vs(24),
-              backgroundColor: 'rgba(0,0,0,0.3)',
+              paddingVertical: 24,
             }}
           >
             <TouchableWithoutFeedback>
               <View
                 style={{
-                  marginHorizontal: hs(16),
-                  maxHeight: '80%',
                   backgroundColor: colors.dialogBackground,
-                  borderRadius: ms(16),
-                  paddingVertical: vs(12),
-                  shadowColor: '#000',
-                  shadowOffset: { width: 0, height: 4 },
+                  borderRadius: 16,
+                  elevation: 5,
+                  marginHorizontal: 16,
+                  maxHeight: '80%',
+                  paddingVertical: 12,
+                  shadowColor: colors.inkNavy,
+                  shadowOffset: { height: 4, width: 0 },
                   shadowOpacity: 0.1,
                   shadowRadius: 10,
-                  elevation: 5,
                 }}
               >
                 <View
                   style={{
-                    paddingHorizontal: hs(16),
-                    paddingBottom: vs(12),
-                    borderBottomWidth: 1,
                     borderBottomColor: colors.dialogBorder,
+                    borderBottomWidth: 1,
+                    paddingBottom: 12,
+                    paddingHorizontal: 16,
                   }}
                 >
                   <View
                     style={{
-                      flexDirection: 'row',
                       alignItems: 'center',
-                      gap: hs(12),
+                      flexDirection: 'row',
+                      gap: 12,
                     }}
                   >
                     <Text
                       style={{
-                        flex: 1,
-                        fontSize: ms(16),
-                        fontWeight: '700',
                         color: colors.dialogText,
+                        flex: 1,
+                        fontSize: 16,
+                        fontWeight: '700',
                       }}
                     >
                       {modalTitle}
                     </Text>
                     <TouchableOpacity
-                      accessibilityRole="button"
                       accessibilityLabel="Đóng danh sách bài luyện"
-                      onPress={() => setShowTopicModal(false)}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setShowTopicModal(false);
+                      }}
                       style={{
-                        width: ms(44),
-                        height: ms(44),
                         alignItems: 'center',
+                        height: 44,
                         justifyContent: 'center',
+                        width: 44,
                       }}
                     >
-                      <Svg height={ms(20)} viewBox="0 0 24 24" width={ms(20)}>
+                      <Svg height={20} viewBox="0 0 24 24" width={20}>
                         <Path
                           d="M6 6l12 12M18 6L6 18"
                           fill="none"
-                          stroke={colors.dialogAction}
-                          strokeWidth="2"
+                          stroke={colors.studyBlue}
                           strokeLinecap="round"
+                          strokeWidth="2"
                         />
                       </Svg>
                     </TouchableOpacity>
@@ -200,52 +223,52 @@ export function TopicPickerModal<T = any>({
                   {description ? (
                     <Text
                       style={{
-                        fontSize: ms(12),
-                        lineHeight: ms(18),
                         color: colors.dialogText,
+                        fontSize: 12,
+                        lineHeight: 18,
                       }}
                     >
                       {description}
                     </Text>
-                  ) : null}
+                  ) : undefined}
                 </View>
                 <ScrollView
-                  showsVerticalScrollIndicator
                   contentContainerStyle={{
-                    paddingHorizontal: hs(8),
-                    paddingBottom: vs(4),
+                    paddingBottom: 4,
+                    paddingHorizontal: 8,
                   }}
+                  showsVerticalScrollIndicator
                 >
                   {topics.length === 0 ? (
                     <Text
                       style={{
-                        padding: ms(16),
-                        fontSize: ms(14),
-                        lineHeight: ms(20),
                         color: colors.dialogText,
+                        fontSize: 14,
+                        lineHeight: 20,
+                        padding: 16,
                       }}
                     >
                       {emptyMessage}
                     </Text>
-                  ) : null}
+                  ) : undefined}
                   {[...groups].map(([group, items]) => (
                     <View key={group}>
                       {group ? (
                         <Text
                           style={{
-                            paddingHorizontal: hs(8),
-                            paddingTop: vs(16),
-                            paddingBottom: vs(8),
-                            fontSize: ms(14),
-                            lineHeight: ms(20),
-                            fontWeight: '700',
                             color: colors.dialogText,
+                            fontSize: 14,
+                            fontWeight: '700',
+                            lineHeight: 20,
+                            paddingBottom: 8,
+                            paddingHorizontal: 8,
+                            paddingTop: 16,
                           }}
                         >
                           {group}
                         </Text>
-                      ) : null}
-                      {items.map(({ topic, index }) => {
+                      ) : undefined}
+                      {items.map(({ index, topic }) => {
                         const active = isSelected(topic);
                         const key = getTopicKey
                           ? getTopicKey(topic, index)
@@ -253,47 +276,47 @@ export function TopicPickerModal<T = any>({
                         const topicDescription = getTopicDescription?.(topic);
                         return (
                           <TouchableOpacity
-                            key={key}
-                            accessibilityRole="radio"
-                            accessibilityState={{ selected: active }}
                             accessibilityLabel={[
                               getTopicLabel(topic),
                               topicDescription,
                             ]
                               .filter(Boolean)
                               .join('. ')}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: active }}
+                            key={key}
                             onPress={() => {
                               onSelectTopic(topic);
                               setShowTopicModal(false);
                             }}
                             style={{
-                              flexDirection: 'row',
                               alignItems: 'center',
-                              justifyContent: 'space-between',
-                              paddingVertical: vs(12),
-                              paddingHorizontal: hs(8),
-                              marginVertical: vs(4),
-                              minHeight: ms(44),
-                              borderRadius: ms(12),
                               backgroundColor: active
                                 ? colors.accentLightBlue
                                 : 'transparent',
+                              borderRadius: 12,
+                              flexDirection: 'row',
+                              justifyContent: 'space-between',
+                              marginVertical: 4,
+                              minHeight: 44,
+                              paddingHorizontal: 8,
+                              paddingVertical: 12,
                             }}
                           >
                             <View
                               style={{
                                 flex: 1,
+                                gap: 4,
+                                marginRight: 12,
                                 minWidth: 0,
-                                marginRight: hs(12),
-                                gap: vs(4),
                               }}
                             >
                               <Text
                                 style={{
-                                  fontSize: ms(14),
                                   color: colors.dialogText,
+                                  fontSize: 14,
                                   fontWeight: '600',
-                                  lineHeight: ms(20),
+                                  lineHeight: 20,
                                 }}
                               >
                                 {getTopicLabel(topic)}
@@ -301,30 +324,28 @@ export function TopicPickerModal<T = any>({
                               {topicDescription ? (
                                 <Text
                                   style={{
-                                    fontSize: ms(12),
-                                    lineHeight: ms(18),
                                     color: colors.dialogText,
+                                    fontSize: 12,
+                                    lineHeight: 18,
                                   }}
                                 >
                                   {topicDescription}
                                 </Text>
-                              ) : null}
+                              ) : undefined}
                             </View>
-                            <View
-                              style={{ width: ms(16), alignItems: 'center' }}
-                            >
-                              {active && (
-                                <Svg height={ms(16)} viewBox="0 0 24 24" width={ms(16)}>
+                            <View style={{ alignItems: 'center', width: 16 }}>
+                              {active ? (
+                                <Svg height={16} viewBox="0 0 24 24" width={16}>
                                   <Path
                                     d="M20 6L9 17l-5-5"
                                     fill="none"
-                                    stroke={colors.dialogAction}
-                                    strokeWidth="2"
+                                    stroke={colors.studyBlue}
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
+                                    strokeWidth="2"
                                   />
                                 </Svg>
-                              )}
+                              ) : undefined}
                             </View>
                           </TouchableOpacity>
                         );

@@ -4,7 +4,9 @@ import { recordLearningResult, practiceContext, savedResults } from '@/services/
 import type { LearnScreenParams } from '@/navigation/types';
 import { useScrollToTop } from '@react-navigation/native';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
-import { SafeAreaView, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '@/theme';
 import { EducationHeader } from './components/EducationHeader';
 import { EducationSegment } from './components/EducationSegment';
 import { SkillPracticeView } from './Skills/components/SkillPracticeView';
@@ -30,7 +32,8 @@ import type { SkillType, EducationViewMode, ExamResult, SpeakingPracticeResult }
 
 export function EducationContent({ route }: any) {
   const [viewMode, setViewMode] = useState<EducationViewMode>('main');
-  const [activeTab, setActiveTab] = useState<number>(1);
+  const { backgrounds, layout } = useTheme();
+  const [activeTab, setActiveTab] = useState(0);
   const [selectedSkill, setSelectedSkill] = useState<SkillType>('NGHE');
   const [selectedHsk, setSelectedHsk] = useState<number>(1);
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
@@ -140,7 +143,7 @@ export function EducationContent({ route }: any) {
   }, !['main', 'examTest', 'examReview', 'skillPractice'].includes(viewMode));
 
   if (viewMode === 'examResult' && activeExamId) {
-    return <HskExamResultView result={examResults[activeExamId]} onBack={handleBackFromTest} onReview={handleReviewExam} onRetake={handleRetakeExam} />;
+    return <HskExamResultView hskLevel={selectedHsk} result={examResults[activeExamId]} onBack={handleBackFromTest} onReview={handleReviewExam} onRetake={handleRetakeExam} />;
   }
 
   if (viewMode === 'examReview' && activeExamId) {
@@ -234,9 +237,9 @@ export function EducationContent({ route }: any) {
           hskLevel={practiceHsk}
           topic={practiceTopic}
           onBack={() => setViewMode('skillSetup')}
-          onSubmit={(result) => {
+          onSubmit={(result, review) => {
             recordLearningResult('speaking_practice', { ...result }, { title: `Luyện nói HSK ${practiceHsk}` });
-            setSpeakingResult(result);
+            setSpeakingResult({ ...result, review });
             setViewMode('skillPracticeResult');
           }}
         />
@@ -319,8 +322,6 @@ export function EducationContent({ route }: any) {
       const result = examResults['writing_practice'] as any;
       return (
         <WritingPracticeResultView
-          hskLevel={practiceHsk}
-          topicId={practiceTopic}
           totalCount={result?.totalCount || 0}
           answeredCount={result?.answeredCount || 0}
           statuses={result?.statuses || {}}
@@ -349,33 +350,28 @@ export function EducationContent({ route }: any) {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <EducationHeader />
-      
-      <ScrollView ref={mainScroll} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[layout.flex_1, backgrounds.studyPaper]}>
+      <ScrollView
+        ref={mainScroll}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 16, maxWidth: 540, width: '100%', alignSelf: 'center' }}
+        showsVerticalScrollIndicator={false}
+      >
+        <EducationHeader exams={activeTab === 1} />
         <EducationSegment
           options={['Luyện tập kỹ năng', 'Đề thi HSK']}
           selectedIndex={activeTab}
-          onChange={(idx) => setActiveTab(idx)}
+          onChange={setActiveTab}
         />
-
-        {activeTab === 0 && (
+        {activeTab === 0 ? (
           <SkillPracticeView
             selectedSkill={selectedSkill}
             onSelectSkill={(skill) => {
               setSelectedSkill(skill);
-              if (skill === 'NGHE' || skill === 'NOI' || skill === 'DOC' || skill === 'VIET') {
-                setViewMode('skillSetup');
-              }
+              setViewMode('skillSetup');
             }}
           />
-        )}
-
-
-        {activeTab === 1 && (
-          <HskLevelGridView
-            onSelectLevel={handleSelectHskLevel}
-          />
+        ) : (
+          <HskLevelGridView onSelectLevel={handleSelectHskLevel} />
         )}
       </ScrollView>
     </SafeAreaView>

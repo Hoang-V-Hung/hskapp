@@ -1,21 +1,53 @@
 // @refresh reset
 import IconButton from '@/components/atoms/IconButton';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  practiceContent,
+  PracticeHint,
+  PracticeProgress,
+  PracticeNumber,
+  PracticePanel,
+} from '../../components/PracticeUI';
 import { PracticeHeader } from '../../components/PracticeHeader';
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { View, Text, SafeAreaView, TouchableOpacity, Platform, PermissionsAndroid, ScrollView, AppState } from 'react-native';
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+} from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Platform,
+  PermissionsAndroid,
+  ScrollView,
+  AppState,
+} from 'react-native';
 import { AppAlert } from '@/services/feedback/appAlert';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 import { educationApi } from '@/services/education/api';
 import { transformQuestionToSpeaking } from '@/services/education/transformers';
-import { SpeakingPracticeQuestion, SpeakingPracticeResult } from '../../types';
+import {
+  SpeakingPracticeQuestion,
+  SpeakingPracticeResult,
+  SpeakingReview,
+} from '../../types';
 import { ms, hs, vs, useControlSizes, useTheme } from '@/theme';
-import { SubmitConfirmModal, QuestionGridModal } from '@/screens/Education/components';
+import {
+  SubmitConfirmModal,
+  QuestionGridModal,
+} from '@/screens/Education/components';
 import { useStudyTimer } from '@/hooks/useStudyTimer';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 import { useAudioPlayback } from '@/services/audio/AudioProvider';
 import { VoiceRecorder } from '@/services/audio/VoiceRecorder';
-import type { VoiceRecorderEvent, VoiceRecorderHandle } from '@/services/audio/VoiceRecorder';
+import type {
+  VoiceRecorderEvent,
+  VoiceRecorderHandle,
+} from '@/services/audio/VoiceRecorder';
 import { MAX_VOICE_RECORDING_MS } from '@/services/audio/voiceRecordingDocument';
 import { assessPronunciation } from '@/services/education/pronunciation';
 import type { PronunciationAssessment } from '@/services/education/pronunciation';
@@ -25,7 +57,7 @@ interface Props {
   hskLevel: number;
   topic: string;
   onBack: () => void;
-  onSubmit: (result: SpeakingPracticeResult) => void;
+  onSubmit: (result: SpeakingPracticeResult, review: SpeakingReview[]) => void;
 }
 
 type RecordState = 'idle' | 'preparing' | 'recording' | 'processing' | 'result';
@@ -243,13 +275,37 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
     if (isCapturing || isGrading) return;
     setShowSubmitModal(false);
     recorder.current?.cancel();
-    const scores = Object.values(recordings).flatMap(recording => recording.assessment ? [recording.assessment.score] : []);
-    onSubmit({
-      score: scores.length ? Math.round(scores.reduce((sum, value) => sum + value, 0) / scores.length * 10) / 10 : null,
-      recordedCount: answeredCount, gradedCount: scores.length, totalCount,
-      assessmentStatus: scores.length === totalCount ? 'graded' : scores.length ? 'partial' : 'ungraded',
-      durationInSeconds: studyTimer.takeSeconds(),
-    });
+    const scores = Object.values(recordings).flatMap((recording) =>
+      recording.assessment ? [recording.assessment.score] : [],
+    );
+    onSubmit(
+      {
+        score: scores.length
+          ? Math.round(
+              (scores.reduce((sum, value) => sum + value, 0) / scores.length) *
+                10,
+            ) / 10
+          : null,
+        recordedCount: answeredCount,
+        gradedCount: scores.length,
+        totalCount,
+        assessmentStatus:
+          scores.length === totalCount
+            ? 'graded'
+            : scores.length
+              ? 'partial'
+              : 'ungraded',
+        durationInSeconds: studyTimer.takeSeconds(),
+      },
+      questions.map(({ id, character, pinyin, meaning }) => ({
+        id,
+        character,
+        pinyin,
+        meaning,
+        recorded: Boolean(recordings[id]),
+        score: recordings[id]?.assessment?.score,
+      })),
+    );
   };
 
   const handleRetry = () => {
@@ -274,69 +330,212 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
 
   if (isLoading) {
     return (
-      <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#E5E7EB', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: ms(16), color: '#4B5563' }}>Đang tải dữ liệu...</Text>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        onTouchStart={studyTimer.markActivity}
+        onTouchMove={studyTimer.markActivity}
+        style={{
+          flex: 1,
+          backgroundColor: colors.white,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Text style={{ fontSize: ms(16), color: colors.inkMuted }}>
+          Đang tải dữ liệu...
+        </Text>
       </SafeAreaView>
     );
   }
 
   if (questions.length === 0 || !currentQ) {
     return (
-      <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#E5E7EB', justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: ms(16), color: '#4B5563', marginBottom: vs(16) }}>Không có câu hỏi nào.</Text>
-        <TouchableOpacity onPress={onBack} style={{ padding: ms(12), backgroundColor: colors.primaryAction, borderRadius: ms(8) }}>
-          <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Quay lại</Text>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        onTouchStart={studyTimer.markActivity}
+        onTouchMove={studyTimer.markActivity}
+        style={{
+          flex: 1,
+          backgroundColor: colors.white,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Text
+          style={{
+            fontSize: ms(16),
+            color: colors.inkMuted,
+            marginBottom: vs(16),
+          }}
+        >
+          Không có câu hỏi nào.
+        </Text>
+        <TouchableOpacity
+          onPress={onBack}
+          style={{
+            padding: ms(12),
+            backgroundColor: colors.primaryAction,
+            borderRadius: ms(8),
+          }}
+        >
+          <Text style={{ color: colors.white, fontWeight: 'bold' }}>
+            Quay lại
+          </Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView onTouchStart={studyTimer.markActivity} onTouchMove={studyTimer.markActivity} style={{ flex: 1, backgroundColor: '#E5E7EB' }}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      onTouchStart={studyTimer.markActivity}
+      onTouchMove={studyTimer.markActivity}
+      style={{ flex: 1, backgroundColor: colors.white }}
+    >
       <PracticeHeader
+        progressBar={
+          <PracticeProgress completed={answeredCount} total={totalCount} />
+        }
         title="Luyện tập kỹ năng nói"
-        subtitle={`${answeredCount}/${totalCount} câu đã ghi âm · ${gradedCount} đã chấm`}
+        subtitle={`${answeredCount}/${totalCount} câu đã ghi âm`}
         onBack={handleExit}
         onOpenGrid={() => setShowGridModal(true)}
         onSubmit={() => setShowSubmitModal(true)}
-        submitLabel={'Nộp bài'} disabled={isCapturing || isGrading}
+        submitLabel="Hoàn thành"
+        disabled={isCapturing || isGrading}
       />
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: hs(16), paddingTop: vs(16), paddingBottom: vs(40) }} showsVerticalScrollIndicator={false}>
-        {/* Practice Card Container */}
-        <View style={{ backgroundColor: '#FFFFFF', borderRadius: ms(12), borderWidth: 1, borderColor: '#E5E7EB', overflow: 'hidden' }}>
-
-          {/* Card Content */}
-          <View style={{ backgroundColor: '#FFFFFF', padding: ms(24), alignItems: 'center' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: vs(8) }}>
-              <Text style={{ fontSize: ms(48), fontWeight: '500', color: '#111827' }}>{currentQ.character}</Text>
+      <ScrollView
+        style={{ backgroundColor: colors.primaryLight }}
+        contentContainerStyle={practiceContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <PracticeHint>
+          Nghe mẫu, nhấn micro rồi đọc to.
+        </PracticeHint>
+        <PracticePanel>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <PracticeNumber index={currentIndex + 1} />
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 16,
+                fontWeight: '700',
+                color: colors.inkNavy,
+              }}
+            >
+              Luyện phát âm
+            </Text>
+            <Text style={{ color: colors.primaryAction, fontWeight: '600' }}>
+              {gradedCount}/{totalCount} đã chấm
+            </Text>
+          </View>
+          <View style={{ paddingVertical: 18, alignItems: 'center' }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginBottom: vs(8),
+              }}
+            >
+              <Text
+                style={{
+                  flexShrink: 1,
+                  textAlign: 'center',
+                  fontSize: ms(currentQ.character.length > 6 ? 30 : 44),
+                  fontWeight: '600',
+                  color: colors.inkNavy,
+                }}
+              >
+                {currentQ.character}
+              </Text>
               <IconButton
-                accessibilityLabel={audio.playing ? 'Tạm dừng phát âm mẫu' : 'Nghe phát âm mẫu'}
-                accessibilityState={{ busy: audio.loading, disabled: isCapturing }}
+                accessibilityLabel={
+                  audio.playing ? 'Tạm dừng phát âm mẫu' : 'Nghe phát âm mẫu'
+                }
+                accessibilityState={{
+                  busy: audio.loading,
+                  disabled: isCapturing,
+                }}
                 disabled={isCapturing}
-                onPress={() => { recorder.current?.pausePlayback(); audio.toggle(); }}
-                style={{ marginLeft: hs(8) }}
-                renderIcon={(size, color) => <Svg width={size} height={size} viewBox="0 0 24 24">
-                  <Path d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </Svg>}
+                onPress={() => {
+                  recorder.current?.pausePlayback();
+                  audio.toggle();
+                }}
+                style={{
+                  marginLeft: hs(8),
+                  backgroundColor: colors.blueTint,
+                  borderRadius: 24,
+                }}
+                renderIcon={(size, color) => (
+                  <Svg width={size} height={size} viewBox="0 0 24 24">
+                    <Path
+                      d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07"
+                      fill="none"
+                      stroke={color}
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
+                )}
               />
             </View>
-            <Text style={{ fontSize: ms(16), color: '#374151', marginBottom: vs(4) }}>{currentQ.pinyin}</Text>
-            <Text style={{ fontSize: ms(14), color: '#6B7280', marginBottom: vs(32) }}>{currentQ.meaning}</Text>
+            <Text
+              style={{
+                fontSize: ms(16),
+                color: colors.inkNavy,
+                marginBottom: vs(4),
+              }}
+            >
+              {currentQ.pinyin}
+            </Text>
+            <Text
+              style={{
+                fontSize: ms(14),
+                color: colors.inkMuted,
+                marginBottom: vs(32),
+              }}
+            >
+              {currentQ.meaning}
+            </Text>
 
             {/* State: IDLE */}
             {recordState === 'idle' && (
               <View style={{ alignItems: 'center', marginTop: vs(16) }}>
                 <TouchableOpacity
-                  accessibilityRole="button" accessibilityLabel="Bắt đầu ghi âm"
+                  accessibilityRole="button"
+                  accessibilityLabel="Bắt đầu ghi âm"
                   onPress={startRecording}
-                  style={{ width: controlSizes.recordButton, height: controlSizes.recordButton, borderRadius: controlSizes.recordButton / 2, backgroundColor: colors.primaryAction, justifyContent: 'center', alignItems: 'center', marginBottom: vs(12) }}
+                  style={{
+                    width: controlSizes.recordButton,
+                    height: controlSizes.recordButton,
+                    borderRadius: controlSizes.recordButton / 2,
+                    backgroundColor: colors.primary,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    marginBottom: vs(12),
+                  }}
                 >
-                  <Svg height={controlSizes.icon} viewBox="0 0 24 24" width={controlSizes.icon}>
-                    <Path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  <Svg
+                    height={controlSizes.icon}
+                    viewBox="0 0 24 24"
+                    width={controlSizes.icon}
+                  >
+                    <Path
+                      d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"
+                      fill="none"
+                      stroke={colors.white}
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
                   </Svg>
                 </TouchableOpacity>
-                <Text style={{ fontSize: ms(14), color: '#6B7280' }}>Bấm rồi đọc to đoạn trên</Text>
+                <Text style={{ fontSize: ms(14), color: colors.inkMuted }}>
+                  Nhấn để ghi âm
+                </Text>
               </View>
             )}
 
@@ -344,14 +543,42 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
             {recordState === 'recording' && (
               <View style={{ alignItems: 'center', marginTop: vs(16) }}>
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Dừng ghi âm"
                   onPress={stopRecording}
-                  style={{ width: controlSizes.recordButton, height: controlSizes.recordButton, borderRadius: controlSizes.recordButton / 2, backgroundColor: '#EF4444', justifyContent: 'center', alignItems: 'center', marginBottom: vs(12) }}
+                  style={{
+                    width: controlSizes.recordButton,
+                    height: controlSizes.recordButton,
+                    borderRadius: controlSizes.recordButton / 2,
+                    backgroundColor: colors.red500,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    marginBottom: vs(12),
+                  }}
                 >
-                  <View style={{ width: ms(16), height: ms(16), backgroundColor: '#FFFFFF', borderRadius: ms(4) }} />
+                  <View
+                    style={{
+                      width: ms(16),
+                      height: ms(16),
+                      backgroundColor: colors.white,
+                      borderRadius: ms(4),
+                    }}
+                  />
                 </TouchableOpacity>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <View style={{ width: ms(8), height: ms(8), borderRadius: ms(4), backgroundColor: '#EF4444', marginRight: hs(6) }} />
-                  <Text style={{ fontSize: ms(14), color: '#6B7280' }}>Đang ghi âm... {recordTime}s / {MAX_VOICE_RECORDING_MS / 1000}s – bấm để dừng</Text>
+                  <View
+                    style={{
+                      width: ms(8),
+                      height: ms(8),
+                      borderRadius: ms(4),
+                      backgroundColor: colors.red500,
+                      marginRight: hs(6),
+                    }}
+                  />
+                  <Text style={{ fontSize: ms(14), color: colors.inkMuted }}>
+                    Đang ghi âm... {recordTime}s /{' '}
+                    {MAX_VOICE_RECORDING_MS / 1000}s – bấm để dừng
+                  </Text>
                 </View>
               </View>
             )}
@@ -359,56 +586,199 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
             {/* State: PROCESSING */}
             {(recordState === 'preparing' || recordState === 'processing') && (
               <View style={{ alignItems: 'center', marginTop: vs(16) }}>
-                <Text style={{ fontSize: ms(14), color: '#1E3A8A', fontWeight: '600' }}>{recordState === 'preparing' ? 'Đang mở micro...' : 'Đang lưu bản ghi...'}</Text>
+                <Text
+                  style={{
+                    fontSize: ms(14),
+                    color: colors.primaryAction,
+                    fontWeight: '600',
+                  }}
+                >
+                  {recordState === 'preparing'
+                    ? 'Đang mở micro...'
+                    : 'Đang lưu bản ghi...'}
+                </Text>
               </View>
             )}
 
             {/* State: RESULT */}
             {recordState === 'result' && currentRecording && (
-              <View style={{ alignItems: 'center', width: '100%', marginTop: vs(8) }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: vs(16) }}>
-                  <Text accessibilityLiveRegion="polite" style={{ fontSize: ms(24), color: currentRecording.assessment ? '#1E3A8A' : '#4B5563', fontWeight: '700' }}>
-                    {currentRecording.assessment ? `${currentRecording.assessment.score}/100` : currentRecording.status === 'pending' ? 'Đang chấm...' : 'Chưa chấm được'}
+              <View
+                style={{
+                  alignItems: 'center',
+                  width: '100%',
+                  marginTop: vs(8),
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    marginBottom: vs(16),
+                  }}
+                >
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={{
+                      flexShrink: 1,
+                      fontSize: ms(22),
+                      color: currentRecording.assessment
+                        ? colors.primaryAction
+                        : colors.inkMuted,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {currentRecording.assessment
+                      ? `${currentRecording.assessment.score}/100`
+                      : currentRecording.status === 'pending'
+                        ? 'Đang chấm...'
+                        : 'Chưa chấm được'}
                   </Text>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    accessibilityLabel={playingRecordingId === currentQ.id ? 'Tạm dừng bản ghi' : 'Nghe giọng bạn'}
-                    onPress={() => { audio.stop(); recorder.current?.togglePlayback(currentQ.id); }}
-                    style={{ marginLeft: hs(16), minWidth: controlSizes.touchTarget, minHeight: controlSizes.touchTarget, alignItems: 'center', justifyContent: 'center' }}
+                    accessibilityLabel={
+                      playingRecordingId === currentQ.id
+                        ? 'Tạm dừng bản ghi'
+                        : 'Nghe giọng bạn'
+                    }
+                    onPress={() => {
+                      audio.stop();
+                      recorder.current?.togglePlayback(currentQ.id);
+                    }}
+                    style={{
+                      marginLeft: hs(16),
+                      minWidth: controlSizes.touchTarget,
+                      minHeight: controlSizes.touchTarget,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
                   >
-                    <Svg height={controlSizes.smallIcon} viewBox="0 0 24 24" width={controlSizes.smallIcon}>
-                      <Path d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07" fill="none" stroke={playingRecordingId === currentQ.id ? '#1E3A8A' : '#6B7280'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    <Svg
+                      height={controlSizes.smallIcon}
+                      viewBox="0 0 24 24"
+                      width={controlSizes.smallIcon}
+                    >
+                      <Path
+                        d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07"
+                        fill="none"
+                        stroke={
+                          playingRecordingId === currentQ.id
+                            ? colors.primaryAction
+                            : colors.inkMuted
+                        }
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     </Svg>
-                    <Text style={{ fontSize: ms(10), color: '#6B7280', fontWeight: '500' }}>Giọng bạn</Text>
+                    <Text
+                      style={{
+                        fontSize: ms(10),
+                        color: colors.inkMuted,
+                        fontWeight: '500',
+                      }}
+                    >
+                      Giọng bạn
+                    </Text>
                   </TouchableOpacity>
                 </View>
                 <SpeakingAssessmentFeedback
                   assessment={currentRecording.assessment}
                   pending={currentRecording.status === 'pending'}
                   error={currentRecording.error}
-                  onRetry={() => { void gradeRecording(currentQ.id); }}
+                  onRetry={() => {
+                    void gradeRecording(currentQ.id);
+                  }}
                 />
 
                 {/* Buttons */}
-                <View style={{ flexDirection: 'row', gap: hs(12), width: '100%', marginTop: vs(8) }}>
-                  <TouchableOpacity onPress={handleRetry} style={{ flex: 1, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: ms(8), paddingVertical: vs(12), alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: hs(6) }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: hs(12),
+                    width: '100%',
+                    marginTop: vs(8),
+                  }}
+                >
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={handleRetry}
+                    style={{
+                      flex: 1,
+                      borderWidth: 1,
+                      borderColor: colors.fieldBorder,
+                      borderRadius: ms(8),
+                      paddingVertical: vs(12),
+                      alignItems: 'center',
+                      flexDirection: 'row',
+                      justifyContent: 'center',
+                      gap: hs(6),
+                    }}
+                  >
                     <Svg height={ms(16)} viewBox="0 0 24 24" width={ms(16)}>
-                      <Path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16" fill="none" stroke="#4B5563" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      <Path
+                        d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"
+                        fill="none"
+                        stroke={colors.inkMuted}
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     </Svg>
-                    <Text style={{ color: '#374151', fontSize: ms(15), fontWeight: '700' }}>Đọc lại</Text>
+                    <Text
+                      style={{
+                        color: colors.inkNavy,
+                        fontSize: ms(15),
+                        fontWeight: '700',
+                      }}
+                    >
+                      Đọc lại
+                    </Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity disabled={currentIndex === totalCount - 1 && isGrading} onPress={handleNext} style={{ flex: 1, backgroundColor: colors.primaryAction, borderRadius: ms(8), paddingVertical: vs(12), alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: hs(6), opacity: currentIndex === totalCount - 1 && isGrading ? 0.5 : 1 }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: ms(16), fontWeight: '700' }}>{currentIndex < totalCount - 1 ? 'Tiếp theo' : 'Hoàn thành'}</Text>
+                  <TouchableOpacity
+                    disabled={currentIndex === totalCount - 1 && isGrading}
+                    accessibilityRole="button"
+                    onPress={handleNext}
+                    style={{
+                      flex: 1,
+                      backgroundColor: colors.primaryAction,
+                      borderRadius: ms(8),
+                      paddingVertical: vs(12),
+                      alignItems: 'center',
+                      flexDirection: 'row',
+                      justifyContent: 'center',
+                      gap: hs(6),
+                      opacity:
+                        currentIndex === totalCount - 1 && isGrading ? 0.5 : 1,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: colors.white,
+                        fontSize: ms(16),
+                        fontWeight: '700',
+                      }}
+                    >
+                      {currentIndex < totalCount - 1
+                        ? 'Tiếp theo'
+                        : 'Hoàn thành'}
+                    </Text>
                     <Svg height={ms(16)} viewBox="0 0 24 24" width={ms(16)}>
-                      <Path d="M5 12h14M12 5l7 7-7 7" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      <Path
+                        d="M5 12h14M12 5l7 7-7 7"
+                        fill="none"
+                        stroke={colors.white}
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     </Svg>
                   </TouchableOpacity>
                 </View>
               </View>
             )}
           </View>
-        </View>
+        </PracticePanel>
       </ScrollView>
 
       {/* Submit Confirm Modal */}
@@ -416,17 +786,22 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
         visible={showSubmitModal}
         onClose={() => setShowSubmitModal(false)}
         onConfirm={handleConfirmSubmit}
+        title="Hoàn thành bài luyện nói?"
+        confirmButtonText="Hoàn thành"
         remainingCount={remainingCount}
-        remainingWarningText={`Bạn còn ${remainingCount} câu chưa ghi âm. ${gradedCount}/${totalCount} câu đã được chấm; điểm trung bình chỉ tính các câu đã chấm.`}
+        remainingWarningText={`Bạn còn ${remainingCount} câu chưa ghi âm. ${gradedCount}/${totalCount} câu đã được chấm. Điểm trung bình chỉ tính các câu đã chấm.`}
       />
 
       {/* Grid Modal */}
       <QuestionGridModal
         visible={showGridModal}
         onClose={() => setShowGridModal(false)}
-        title="Danh sách bài học"
+        title="Danh sách câu luyện nói"
         items={gridItems}
-        onSelectItem={(_item, index) => { setShowGridModal(false); selectQuestion(index); }}
+        onSelectItem={(_item, index) => {
+          setShowGridModal(false);
+          selectQuestion(index);
+        }}
       />
       <VoiceRecorder ref={recorder} onEvent={handleRecorderEvent} />
     </SafeAreaView>

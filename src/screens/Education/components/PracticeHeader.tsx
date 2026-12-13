@@ -1,88 +1,57 @@
 import type { ReactNode } from 'react';
+
 import { Text, TouchableOpacity, View } from 'react-native';
-import Svg, { Rect } from 'react-native-svg';
-import IconButton from '@/components/atoms/IconButton';
-import { ScreenHeader } from '@/components/molecules';
+
 import { ms, useControlSizes, useTheme } from '@/theme';
 
+import IconButton from '@/components/atoms/IconButton';
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+import { ScreenHeader } from '@/components/molecules';
+
+const control = {
+  actionFont: 14,
+  disabledOpacity: 0.5,
+  radius: 8,
+  timerWidth: 54,
+  title: 16,
+};
+
 type Props = {
-  title: string;
-  subtitle: string;
-  onBack: () => void;
-  onOpenGrid: () => void;
-  onSubmit: () => void;
-  submitLabel?: string;
-  disabled?: boolean;
-  timer?: ReactNode;
+  readonly disabled?: boolean;
+  readonly onBack: () => void;
+  readonly onOpenGrid: () => void;
+  readonly onSubmit: () => void;
+  readonly progressBar: ReactNode;
+  readonly submitLabel?: string;
+  readonly subtitle: string;
+  readonly timer?: ReactNode;
+  readonly title: string;
 };
 
 export function PracticeHeader({
-  title,
-  subtitle,
+  disabled = false,
   onBack,
   onOpenGrid,
   onSubmit,
+  progressBar,
   submitLabel = 'Nộp bài',
-  disabled,
-  timer,
+  subtitle,
+  timer = undefined,
+  title,
 }: Props) {
   const { colors } = useTheme();
   const sizes = useControlSizes();
   return (
-    <View
-      style={{
-        backgroundColor: colors.surface,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.gray100,
-      }}
-    >
+    <View style={{ backgroundColor: colors.white }}>
       <ScreenHeader
-        title={title}
-        subtitle={subtitle}
-        titleNumberOfLines={2}
-        titleColor={colors.gray800}
-        titleStyle={{ fontSize: ms(17) }}
         onBack={onBack}
         rightElement={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {timer ? (
-              <View
-                style={{
-                  alignItems: 'center',
-                  backgroundColor: colors.secondary,
-                  borderRadius: ms(6),
-                  flexShrink: 0,
-                  minWidth: ms(54),
-                  paddingHorizontal: ms(8),
-                  paddingVertical: ms(4),
-                }}
-              >
-                {timer}
-              </View>
-            ) : null}
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: 2 }}>
             <IconButton
               accessibilityLabel="Danh sách câu hỏi"
               onPress={onOpenGrid}
               renderIcon={(size, color) => (
-                <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-                  {[
-                    [3, 3],
-                    [14, 3],
-                    [3, 14],
-                    [14, 14],
-                  ].map(([x, y]) => (
-                    <Rect
-                      key={`${x}-${y}`}
-                      x={x}
-                      y={y}
-                      width="7"
-                      height="7"
-                      rx="1"
-                      stroke={color}
-                      strokeWidth="1.8"
-                    />
-                  ))}
-                </Svg>
+                <StudyIcon color={color} name="grid" size={size} />
               )}
             />
             <TouchableOpacity
@@ -90,20 +59,20 @@ export function PracticeHeader({
               disabled={disabled}
               onPress={onSubmit}
               style={{
-                minHeight: sizes.touchTarget,
-                paddingHorizontal: 10,
-                borderRadius: ms(8),
-                backgroundColor: colors.primaryAction,
                 alignItems: 'center',
+                backgroundColor: colors.primaryAction,
+                borderRadius: ms(control.radius),
                 justifyContent: 'center',
-                opacity: disabled ? 0.5 : 1,
+                minHeight: sizes.touchTarget,
+                opacity: disabled ? control.disabledOpacity : 1,
+                paddingHorizontal: 8,
               }}
             >
               <Text
                 style={{
-                  fontSize: ms(14),
-                  fontWeight: '700',
                   color: colors.onPrimary,
+                  fontSize: ms(control.actionFont),
+                  fontWeight: '700',
                 }}
               >
                 {submitLabel}
@@ -111,7 +80,39 @@ export function PracticeHeader({
             </TouchableOpacity>
           </View>
         }
+        style={{ paddingBottom: 10, paddingHorizontal: 10, paddingTop: 8 }}
+        subtitle={subtitle}
+        title={title}
+        titleColor={colors.inkNavy}
+        titleNumberOfLines={2}
+        titleStyle={{ fontSize: ms(control.title), letterSpacing: -0.35 }}
       />
+      <View
+        style={{
+          alignItems: 'center',
+          flexDirection: 'row',
+          gap: 12,
+          paddingBottom: 10,
+          paddingHorizontal: 15,
+        }}
+      >
+        <View style={{ flex: 1 }}>{progressBar}</View>
+        {timer ? (
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: colors.blueTint,
+              borderRadius: ms(6),
+              flexShrink: 0,
+              minWidth: ms(control.timerWidth),
+              paddingHorizontal: ms(control.radius),
+              paddingVertical: ms(4),
+            }}
+          >
+            {timer}
+          </View>
+        ) : undefined}
+      </View>
     </View>
   );
 }

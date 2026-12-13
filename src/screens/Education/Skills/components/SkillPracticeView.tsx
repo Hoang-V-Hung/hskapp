@@ -1,33 +1,66 @@
-import React from 'react';
+import type { SkillType } from '../../types';
+
 import { View } from 'react-native';
+
+import { SectionTitle, useStudyLayout } from '../../components/LearningUI';
 import { SkillBoxCard } from './SkillBoxCard';
-import { SkillType } from '../../types';
-import { hs } from '@/theme';
 
-const SKILLS = [
-  { id: 'NGHE', name: 'Kỹ năng Nghe' },
-  { id: 'NOI', name: 'Kỹ năng Nói' },
-  { id: 'DOC', name: 'Kỹ năng Đọc' },
-  { id: 'VIET', name: 'Kỹ năng Viết' },
-];
+const rows = [
+  ['NGHE', 'NOI'],
+  ['DOC', 'VIET'],
+] as const;
+const grid = {
+  gap: 10,
+  maxRatio: 1.06,
+  maxWidth: 540,
+  minRatio: 0.81,
+  tallGap: 15,
+};
 
-interface Props {
-  selectedSkill: SkillType;
-  onSelectSkill: (skill: SkillType) => void;
-}
+type Props = {
+  readonly onSelectSkill: (skill: SkillType) => void;
+  readonly selectedSkill: SkillType;
+};
 
-export const SkillPracticeView = ({ selectedSkill, onSelectSkill }: Props) => {
+export function SkillPracticeView({ onSelectSkill, selectedSkill }: Props) {
+  const { tall, width } = useStudyLayout();
+  const columns = rows[0].length;
+  const cardWidth =
+    (Math.min(width, grid.maxWidth) - (columns + 1) * grid.gap) / columns;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: hs(16) }}>
-      {SKILLS.map((skill) => (
-        <SkillBoxCard
-          key={skill.id}
-          skillId={skill.id as SkillType}
-          title={skill.name}
-          isSelected={selectedSkill === skill.id}
-          onPress={() => onSelectSkill(skill.id as SkillType)}
-        />
-      ))}
+    <View style={{ flexGrow: 1, paddingHorizontal: grid.gap }}>
+      <SectionTitle title="Chọn kỹ năng" />
+      <View
+        style={{
+          flexGrow: 1,
+          gap: tall ? grid.tallGap : grid.gap,
+          paddingTop: tall ? 6 : 0,
+        }}
+      >
+        {rows.map((row) => (
+          <View
+            key={row[0]}
+            style={{
+              flexDirection: 'row',
+              flexGrow: 1,
+              gap: grid.gap,
+              maxHeight: cardWidth * grid.maxRatio,
+              minHeight: cardWidth * grid.minRatio,
+            }}
+          >
+            {row.map((skill) => (
+              <SkillBoxCard
+                isSelected={selectedSkill === skill}
+                key={skill}
+                onPress={() => {
+                  onSelectSkill(skill);
+                }}
+                skillId={skill}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
     </View>
   );
-};
+}
