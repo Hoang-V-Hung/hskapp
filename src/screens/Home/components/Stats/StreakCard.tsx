@@ -21,6 +21,9 @@ import { HomeIcon } from '../HomeIcon';
 
 const unauthorized = 401;
 const dayCheckInterval = 30_000;
+const daySize = 24;
+const connectorGap = 3;
+const connectorHeight = 3;
 const secondsPerHour = 3600;
 const studyDateFormatter = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
@@ -319,20 +322,28 @@ export function StreakCard({
             </Text>
             {index > 0 && (
               <View
+                pointerEvents="none"
                 style={[
                   layout.absolute,
                   {
-                    backgroundColor:
-                      active && computedDays[index - 1].active
-                        ? colors.orangeSoft
-                        : colors.primaryLight,
-                    bottom: 10,
-                    height: 3,
+                    bottom: (daySize - connectorHeight) / 2,
+                    paddingHorizontal: daySize / 2 + connectorGap,
                     right: '50%',
                     width: '100%',
                   },
                 ]}
-              />
+              >
+                <View
+                  style={{
+                    backgroundColor:
+                      active && computedDays[index - 1].active
+                        ? colors.orangeSoft
+                        : colors.primaryLight,
+                    borderRadius: connectorHeight / 2,
+                    height: connectorHeight,
+                  }}
+                />
+              </View>
             )}
             <View
               style={[
@@ -341,11 +352,10 @@ export function StreakCard({
                 active ? backgrounds.orange : backgrounds.primaryLight,
                 {
                   borderColor: colors.white,
-                  borderRadius: 12,
+                  borderRadius: daySize / 2,
                   borderWidth: 1,
-                  height: 24,
-                  width: 24,
-                  zIndex: 1,
+                  height: daySize,
+                  width: daySize,
                 },
               ]}
             >
