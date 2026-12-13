@@ -10,6 +10,11 @@ const generateComponentStyles = ({
   layout,
 }: ComponentTheme) => {
   return {
+    authLink: {
+      ...fonts.primaryAction,
+      ...fonts.size_16,
+      ...fonts.weight_700,
+    },
     buttonCircle: {
       ...layout.justifyCenter,
       ...layout.itemsCenter,
@@ -23,6 +28,12 @@ const generateComponentStyles = ({
       borderRadius: 140,
       height: 250,
       width: 250,
+    },
+    surveyAction: {
+      ...fonts.size_16,
+      ...fonts.weight_600,
+      includeFontPadding: false,
+      lineHeight: 22,
     },
   } as const satisfies AllStyle;
 };

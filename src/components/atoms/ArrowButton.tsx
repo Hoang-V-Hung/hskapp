@@ -31,7 +31,7 @@ const ArrowButton = ({ direction = 'left', style, ...props }: ArrowButtonProps) 
     >
       <Text
         style={{
-          color: colors.primaryLight,
+          color: colors.primary,
           fontSize: 40,
           fontWeight: '600',
           lineHeight: 48,

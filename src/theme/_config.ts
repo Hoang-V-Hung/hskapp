@@ -7,16 +7,21 @@ export const enum Variant {
 }
 
 const baseColorsLight = {
-  // --- Màu mới thêm ---
-  primary: '#0E84F2',
-  primaryLight: '#33C9FC',
-  secondary: '#F5F5F5',
-  text: '#6E6E70',
-  accentGreen: '#BDF2D0',
   accentCyan: '#33C9FC',
-  accentPink: '#FFDAE9',
+  accentGreen: '#BDF2D0',
   accentLightCyan: '#C5F1EF',
-  accentLightBlue: '#DFF3FF',
+  accentPink: '#FFDAE9',
+  fieldBorder: '#C5D2E6',
+  inactiveDot: '#D3D8E1',
+  ink: '#080B12',
+  inkMuted: '#454C5D',
+  inkNavy: '#091631',
+  outline: '#9CAAC3',
+  primary: '#0787E5',
+  primaryAction: '#203F80',
+  primaryLight: '#EFF4FA',
+  text: '#6E6E70',
+  white: '#FFFFFF',
 
   // --- Màu mặc định của Boilerplate (giữ lại để tránh lỗi) ---
   gray100: '#DFDFDF',
@@ -32,62 +37,42 @@ const baseColorsLight = {
 } as const;
 
 const baseColorsDark = {
-  // --- Màu mới thêm (Dark mode) ---
-  primary: '#0E84F2',
-  primaryLight: '#33C9FC',
-  secondary: '#1A1A1A', // Dark version của F5F5F5
-  text: '#FFFFFF', // Dark version của 6E6E70
-  accentGreen: '#BDF2D0',
-  accentCyan: '#33C9FC',
-  accentPink: '#FFDAE9',
-  accentLightCyan: '#C5F1EF',
-  accentLightBlue: '#DFF3FF', // Dark version của DFF3FF (bạn có thể thay đổi sau nếu muốn thẻ có màu khác ở chế độ tối)
+  ...baseColorsLight,
+  secondary: '#1A1A1A',
+  text: baseColorsLight.white,
 
   // --- Màu mặc định của Boilerplate (giữ lại để tránh lỗi) ---
   gray100: '#000000',
   gray200: '#BABABA',
   gray400: '#969696',
-  gray50: '#EFEFEF',
   gray800: '#E0E0E0',
   purple100: '#252732',
   purple50: '#1B1A23',
   purple500: '#A6A4F0',
-  red500: '#C13333',
   skeleton: '#303030',
 } as const;
 
-const dialogAction = baseColorsLight.primary;
-
 const colorsLight = {
   ...baseColorsLight,
-  primaryAction: '#1F4086',
-  dialogBackground: DefaultTheme.colors.card,
-  dialogAction,
+  accentLightBlue: baseColorsLight.primaryLight,
+  dialogAction: baseColorsLight.primary,
+  dialogBackground: baseColorsLight.white,
   dialogBorder: baseColorsLight.gray100,
   dialogText: '#1F3E5B',
+  mediaBackground: '#000000',
+  onAccent: baseColorsLight.gray800,
+  onPrimary: baseColorsLight.white,
+  secondary: baseColorsLight.primaryLight,
+  success: '#047857',
+  surface: baseColorsLight.white,
   warningBackground: '#FFFBEB',
   warningText: '#B45309',
-  mediaBackground: '#000000',
-  surface: DefaultTheme.colors.card,
-  onPrimary: DefaultTheme.colors.card,
-  onAccent: baseColorsLight.gray800,
-  success: '#047857',
 } as const;
 
 const colorsDark = {
+  ...colorsLight,
   ...baseColorsDark,
-  primaryAction: colorsLight.primaryAction,
-  dialogBackground: colorsLight.dialogBackground,
-  dialogAction: colorsLight.dialogAction,
-  dialogBorder: colorsLight.dialogBorder,
-  dialogText: colorsLight.dialogText,
-  warningBackground: colorsLight.warningBackground,
-  warningText: colorsLight.warningText,
-  mediaBackground: colorsLight.mediaBackground,
   surface: baseColorsDark.secondary,
-  onPrimary: colorsLight.onPrimary,
-  onAccent: colorsLight.onAccent,
-  success: colorsLight.success,
 } as const;
 
 const sizes = [4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80] as const;
@@ -107,8 +92,9 @@ export const config = {
   gutters: sizes,
   navigationColors: {
     ...DefaultTheme.colors,
-    background: colorsLight.gray50,
-    card: colorsLight.gray50,
+    background: colorsLight.surface,
+    card: colorsLight.surface,
+    primary: colorsLight.primary,
   },
   variants: {
     dark: {
@@ -124,6 +110,7 @@ export const config = {
         ...DarkTheme.colors,
         background: colorsDark.purple50,
         card: colorsDark.purple50,
+        primary: colorsDark.primary,
       },
     },
   },

@@ -22,7 +22,7 @@ export function WeeklyChartCard({
   longestStreak = 0,
   chart7Dates,
 }: WeeklyChartCardProps) {
-  const { layout } = useTheme();
+  const { colors, layout } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const stackTiles = width / fontScale < 300;
   const tileRowStyle: ViewStyle = { flexDirection: stackTiles ? 'column' : 'row', gap: hs(8) };
@@ -90,7 +90,7 @@ export function WeeklyChartCard({
             <View key={idx} style={{ alignItems: 'center', flex: 1 }}>
               <View
                 style={{
-                  backgroundColor: day.hours > 0 ? '#0E84F2' : '#E2E8F0',
+                  backgroundColor: day.hours > 0 ? colors.primary : '#E2E8F0',
                   borderRadius: ms(3),
                   height: day.barHeight,
                   width: hs(14),
@@ -98,7 +98,7 @@ export function WeeklyChartCard({
               />
               <Text
                 style={{
-                  color: day.isToday ? '#0E84F2' : '#94A3B8',
+                  color: day.isToday ? colors.primary : '#94A3B8',
                   fontSize: ms(11),
                   fontWeight: day.isToday ? '700' : '500',
                   marginTop: vs(6),

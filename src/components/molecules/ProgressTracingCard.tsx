@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, TouchableOpacityProps } from 'react-native';
+import { Text, TouchableOpacity, TouchableOpacityProps } from 'react-native';
 import { useTheme } from '@/theme';
 
 export type TracingCardVariant = 'reading' | 'writing' | 'flashcards' | 'listening';

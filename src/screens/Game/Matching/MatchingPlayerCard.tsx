@@ -14,7 +14,7 @@ interface MatchingPlayerCardProps {
 
 export const MatchingPlayerCard = ({ userName, photoUrl, statusText = 'Đang kết nối', tone = 'pending', placeholder, busy }: MatchingPlayerCardProps) => {
   const { colors } = useTheme();
-  const color = tone === 'matched' ? '#047857' : tone === 'error' ? colors.red500 : '#1F4086';
+  const color = tone === 'matched' ? '#047857' : tone === 'error' ? colors.red500 : colors.primaryAction;
   const statusBackground = tone === 'matched' ? '#ECFDF5' : tone === 'error' ? '#FFF5F5' : colors.accentLightBlue;
   return (
     <View style={{ flex: 1, minWidth: 0, minHeight: vs(164), backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', borderWidth: 1, borderRadius: ms(16), alignItems: 'center', justifyContent: 'center', paddingHorizontal: hs(10), paddingVertical: vs(16) }}>

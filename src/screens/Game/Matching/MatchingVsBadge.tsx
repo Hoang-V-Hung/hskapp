@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { hs, ms } from '@/theme';
+import { hs, ms, useTheme } from '@/theme';
 
 export const MatchingVsBadge = ({ active = true }: { active?: boolean }) => {
+  const { colors } = useTheme();
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -32,7 +33,7 @@ export const MatchingVsBadge = ({ active = true }: { active?: boolean }) => {
         width: ms(48),
         height: ms(48),
         borderRadius: ms(24),
-        backgroundColor: '#1F4086',
+        backgroundColor: colors.primaryAction,
         alignItems: 'center',
         justifyContent: 'center',
         marginHorizontal: hs(8),

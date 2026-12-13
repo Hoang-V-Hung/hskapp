@@ -1,52 +1,56 @@
-import React from 'react';
-import {
-  View,
-  TouchableOpacity,
-  StyleProp,
-  ViewStyle,
-  ActivityIndicator,
-} from 'react-native';
+import { ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useTheme, hs, vs } from '@/theme';
 
-interface GoogleSignInButtonProps {
-  onPress?: () => void;
-  loading?: boolean;
-  disabled?: boolean;
-  style?: StyleProp<ViewStyle>;
-}
+import { useTheme } from '@/theme';
 
-export const GoogleSignInButton = ({
+type GoogleSignInButtonProps = {
+  readonly compact: boolean;
+  readonly disabled: boolean;
+  readonly loading: boolean;
+  readonly onPress: () => void;
+};
+
+const disabledOpacity = 0.5;
+
+export function GoogleSignInButton({
+  compact,
+  disabled,
+  loading,
   onPress,
-  style,
-  loading = false,
-  disabled = false,
-}: GoogleSignInButtonProps) => {
-  const { layout, colors } = useTheme();
+}: GoogleSignInButtonProps) {
+  const { colors, fonts, layout } = useTheme();
 
   return (
-    <View style={[layout.row, layout.justifyCenter, style]}>
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={
-          loading ? 'Đang đăng nhập bằng Google' : 'Đăng nhập bằng Google'
-        }
-        accessibilityState={{ disabled: disabled || loading, busy: loading }}
-        disabled={disabled || loading}
-        activeOpacity={0.8}
-        onPress={onPress}
-        style={{
-          opacity: disabled && !loading ? 0.5 : 1,
-          alignItems: 'center',
-          height: vs(48),
-          justifyContent: 'center',
-          width: hs(48),
-        }}
-      >
-        {loading ? (
-          <ActivityIndicator color={colors.primary} size="small" />
-        ) : (
-          <Svg height={38} viewBox="0 0 48 48" width={38}>
+    <TouchableOpacity
+      accessibilityLabel={
+        loading ? 'Đang đăng nhập bằng Google' : 'Tiếp tục với Google'
+      }
+      accessibilityRole="button"
+      accessibilityState={{ busy: loading, disabled: disabled || loading }}
+      activeOpacity={0.8}
+      disabled={disabled || loading}
+      onPress={onPress}
+      style={[
+        layout.row,
+        layout.itemsCenter,
+        layout.justifyCenter,
+        {
+          borderColor: colors.outline,
+          borderRadius: 13,
+          borderWidth: 1,
+          gap: 14,
+          minHeight: compact ? 46 : 48,
+          opacity: disabled && !loading ? disabledOpacity : 1,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+        },
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={colors.primary} size="small" />
+      ) : (
+        <>
+          <Svg height={26} viewBox="0 0 48 48" width={26}>
             <Path
               d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
               fill="#EA4335"
@@ -65,10 +69,20 @@ export const GoogleSignInButton = ({
             />
             <Path d="M0 0h48v48H0z" fill="none" />
           </Svg>
-        )}
-      </TouchableOpacity>
-    </View>
+          <Text
+            style={[
+              fonts.ink,
+              fonts.weight_700,
+              fonts.alignCenter,
+              { flexShrink: 1, fontSize: 16 },
+            ]}
+          >
+            Tiếp tục với Google
+          </Text>
+        </>
+      )}
+    </TouchableOpacity>
   );
-};
+}
 
 export default GoogleSignInButton;

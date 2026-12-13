@@ -29,7 +29,7 @@ export function HomeContent({ onSwitchTab, onNavigateToProfile }: HomeContentPro
   const scroll = useRef<ScrollView>(null);
   useScrollToTop(scroll);
   const { data: profile } = useProfile();
-  const { layout } = useTheme();
+  const { colors, layout } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
   const bannerWidth = screenWidth - 32;
   const bannerHeight = (bannerWidth * 484) / 804;
@@ -105,7 +105,7 @@ export function HomeContent({ onSwitchTab, onNavigateToProfile }: HomeContentPro
           }}
         >
           Công cụ học và luyện viết{'\n'}chữ Hán & tiếng Trung{'\n'}
-          <Text style={{ color: '#1F4086' }}>cho người Việt</Text>
+          <Text style={{ color: colors.primaryAction }}>cho người Việt</Text>
         </Text>
       </View>
 

@@ -14,7 +14,7 @@ import { AssetByVariant, Logo } from '@/components/atoms';
 import { SafeScreen } from '@/components/templates';
 
 function Onboarding({ navigation }: RootScreenProps<Paths.Onboarding>) {
-  const { layout } = useTheme();
+  const { colors, layout } = useTheme();
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
 
   // Tỉ lệ tương thích với kích thước màn hình
@@ -37,7 +37,7 @@ function Onboarding({ navigation }: RootScreenProps<Paths.Onboarding>) {
   const booksBottom = (isSmallScreen ? 28 : 38) * scale; // Đỉnh ly cà phê cao đúng ngang tai/tóc bạn nữ
 
   return (
-    <SafeScreen style={{ backgroundColor: '#0E84F2' }}>
+    <SafeScreen style={{ backgroundColor: colors.primary }}>
       <View style={[layout.flex_1, layout.col]}>
         {/* Spacer trên */}
         <View style={{ flex: 0.4 }} />
@@ -123,7 +123,7 @@ function Onboarding({ navigation }: RootScreenProps<Paths.Onboarding>) {
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: ms(16), fontWeight: '600' }}>
+            <Text style={{ color: colors.onPrimary, fontSize: ms(16), fontWeight: '600' }}>
               Đăng nhập
             </Text>
           </TouchableOpacity>
@@ -134,14 +134,14 @@ function Onboarding({ navigation }: RootScreenProps<Paths.Onboarding>) {
             onPress={() => navigation.navigate(Paths.Register)}
             style={{
               alignItems: 'center',
-              backgroundColor: '#CCE3EB',
+              backgroundColor: colors.primaryLight,
               borderRadius: ms(24),
               flex: 1,
               height: vs(48),
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: '#2C3E50', fontSize: ms(16), fontWeight: '600' }}>
+            <Text style={{ color: colors.primaryAction, fontSize: ms(16), fontWeight: '600' }}>
               Đăng ký
             </Text>
           </TouchableOpacity>

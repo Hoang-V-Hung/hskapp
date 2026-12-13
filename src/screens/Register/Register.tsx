@@ -1,31 +1,19 @@
-import type { RootScreenProps } from '@/navigation/types';
-
-import React, { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-
-import { Paths } from '@/navigation/paths';
-import { useTheme, hs, vs, ms } from '@/theme';
-import { Button, Logo } from '@/components/atoms';
-import { InputField, AuthDivider, GoogleSignInButton } from '@/components/molecules';
-import { SafeScreen } from '@/components/templates';
-
-
-import { AppAlert } from '@/services/feedback/appAlert';
-import { useRegister } from '@/services/auth';
-import InputError from '@/components/atoms/InputError';
-import { getFormErrors, validateEmail } from '@/services/auth/formErrors';
 import type { FormErrors } from '@/services/auth/formErrors';
 
-function Register({ navigation }: RootScreenProps<Paths.Register>) {
-  const { colors, fonts, gutters, layout } = useTheme();
+import { useState } from 'react';
 
+import { useSignIn } from '@/hooks/useSignIn';
+import { Paths } from '@/navigation/paths';
+import type { RootScreenProps } from '@/navigation/types';
+
+import { InputField } from '@/components/molecules';
+import AuthScreen from '@/components/templates/AuthScreen/AuthScreen';
+
+import { useRegister } from '@/services/auth';
+import { getFormErrors, validateEmail } from '@/services/auth/formErrors';
+import { AppAlert } from '@/services/feedback/appAlert';
+
+function Register({ navigation }: RootScreenProps<Paths.Register>) {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,155 +21,162 @@ function Register({ navigation }: RootScreenProps<Paths.Register>) {
   const [errors, setErrors] = useState<FormErrors>({});
   const registerMutation = useRegister();
 
+  const { googleBusy, signInWithGoogle } = useSignIn(navigation, setErrors);
+  const busy = googleBusy || registerMutation.isPending;
   const handleRegister = () => {
+    if (busy) return;
     const trimmedUsername = username.trim();
     const trimmedEmail = email.trim();
     const trimmedPassword = password.trim();
 
     const nextErrors: FormErrors = {
-      username: !trimmedUsername ? 'Vui lòng nhập tên người dùng.' : undefined,
+      confirmPassword: confirmPassword.trim()
+        ? trimmedPassword === confirmPassword.trim()
+          ? undefined
+          : 'Mật khẩu xác nhận không khớp.'
+        : 'Vui lòng xác nhận mật khẩu.',
       email: validateEmail(trimmedEmail),
-      password: !trimmedPassword ? 'Vui lòng nhập mật khẩu.' : trimmedPassword.length < 6 ? 'Mật khẩu phải có ít nhất 6 ký tự.' : undefined,
-      confirmPassword: !confirmPassword.trim() ? 'Vui lòng xác nhận mật khẩu.' : trimmedPassword !== confirmPassword.trim() ? 'Mật khẩu xác nhận không khớp.' : undefined,
+      password: trimmedPassword
+        ? trimmedPassword.length < 6
+          ? 'Mật khẩu phải có ít nhất 6 ký tự.'
+          : undefined
+        : 'Vui lòng nhập mật khẩu.',
+      username: trimmedUsername ? undefined : 'Vui lòng nhập tên người dùng.',
     };
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) return;
 
     registerMutation.mutate(
       {
-        username: trimmedUsername,
         email: trimmedEmail,
         password: trimmedPassword,
+        username: trimmedUsername,
       },
       {
+        onError: (error) => {
+          void getFormErrors(
+            error,
+            'Đăng ký không thành công. Vui lòng thử lại.',
+          ).then(setErrors);
+        },
         onSuccess: () => {
           AppAlert.success(
             'Đăng ký thành công',
             'Tài khoản đã được tạo thành công! Vui lòng chờ quản trị viên duyệt trước khi đăng nhập.',
             [
               {
+                onPress: () => {
+                  navigation.navigate(Paths.Login);
+                },
                 text: 'OK',
-                onPress: () => navigation.navigate(Paths.Login),
               },
             ],
           );
         },
-        onError: async (error) => setErrors(await getFormErrors(error, 'Đăng ký không thành công. Vui lòng thử lại.')),
       },
     );
   };
 
   return (
-    <SafeScreen style={{ backgroundColor: '#FFFFFF' }}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[layout.flex_1]}
-      >
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: hs(24), paddingTop: vs(40), paddingBottom: vs(20) }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Header */}
-          <View
-            style={[
-              layout.row,
-              layout.justifyBetween,
-              layout.itemsCenter,
-              gutters.marginBottom_32,
-            ]}
-          >
-            <Logo variant="primary" />
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => navigation.navigate(Paths.Login)}
-              style={{
-                borderColor: colors.primary,
-                borderRadius: ms(20),
-                borderWidth: 1.5,
-                paddingHorizontal: hs(14),
-                paddingVertical: vs(6),
-              }}
-            >
-              <Text
-                style={{
-                  color: colors.primary,
-                  fontSize: ms(12),
-                  fontWeight: '600',
-                }}
-              >
-                Đã có tài khoản?
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Title */}
-          <Text
-            style={[
-              fonts.bold,
-              {
-                color: '#000000',
-                fontSize: ms(22),
-                marginBottom: vs(28),
-              },
-            ]}
-          >
-            Chào mừng bạn đã đến
-          </Text>
-
-          {/* Input Fields */}
-          <View style={{ marginBottom: vs(24), rowGap: vs(14) }}>
-            <InputField
-              iconType="user"
-              error={errors.username}
-              onChangeText={value => { setUsername(value); setErrors(current => ({ ...current, username: undefined, form: undefined })); }}
-              placeholder="Tên người dùng"
-              value={username}
-            />
-            <InputField
-              autoCapitalize="none"
-              iconType="mail"
-              keyboardType="email-address"
-              error={errors.email}
-              onChangeText={value => { setEmail(value); setErrors(current => ({ ...current, email: undefined, form: undefined })); }}
-              placeholder="Email"
-              value={email}
-            />
-            <InputField
-              iconType="lock"
-              error={errors.password}
-              onChangeText={value => { setPassword(value); setErrors(current => ({ ...current, password: undefined, confirmPassword: undefined, form: undefined })); }}
-              placeholder="Mật khẩu"
-              secureTextEntry
-              value={password}
-            />
-            <InputField
-              iconType="lock"
-              error={errors.confirmPassword}
-              onChangeText={value => { setConfirmPassword(value); setErrors(current => ({ ...current, confirmPassword: undefined, form: undefined })); }}
-              placeholder="Xác nhận mật khẩu"
-              secureTextEntry
-              value={confirmPassword}
-            />
-            <InputError message={errors.form} />
-          </View>
-
-          {/* Main Action Button */}
-          <Button
-            fullWidth
-            loading={registerMutation.isPending}
-            onPress={handleRegister}
-            title="Đăng ký"
-            variant="primary"
-          />
-
-          {/* Divider "HOẶC" */}
-          <AuthDivider />
-
-          {/* Google Sign-in */}
-          <GoogleSignInButton style={{ paddingBottom: vs(16) }} />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeScreen>
+    <AuthScreen
+      error={errors.form}
+      googleBusy={googleBusy}
+      mode="register"
+      onGoogle={signInWithGoogle}
+      onSubmit={handleRegister}
+      onSwitch={() => {
+        navigation.navigate(Paths.Login);
+      }}
+      submitting={registerMutation.isPending}
+    >
+      <InputField
+        autoCapitalize="none"
+        autoComplete="username-new"
+        autoCorrect={false}
+        compact
+        editable={!busy}
+        error={errors.username}
+        iconType="user"
+        label="Tên người dùng"
+        onChangeText={(value) => {
+          setUsername(value);
+          setErrors((current) => ({
+            ...current,
+            form: undefined,
+            username: undefined,
+          }));
+        }}
+        placeholder="Nhập tên người dùng"
+        value={username}
+      />
+      <InputField
+        autoCapitalize="none"
+        autoComplete="email"
+        autoCorrect={false}
+        compact
+        editable={!busy}
+        error={errors.email}
+        iconType="mail"
+        keyboardType="email-address"
+        label="Email"
+        onChangeText={(value) => {
+          setEmail(value);
+          setErrors((current) => ({
+            ...current,
+            email: undefined,
+            form: undefined,
+          }));
+        }}
+        placeholder="Nhập email của bạn"
+        value={email}
+      />
+      <InputField
+        autoCapitalize="none"
+        autoComplete="new-password"
+        autoCorrect={false}
+        compact
+        editable={!busy}
+        error={errors.password}
+        iconType="lock"
+        label="Mật khẩu"
+        onChangeText={(value) => {
+          setPassword(value);
+          setErrors((current) => ({
+            ...current,
+            confirmPassword: undefined,
+            form: undefined,
+            password: undefined,
+          }));
+        }}
+        placeholder="Nhập mật khẩu"
+        secureTextEntry
+        value={password}
+      />
+      <InputField
+        autoCapitalize="none"
+        autoComplete="new-password"
+        autoCorrect={false}
+        compact
+        editable={!busy}
+        error={errors.confirmPassword}
+        iconType="lock"
+        label="Xác nhận mật khẩu"
+        onChangeText={(value) => {
+          setConfirmPassword(value);
+          setErrors((current) => ({
+            ...current,
+            confirmPassword: undefined,
+            form: undefined,
+          }));
+        }}
+        onSubmitEditing={handleRegister}
+        passwordLabel="mật khẩu xác nhận"
+        placeholder="Nhập lại mật khẩu"
+        returnKeyType="done"
+        secureTextEntry
+        value={confirmPassword}
+      />
+    </AuthScreen>
   );
 }
 

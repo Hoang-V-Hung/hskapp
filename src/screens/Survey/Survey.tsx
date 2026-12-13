@@ -1,33 +1,76 @@
-import type { RootScreenProps } from '@/navigation/types';
-import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, SafeAreaView } from 'react-native';
-import { AppAlert } from '@/services/feedback/appAlert';
+import { useEffect, useState } from 'react';
+import {
+  ScrollView,
+  StatusBar,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { Paths } from '@/navigation/paths';
-import { useTheme, hs, vs, ms } from '@/theme';
+import type { RootScreenProps } from '@/navigation/types';
+import { useTheme } from '@/theme';
+
 import { Logo } from '@/components/atoms';
-import { getUser, getSurveyData, isAuthenticated, saveSurveyData, setCompletedSurvey, setPendingSurvey } from '@/services/storage';
+import { SafeScreen } from '@/components/templates';
+
 import { useUpdateStudyGoals } from '@/services/auth';
 import { surveyStudyGoals } from '@/services/auth/survey';
+import { AppAlert } from '@/services/feedback/appAlert';
+import {
+  getSurveyData,
+  getUser,
+  isAuthenticated,
+  saveSurveyData,
+  setCompletedSurvey,
+  setPendingSurvey,
+} from '@/services/storage';
 
 import { SurveyPaginator } from './components/SurveyPaginator';
 import { SurveyStep1 } from './components/SurveyStep1';
 import { SurveyStep2 } from './components/SurveyStep2';
 import { SurveyStep3 } from './components/SurveyStep3';
 
+const sizes = {
+  artworkRatio: 0.8,
+  gutterRatio: 0.055,
+  logoRatio: 0.125,
+  maxArtworkRatio: 0.45,
+  maxLogo: 60,
+  maxWidth: 520,
+  shortHeight: 610,
+};
+
 export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
-  const { layout } = useTheme();
+  const { backgrounds, colors, components, fonts, layout } = useTheme();
+  const { height, width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const frameWidth = Math.min(
+    width - insets.left - insets.right,
+    sizes.maxWidth,
+  );
+  const available = height - insets.top - insets.bottom;
+  const verticalPadding =
+    available < sizes.shortHeight
+      ? { paddingBottom: 16, paddingTop: 8 }
+      : { paddingBottom: 36, paddingTop: 14 };
   const userId = getUser<{ id: number | string }>()?.id;
   const studyGoalsMutation = useUpdateStudyGoals();
   const [step, setStep] = useState(1);
-  const [answers, setAnswers] = useState(() => (userId != null ? getSurveyData(userId) : null) ?? {
-    currentLevel: '',
-    targetLevel: '',
-    dailyTime: '',
-  });
+  const [answers, setAnswers] = useState(
+    () =>
+      (userId == undefined ? undefined : getSurveyData(userId)) ?? {
+        currentLevel: '',
+        dailyTime: '',
+        targetLevel: '',
+      },
+  );
 
   useEffect(() => {
-    if (!isAuthenticated() || userId == null) {
+    if (!isAuthenticated() || userId == undefined) {
       navigation.reset({
         index: 0,
         routes: [{ name: Paths.Login }],
@@ -36,7 +79,12 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
   }, [navigation, userId]);
 
   const finishSurvey = (finalAnswers: typeof answers) => {
-    if (!isAuthenticated() || userId == null || studyGoalsMutation.isPending) return;
+    if (
+      !isAuthenticated() ||
+      userId == undefined ||
+      studyGoalsMutation.isPending
+    )
+      return;
 
     saveSurveyData(userId, finalAnswers);
     const finish = () => {
@@ -46,11 +94,19 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
       navigation.reset({ index: 0, routes: [{ name: Paths.MainTabs }] });
     };
     const goals = surveyStudyGoals(finalAnswers);
-    if (!Object.keys(goals).length) { finish(); return; }
+    if (Object.keys(goals).length === 0) {
+      finish();
+      return;
+    }
     setPendingSurvey(userId, true);
     studyGoalsMutation.mutate(goals, {
+      onError: (error) => {
+        AppAlert.error(
+          'Chưa lưu được khảo sát',
+          `${error instanceof Error ? error.message : 'Vui lòng thử lại.'} Câu trả lời đã được giữ lại trên thiết bị.`,
+        );
+      },
       onSuccess: finish,
-      onError: (error) => AppAlert.error('Chưa lưu được khảo sát', `${error instanceof Error ? error.message : 'Vui lòng thử lại.'} Câu trả lời đã được giữ lại trên thiết bị.`),
     });
   };
 
@@ -58,7 +114,7 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
     if (studyGoalsMutation.isPending) return;
     const nextAnswers = { ...answers, [key]: value };
     setAnswers(nextAnswers);
-    
+
     if (step < 3) {
       setStep(step + 1);
     } else {
@@ -67,68 +123,140 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
   };
 
   const handleSkip = () => {
-    if (!isAuthenticated() || userId == null || studyGoalsMutation.isPending) return;
+    if (
+      !isAuthenticated() ||
+      userId == undefined ||
+      studyGoalsMutation.isPending
+    )
+      return;
     saveSurveyData(userId, answers);
     setPendingSurvey(userId, Object.keys(surveyStudyGoals(answers)).length > 0);
     setCompletedSurvey(userId);
     navigation.reset({ index: 0, routes: [{ name: Paths.MainTabs }] });
   };
 
-  if (!isAuthenticated() || userId == null) return null;
+  if (!isAuthenticated() || userId == undefined) return undefined;
+
+  const pending = studyGoalsMutation.isPending;
+  const shared = {
+    disabled: pending,
+    frameWidth,
+    imageHeight: Math.min(
+      frameWidth * sizes.artworkRatio,
+      available * sizes.maxArtworkRatio,
+    ),
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <View style={[layout.flex_1, { paddingVertical: vs(20) }]}>
-        {/* Header */}
+    <SafeScreen style={backgrounds.white}>
+      <StatusBar barStyle="dark-content" />
+      <ScrollView
+        contentContainerStyle={[
+          layout.itemsCenter,
+          layout.justifyCenter,
+          { flexGrow: 1 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <View
           style={[
-            layout.row,
-            layout.justifyBetween,
-            layout.itemsCenter,
-            { paddingHorizontal: hs(24), marginBottom: vs(20) },
+            layout.fullWidth,
+            {
+              flexGrow: 1,
+              maxWidth: sizes.maxWidth,
+              ...verticalPadding,
+            },
           ]}
         >
-          <Logo variant="primary" />
-
-          <View style={[layout.row, layout.itemsCenter, { columnGap: hs(12) }]}>
-            {step > 1 && (
+          <View
+            style={[
+              layout.row,
+              layout.itemsCenter,
+              { paddingHorizontal: frameWidth * sizes.gutterRatio },
+            ]}
+          >
+            <View style={[layout.flex_1, layout.itemsStart]}>
+              {step > 1 && (
+                <TouchableOpacity
+                  accessibilityLabel="Quay lại"
+                  accessibilityRole="button"
+                  disabled={pending}
+                  onPress={() => {
+                    setStep(step - 1);
+                  }}
+                  style={[
+                    layout.itemsCenter,
+                    layout.justifyCenter,
+                    { height: 44, marginLeft: -10, width: 44 },
+                  ]}
+                >
+                  <Svg fill="none" height={24} viewBox="0 0 24 24" width={24}>
+                    <Path
+                      d="m16 4-8 8 8 8"
+                      stroke={colors.inkNavy}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2.75}
+                    />
+                  </Svg>
+                </TouchableOpacity>
+              )}
+            </View>
+            <Logo
+              size={Math.min(frameWidth * sizes.logoRatio, sizes.maxLogo)}
+              variant="brand"
+            />
+            <View style={[layout.flex_1, layout.itemsEnd]}>
               <TouchableOpacity
-                disabled={studyGoalsMutation.isPending}
-                activeOpacity={0.7}
-                onPress={() => setStep((s) => Math.max(1, s - 1))}
-                style={{ paddingHorizontal: hs(8), paddingVertical: vs(4) }}
+                accessibilityRole="button"
+                disabled={pending}
+                onPress={handleSkip}
+                style={[layout.justifyCenter, { minHeight: 44 }]}
               >
-                <Text style={{ color: '#6B7280', fontSize: ms(14), fontWeight: '600' }}>
-                  Quay lại
+                <Text
+                  style={[
+                    components.surveyAction,
+                    fonts.primary,
+                    fonts.alignRight,
+                  ]}
+                >
+                  Bỏ qua
                 </Text>
               </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              disabled={studyGoalsMutation.isPending}
-              activeOpacity={0.7}
-              onPress={handleSkip}
-              style={{ paddingHorizontal: hs(8), paddingVertical: vs(4) }}
-            >
-              <Text style={{ color: '#0E84F2', fontSize: ms(14), fontWeight: '600' }}>
-                Bỏ qua
-              </Text>
-            </TouchableOpacity>
+            </View>
           </View>
-        </View>
-
-        {/* Content Area */}
-        <View style={layout.flex_1}>
-          {step === 1 && <SurveyStep1 onNext={(val) => handleNext('currentLevel', val)} />}
-          {step === 2 && <SurveyStep2 onNext={(val) => handleNext('targetLevel', val)} />}
-          {step === 3 && <SurveyStep3 onNext={(val) => handleNext('dailyTime', val)} />}
-        </View>
-
-        {/* Paginator */}
-        <View style={{ paddingBottom: vs(24) }}>
+          <View style={{ flexGrow: 1.2, minHeight: 16 }} />
+          {step === 1 && (
+            <SurveyStep1
+              {...shared}
+              onNext={(value) => {
+                handleNext('currentLevel', value);
+              }}
+              selected={answers.currentLevel}
+            />
+          )}
+          {step === 2 && (
+            <SurveyStep2
+              {...shared}
+              onNext={(value) => {
+                handleNext('targetLevel', value);
+              }}
+              selected={answers.targetLevel}
+            />
+          )}
+          {step === 3 && (
+            <SurveyStep3
+              {...shared}
+              onNext={(value) => {
+                handleNext('dailyTime', value);
+              }}
+              selected={answers.dailyTime}
+            />
+          )}
+          <View style={{ flexGrow: 1.6, minHeight: 22 }} />
           <SurveyPaginator currentStep={step} totalSteps={3} />
         </View>
-      </View>
-    </SafeAreaView>
+      </ScrollView>
+    </SafeScreen>
   );
 }

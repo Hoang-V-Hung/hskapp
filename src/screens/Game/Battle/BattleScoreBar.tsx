@@ -229,7 +229,7 @@ export const BattleScoreBar = ({
         <View
           style={{
             width: opponentPercent as any,
-            backgroundColor: colors.primaryLight,
+            backgroundColor: colors.accentCyan,
             borderTopRightRadius: ms(3),
             borderBottomRightRadius: ms(3),
           }}

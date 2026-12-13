@@ -1,32 +1,42 @@
-import React from 'react';
-import { TouchableOpacity, TouchableOpacityProps, Text, ActivityIndicator, View } from 'react-native';
-import { useTheme } from '@/theme';
-import { IconByVariant } from '@/components/atoms';
-interface ButtonProps extends TouchableOpacityProps {
-  title: string;
-  variant?: 'primary' | 'outline' | 'text';
-  loading?: boolean;
-  icon?: string;
-  fullWidth?: boolean;
-  textColor?: string;
-}
+import type { StyleProp, TextStyle } from 'react-native';
 
-const Button = ({
-  title,
-  variant = 'primary',
-  loading = false,
-  icon,
-  fullWidth = false,
-  textColor,
-  style,
+import {
+  ActivityIndicator,
+  Text,
+  TouchableOpacity,
+  TouchableOpacityProps,
+  View,
+} from 'react-native';
+
+import { useTheme } from '@/theme';
+
+import { IconByVariant } from '@/components/atoms';
+type ButtonProps = {
+  readonly fullWidth?: boolean;
+  readonly icon?: string;
+  readonly loading?: boolean;
+  readonly textColor?: string;
+  readonly title: string;
+  readonly titleStyle?: StyleProp<TextStyle>;
+  readonly variant?: 'outline' | 'primary' | 'text';
+} & TouchableOpacityProps;
+
+function Button({
   disabled,
+  fullWidth = false,
+  icon = undefined,
+  loading = false,
+  style,
+  textColor = undefined,
+  title,
+  titleStyle = undefined,
+  variant = 'primary',
   ...props
-}: ButtonProps) => {
+}: ButtonProps) {
   const { colors, layout } = useTheme();
 
   const isPrimary = variant === 'primary';
   const isOutline = variant === 'outline';
-  const isText = variant === 'text';
 
   const getBackgroundColor = () => {
     if (disabled) return colors.gray100;
@@ -37,31 +47,34 @@ const Button = ({
   const getTextColor = () => {
     if (disabled) return colors.gray400;
     if (textColor) return textColor;
-    if (isPrimary) return '#FFFFFF';
+    if (isPrimary) return colors.onPrimary;
     return colors.primaryAction;
   };
 
   const getBorder = () => {
     if (isOutline) {
-      return { borderWidth: 1, borderColor: disabled ? colors.gray100 : colors.primary };
+      return {
+        borderColor: disabled ? colors.gray100 : colors.primary,
+        borderWidth: 1,
+      };
     }
     return {};
   };
 
   return (
     <TouchableOpacity
-      disabled={disabled || loading}
+      disabled={loading || !!disabled}
       style={[
         layout.row,
         layout.itemsCenter,
         layout.justifyCenter,
         {
-          minHeight: 47,
+          alignSelf: fullWidth ? 'stretch' : 'flex-start',
+          backgroundColor: getBackgroundColor(),
           borderRadius: 54,
+          minHeight: 47,
           paddingHorizontal: 20,
           paddingVertical: 10,
-          backgroundColor: getBackgroundColor(),
-          alignSelf: fullWidth ? 'stretch' : 'flex-start',
         },
         getBorder(),
         style,
@@ -69,20 +82,23 @@ const Button = ({
       {...props}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? '#FFFFFF' : colors.primary} />
+        <ActivityIndicator color={getTextColor()} />
       ) : (
         <>
-          {icon && (
+          {icon ? (
             <View style={{ marginRight: 8 }}>
               <IconByVariant path={icon} stroke={getTextColor()} />
             </View>
-          )}
+          ) : undefined}
           <Text
-            style={{
-              color: getTextColor(),
-              fontSize: 16,
-              fontWeight: '600',
-            }}
+            style={[
+              {
+                color: getTextColor(),
+                fontSize: 16,
+                fontWeight: '600',
+              },
+              titleStyle,
+            ]}
           >
             {title}
           </Text>
@@ -90,6 +106,6 @@ const Button = ({
       )}
     </TouchableOpacity>
   );
-};
+}
 
 export default Button;

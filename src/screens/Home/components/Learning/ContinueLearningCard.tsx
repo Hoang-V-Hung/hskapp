@@ -41,7 +41,7 @@ export const ContinueLearningCard = ({ onContinue }: ContinueLearningCardProps) 
             <Svg height="22" viewBox="6 4 14 16" width="22">
               <Path
                 d="M8 6.82v10.36c0 1.54 1.68 2.49 3 1.57l7.4-5.18c1.17-.82 1.17-2.54 0-3.36l-7.4-5.18c-1.32-.92-3 .03-3 1.57z"
-                fill="#1F4086"
+                fill={colors.primaryAction}
               />
             </Svg>
           </View>

@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, TouchableOpacityProps, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, TouchableOpacityProps } from 'react-native';
 import { useTheme } from '@/theme';
+import { config } from '@/theme/_config';
 
 export type ProgressCardVariant = 'listening' | 'reading' | 'writing' | 'flashcards';
 
@@ -13,7 +14,7 @@ interface ProgressCardProps extends TouchableOpacityProps {
 const variantConfig = {
   listening: { bg: '#bdf2d0', progress: '#4CAF50' },
   reading: { bg: '#c5f1ef', progress: '#33c9fc' },
-  writing: { bg: '#EAD1F9', progress: '#0E84F2' }, // Light purple
+  writing: { bg: '#EAD1F9', progress: config.colors.primary }, // Light purple
   flashcards: { bg: '#ffdae9', progress: '#F06292' },
 };
 

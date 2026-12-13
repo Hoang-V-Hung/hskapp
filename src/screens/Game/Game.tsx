@@ -177,7 +177,7 @@ export function GameContent({ navigation, route, targetView: propTargetView }: a
               style={{ width: hs(45), height: vs(45), alignItems: 'center', justifyContent: 'center', marginLeft: hs(-12), marginRight: hs(4) }}
             >
               <Svg height="28" viewBox="0 0 24 24" width="28" fill="none">
-                <Path d="M19 12H5M12 19l-7-7 7-7" stroke="#0E84F2" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+                <Path d="M19 12H5M12 19l-7-7 7-7" stroke={colors.primary} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
             </TouchableOpacity>
             <Text style={{ fontSize: ms(18), fontWeight: '700', color: '#111827' }}>Thông tin luật chơi</Text>
@@ -275,7 +275,7 @@ export function GameContent({ navigation, route, targetView: propTargetView }: a
               style={{ width: hs(45), height: vs(45), alignItems: 'center', justifyContent: 'center', marginLeft: hs(-12), marginRight: hs(4) }}
             >
               <Svg height="28" viewBox="0 0 24 24" width="28" fill="none">
-                <Path d="M19 12H5M12 19l-7-7 7-7" stroke="#0E84F2" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+                <Path d="M19 12H5M12 19l-7-7 7-7" stroke={colors.primary} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
             </TouchableOpacity>
             <Text style={{ fontSize: ms(28), fontWeight: '900', color: '#111827' }}>Game PK (1 vs 1)</Text>

@@ -1,29 +1,34 @@
-import React from 'react';
 import { View } from 'react-native';
-import { hs } from '@/theme';
 
-interface SurveyPaginatorProps {
-  totalSteps: number;
-  currentStep: number;
-}
+import { useTheme } from '@/theme';
 
-export const SurveyPaginator = ({ totalSteps, currentStep }: SurveyPaginatorProps) => {
+type SurveyPaginatorProps = {
+  readonly currentStep: number;
+  readonly totalSteps: number;
+};
+
+export function SurveyPaginator({
+  currentStep,
+  totalSteps,
+}: SurveyPaginatorProps) {
+  const { backgrounds, layout } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: hs(8) }}>
-      {Array.from({ length: totalSteps }).map((_, index) => {
-        const isActive = index + 1 === currentStep;
-        return (
-          <View
-            key={index}
-            style={{
-              width: isActive ? 6 : 6,
-              height: isActive ? 6 : 6,
-              borderRadius: 3,
-              backgroundColor: isActive ? '#0E84F2' : '#D1D5DB',
-            }}
-          />
-        );
-      })}
+    <View
+      accessibilityLabel={`Bước ${currentStep} trên ${totalSteps}`}
+      accessible
+      style={[layout.row, layout.justifyCenter, { gap: 10 }]}
+    >
+      {Array.from({ length: totalSteps }, (_, index) => (
+        <View
+          key={index}
+          style={[
+            index + 1 === currentStep
+              ? backgrounds.primary
+              : backgrounds.inactiveDot,
+            { borderRadius: 5, height: 10, width: 10 },
+          ]}
+        />
+      ))}
     </View>
   );
-};
+}

@@ -41,11 +41,12 @@ function SkillIcon({
   skill: BackendQuestionSkill;
   size?: number;
 }) {
+  const { colors } = useTheme();
   return (
     <Svg width={ms(size)} height={ms(size)} viewBox="0 0 24 24" fill="none">
       <Path
         d={ICON_PATHS[skill]}
-        stroke="#1F4086"
+        stroke={colors.primaryAction}
         strokeWidth={1.8}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -251,7 +252,7 @@ export const RecommendedLessonsCard = ({
                   >
                     <Path
                       d="M5 12h14m-5-5 5 5-5 5"
-                      stroke="#1F4086"
+                      stroke={colors.primaryAction}
                       strokeWidth={2}
                       strokeLinecap="round"
                       strokeLinejoin="round"

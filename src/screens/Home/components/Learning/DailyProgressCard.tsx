@@ -31,7 +31,7 @@ export const DailyProgressCard = ({ userName, onStartLearning }: DailyProgressCa
         </Text>
         <Text
           style={{
-            color: '#1F4086',
+            color: colors.primaryAction,
             fontSize: ms(24),
             fontWeight: '700',
             marginBottom: vs(10),

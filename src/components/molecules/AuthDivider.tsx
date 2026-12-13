@@ -1,39 +1,26 @@
-import React from 'react';
-import { View, Text, StyleProp, ViewStyle } from 'react-native';
-import { useTheme, hs, vs, ms } from '@/theme';
+import { Text, View } from 'react-native';
 
-interface AuthDividerProps {
-  text?: string;
-  style?: StyleProp<ViewStyle>;
-}
+import { useTheme } from '@/theme';
 
-export const AuthDivider = ({ text = 'HOẶC', style }: AuthDividerProps) => {
-  const { layout } = useTheme();
+const sizes = { compact: 48, regular: 62 };
+
+export function AuthDivider({ compact }: { readonly compact: boolean }) {
+  const { backgrounds, fonts, layout } = useTheme();
+  const line = [layout.flex_1, backgrounds.outline, { height: 1 }];
 
   return (
     <View
       style={[
         layout.row,
         layout.itemsCenter,
-        layout.justifyCenter,
-        { marginVertical: vs(28) },
-        style,
+        { gap: 16, minHeight: compact ? sizes.compact : sizes.regular },
       ]}
     >
-      <View style={{ backgroundColor: '#2B2B2B', flex: 1, height: 1.5 }} />
-      <Text
-        style={{
-          color: '#4D4D4D',
-          fontSize: ms(14),
-          fontWeight: '600',
-          marginHorizontal: hs(16),
-        }}
-      >
-        {text}
-      </Text>
-      <View style={{ backgroundColor: '#2B2B2B', flex: 1, height: 1.5 }} />
+      <View style={line} />
+      <Text style={[fonts.inkMuted, fonts.size_16]}>Hoặc</Text>
+      <View style={line} />
     </View>
   );
-};
+}
 
 export default AuthDivider;

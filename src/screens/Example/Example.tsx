@@ -1,34 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { AppAlert } from '@/services/feedback/appAlert';
 
-import { useI18n, useUser } from '@/hooks';
+import { useUser } from '@/hooks';
 import { useTheme, hs, vs, ms } from '@/theme';
 import { InputField, ProgressCard, ProgressTracingCard, SegmentControl, QuestionNumberCard, FlashCard } from '@/components/molecules';
 
-import { AssetByVariant, IconByVariant, Skeleton, Logo, Button, ArrowButton, BackButton } from '@/components/atoms';
+import { Logo, Button, ArrowButton, BackButton } from '@/components/atoms';
 import { SafeScreen } from '@/components/templates';
-
-const MAX_RANDOM_ID = 9;
 
 function Example() {
   const { t } = useTranslation();
   const { useFetchOneQuery } = useUser();
-  const { toggleLanguage } = useI18n();
-
-  const {
-    backgrounds,
-    changeTheme,
-    colors,
-    components,
-    fonts,
-    gutters,
-    layout,
-    variant,
-  } = useTheme();
-
-  const [currentId, setCurrentId] = useState(-1);
+  const { fonts, gutters, layout } = useTheme();
+  const currentId = -1;
   const [viewIndex, setViewIndex] = useState(0);
   const totalViews = 7;
   
@@ -44,10 +30,6 @@ function Example() {
       );
     }
   }, [fetchOneUserQuery.isSuccess, fetchOneUserQuery.data, t]);
-
-  const onChangeTheme = () => {
-    changeTheme(variant === 'default' ? 'dark' : 'default');
-  };
 
   const handleResetError = () => {
     void fetchOneUserQuery.refetch();

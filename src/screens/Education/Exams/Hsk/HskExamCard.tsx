@@ -2,7 +2,7 @@ import React from 'react';
 import { TouchableOpacity, Text, View } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { ExamResult, HskExam } from '../../types';
-import { ms, hs, vs } from '@/theme';
+import { ms, hs, vs, useTheme } from '@/theme';
 import {
   formatExamPrice,
   hasExamPrice,
@@ -28,6 +28,7 @@ export const HskExamCard = ({
   result,
   onHistoryPress,
 }: Props) => {
+  const { colors } = useTheme();
   const watermarkText = String(ordinal).padStart(2, '0');
   const isCompleted = !!result;
   const counted =
@@ -252,7 +253,7 @@ export const HskExamCard = ({
 
         <Text
           style={{
-            color: '#1F4086',
+            color: colors.primaryAction,
             marginTop: vs(14),
             fontSize: ms(14),
             fontWeight: '700',

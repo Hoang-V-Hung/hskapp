@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { hs, vs, ms } from '@/theme';
+import { config } from '@/theme/_config';
 import { formatStudySeconds } from './LearningTimeCard';
 import type { DashboardStatsResponse } from '@/services/analytics/types';
 
@@ -10,7 +11,7 @@ interface ActivityTimeCardProps {
 }
 
 const activities = [
-  { key: 'review', label: 'Ôn từ vựng', color: '#0E84F2' },
+  { key: 'review', label: 'Ôn từ vựng', color: config.colors.primary },
   { key: 'practice', label: 'Luyện kỹ năng', color: '#10B981' },
   { key: 'exam', label: 'Thi thử HSK', color: '#8B5CF6' },
   { key: 'pk', label: 'Đấu PK', color: '#F59E0B' },
