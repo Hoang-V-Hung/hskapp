@@ -1,19 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+
+import { AppAlert } from '../feedback/appAlert';
 import {
   accountScope,
   readOffline,
   removeOffline,
   writeOffline,
 } from './store';
-import { AppAlert } from '../feedback/appAlert';
 
 export type LearningDraft = {
   answers?: Record<string, string>;
   bookmarks?: Record<string, boolean>;
-  statuses?: Record<string, 'done' | 'skipped'>;
   currentIndex?: number;
   deadline?: number;
   sourceVersion?: string;
+  statuses?: Record<string, 'done' | 'skipped'>;
 };
 export const readLearningDraft = (
   key: string,
@@ -29,15 +30,25 @@ export const remainingExamSeconds = (deadline: number, now = Date.now()) =>
 export function useLearningDraft(
   key: string,
   enabled: boolean,
-  draft: LearningDraft,
+  {
+    answers,
+    bookmarks,
+    currentIndex,
+    deadline,
+    sourceVersion,
+    statuses,
+  }: LearningDraft,
 ) {
-  const scope = useRef(accountScope()).current;
-  const serialized = JSON.stringify(draft);
+  const scope = useMemo(() => accountScope(), []);
   const notified = useRef(false);
   useEffect(() => {
     if (!enabled || !scope || scope !== accountScope()) return;
     try {
-      writeOffline(`draft:${key}`, JSON.parse(serialized), scope);
+      writeOffline(
+        `draft:${key}`,
+        { answers, bookmarks, currentIndex, deadline, sourceVersion, statuses },
+        scope,
+      );
     } catch {
       if (!notified.current) {
         notified.current = true;
@@ -47,5 +58,15 @@ export function useLearningDraft(
         );
       }
     }
-  }, [key, enabled, serialized, scope]);
+  }, [
+    answers,
+    bookmarks,
+    currentIndex,
+    deadline,
+    enabled,
+    key,
+    scope,
+    sourceVersion,
+    statuses,
+  ]);
 }

@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -13,7 +13,11 @@ import { useTheme } from '@/theme';
 
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 
-import { useCheckIn, type useDashboardStats } from '@/services/analytics';
+import {
+  dashboardFreshMs,
+  useCheckIn,
+  type useDashboardStats,
+} from '@/services/analytics';
 import {
   studyDateKey,
   studyWeekSeconds,
@@ -87,26 +91,32 @@ export function StreakCard({ dashboard, onRecord, userId }: StreakCardProps) {
       : localDate;
   const checkInMutation = useCheckIn();
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setLocalDate(studyDateKey());
-    }, dayCheckInterval);
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        setLocalDate(studyDateKey());
-        void refetchDashboard();
-      }
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, [refetchDashboard]);
-
   useFocusEffect(
     useCallback(() => {
-      if (localDate) void refetchDashboard();
-    }, [localDate, refetchDashboard]),
+      let date = studyDateKey();
+      const refresh = () => {
+        date = studyDateKey();
+        setLocalDate(date);
+        if (
+          Date.now() - dashboardUpdatedAt >= dashboardFreshMs ||
+          studyDateKey(new Date(dashboardUpdatedAt)) !== date
+        ) {
+          void refetchDashboard({ cancelRefetch: false });
+        }
+      };
+      refresh();
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active' && studyDateKey() !== date)
+          refresh();
+      }, dayCheckInterval);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refresh();
+      });
+      return () => {
+        clearInterval(timer);
+        subscription.remove();
+      };
+    }, [dashboardUpdatedAt, refetchDashboard]),
   );
 
   // Tìm thông tin của user hiện tại từ leaderboard và dashboard

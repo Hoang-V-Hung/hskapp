@@ -26,7 +26,6 @@ type Props = {
   readonly state: PkMatchingState;
 };
 
-const tickMs = 250;
 const second = 1000;
 export function GameBattleView({
   onAnswer,
@@ -139,17 +138,26 @@ export function GameBattleView({
 }
 
 function useTimeLeft(deadline: number, offset: number, running: boolean) {
-  const [now, setNow] = useState(Date.now);
+  const end = running && deadline ? deadline - offset : 0;
+  const [remaining, setRemaining] = useState(() =>
+    Math.max(0, Math.ceil((end - Date.now()) / second)),
+  );
+
   useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, tickMs);
-    return () => {
-      clearInterval(timer);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      const ms = end - Date.now();
+      const seconds = Math.max(0, Math.ceil(ms / second));
+      setRemaining(seconds);
+      // Recalculate from the server deadline so a delayed tick cannot extend a turn.
+      if (seconds > 0) timeout = setTimeout(tick, ms - (seconds - 1) * second);
     };
-  }, [running]);
-  return Math.max(0, Math.ceil((deadline - now - offset) / second));
+    tick();
+    return () => {
+      clearTimeout(timeout);
+    };
+  }, [end]);
+  return end ? remaining : 0;
 }
 
 export default GameBattleView;

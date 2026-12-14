@@ -51,10 +51,10 @@ interface Props {
 export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubmit }: Props) => {
   const { colors } = useTheme();
   const draftKey = `writing:${hskLevel}:${topic}`;
-  const [currentIndex, setCurrentIndex] = useState(() => readLearningDraft(draftKey).currentIndex || 0);
+  const [currentIndex, setCurrentIndex] = useState(0);
   const { closeDialog, gridDialog, openGrid, openSubmit, submitDialog } =
     usePracticeDialogs();
-  const [statuses, setStatuses] = useState<Record<string, 'done' | 'skipped'>>(() => readLearningDraft(draftKey).statuses || {});
+  const [statuses, setStatuses] = useState<Record<string, 'done' | 'skipped'>>({});
   const restoreDraft = useCallback((ordered: WritingPracticeWord[]) => {
     const draft = readLearningDraft(draftKey);
     const validIds = new Set(ordered.map(word => word.id));
@@ -63,16 +63,19 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
   }, [draftKey]);
   const {words, isLoading} = useWritingWords(hskLevel, topic, restoreDraft, wordOrder);
   useLearningDraft(draftKey, !isLoading && words.length > 0, { statuses, currentIndex });
-  const [isDrawing, setIsDrawing] = useState(false);
+  const [drawingWordId, setDrawingWordId] = useState<string>();
   const [writingWidth, setWritingWidth] = useState(0);
   
   const webViewRef = useRef<WebView<object>>(null);
   const webViewReady = useRef(false);
+  const sentWord = useRef<undefined | WritingPracticeWord>(undefined);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const completedWord = useRef<string | null>(null);
   const currentWord = words[currentIndex];
-  const currentWordRef = useRef<WritingPracticeWord | undefined>(currentWord);
-  currentWordRef.current = currentWord;
+  const currentWordRef = useRef<undefined | WritingPracticeWord>(currentWord);
+  React.useLayoutEffect(() => {
+    currentWordRef.current = currentWord;
+  }, [currentWord]);
   const writingCharacters = getWritingCharacters(currentWord?.character ?? '');
   const writingLayout = getWritingGridLayout(writingCharacters.length, writingWidth);
 
@@ -80,16 +83,19 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
   const totalCount = words.length;
   const answeredCount = Object.keys(statuses).filter(k => statuses[k] === 'done').length;
 
-  const gridItems = React.useMemo(() => words.map((w, idx) => ({
-    id: w.id,
-    index: idx + 1,
-    isAnswered: statuses[w.id] === 'done',
-    isCurrent: idx === currentIndex,
-  })), [words, statuses, currentIndex]);
+  const gridItems = React.useMemo(() => {
+    if (!gridDialog.visible) return [];
+    return words.map((w, idx) => ({
+      id: w.id,
+      index: idx + 1,
+      isAnswered: statuses[w.id] === 'done',
+      isCurrent: idx === currentIndex,
+    }));
+  }, [gridDialog.visible, words, statuses, currentIndex]);
 
   const sendCurrentWord = useCallback(() => {
     const word = currentWordRef.current;
-    if (!webViewReady.current || !word) return;
+    if (!webViewReady.current || !webViewRef.current || !word || sentWord.current === word) return;
     const characters = getWritingCharacters(word.character);
     const data = Object.fromEntries(
       [...new Set(characters)]
@@ -98,20 +104,20 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
     );
     const { columns, gap } = getWritingGridLayout(characters.length, 0);
     const payload = { wordId: word.id, word: word.character, characters, data, columns, gap };
-    webViewRef.current?.injectJavaScript(
+    sentWord.current = word;
+    webViewRef.current.injectJavaScript(
       `window.setWritingWord && window.setWritingWord(${JSON.stringify(payload)});true;`,
     );
   }, []);
 
   useEffect(() => {
     completedWord.current = null;
-    setIsDrawing(false);
     sendCurrentWord();
     return () => {
       if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
       advanceTimer.current = null;
     };
-  }, [currentWord?.id, sendCurrentWord]);
+  }, [currentWord, sendCurrentWord]);
 
   const handleWebViewMessage = (event: any) => {
     try {
@@ -203,7 +209,7 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.primaryLight }}
         contentContainerStyle={practiceContent}
-        scrollEnabled={!isDrawing}
+        scrollEnabled={drawingWordId !== currentWord.id}
         showsVerticalScrollIndicator
         keyboardShouldPersistTaps="handled"
       >
@@ -246,9 +252,9 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
             onLayout={(event) =>
               setWritingWidth(event.nativeEvent.layout.width)
             }
-            onTouchStart={() => setIsDrawing(true)}
-            onTouchEnd={() => setIsDrawing(false)}
-            onTouchCancel={() => setIsDrawing(false)}
+            onTouchStart={() => setDrawingWordId(currentWord.id)}
+            onTouchEnd={() => setDrawingWordId(undefined)}
+            onTouchCancel={() => setDrawingWordId(undefined)}
             style={{
               width: '100%',
               alignSelf: 'center',
@@ -277,6 +283,7 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
               onMessage={handleWebViewMessage}
               onLoadStart={() => {
                 webViewReady.current = false;
+                sentWord.current = undefined;
               }}
               onLoadEnd={() => {
                 webViewReady.current = true;

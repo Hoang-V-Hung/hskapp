@@ -48,6 +48,7 @@ export const QuestionGridModal: React.FC<QuestionGridModalProps> = ({
   closeOnSelect = true,
 }) => {
   const { colors } = useTheme();
+  if (!visible) return;
   const handleItemPress = (item: QuestionGridItem, index: number) => {
     if (closeOnSelect) {
       onClose();

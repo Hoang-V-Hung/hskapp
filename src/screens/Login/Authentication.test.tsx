@@ -7,9 +7,16 @@ import {
 import { createMMKV } from 'react-native-mmkv';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { Paths } from '@/navigation/paths';
+import { getInitialRoute, Paths } from '@/navigation/paths';
 import type { RootScreenProps } from '@/navigation/types';
 import { ThemeProvider } from '@/theme';
+
+import {
+  authStorage,
+  clearAuthSession,
+  saveAuthSession,
+  setCompletedSurvey,
+} from '@/services/storage';
 
 import ForgotPassword from '../ForgotPassword/ForgotPassword';
 import ResetPassword from '../ForgotPassword/ResetPassword';
@@ -39,10 +46,6 @@ jest.mock('@/services/auth/google', () => ({
   pendingApprovalMessage: jest.fn(),
   requestGoogleIdToken: () => mockGoogle(),
 }));
-jest.mock('@/services/storage', () => ({
-  hasCompletedSurvey: () => false,
-  subscribeAuthSession: jest.fn(),
-}));
 
 function showAuth(login: boolean) {
   render(
@@ -64,8 +67,27 @@ function showAuth(login: boolean) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  authStorage.clearAll();
   mockLogin.mockResolvedValue({ user: { id: 1 } });
   mockGoogle.mockResolvedValue('google-token');
+});
+
+test('opens login directly for a guest, an incomplete session or a signed-out user', () => {
+  expect(getInitialRoute()).toBe(Paths.Login);
+  saveAuthSession({ token: 'missing-profile' });
+  expect(getInitialRoute()).toBe(Paths.Login);
+  saveAuthSession({ token: 'active', user: { id: 1 } });
+  clearAuthSession();
+  expect(getInitialRoute()).toBe(Paths.Login);
+});
+
+test('resumes the signed-in account at its survey or home screen', () => {
+  saveAuthSession({ token: 'active', user: { id: 1 } });
+  expect(getInitialRoute()).toBe(Paths.Survey);
+  setCompletedSurvey(1);
+  expect(getInitialRoute()).toBe(Paths.MainTabs);
+  saveAuthSession({ token: 'another-account', user: { id: 2 } });
+  expect(getInitialRoute()).toBe(Paths.Survey);
 });
 
 test('login keeps validation, password visibility, and both navigation links', () => {

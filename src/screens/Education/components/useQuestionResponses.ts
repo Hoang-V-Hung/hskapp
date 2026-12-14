@@ -20,6 +20,7 @@ export function useQuestionResponses(
     (questionId: string, optionId: string) => {
       if (isReviewMode) return;
       setAnswers((previous) => {
+        if (previous[questionId] === optionId) return previous;
         if (optionId.trim()) return { ...previous, [questionId]: optionId };
         const { [questionId]: removed, ...remaining } = previous;
         return removed ? remaining : previous;

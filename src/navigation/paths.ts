@@ -1,7 +1,11 @@
+import {
+  getUser,
+  hasCompletedSurvey,
+  isAuthenticated,
+} from '@/services/storage';
+
 export const enum Paths {
   Example = 'example',
-  Startup = 'startup',
-  Onboarding = 'onboarding',
   Login = 'login',
   Register = 'register',
   Home = 'home',
@@ -13,4 +17,14 @@ export const enum Paths {
   Survey = 'survey',
   ForgotPassword = 'forgotPassword',
   ResetPassword = 'resetPassword',
+}
+
+export function getSignedInRoute(userId: number | string) {
+  return hasCompletedSurvey(userId) ? Paths.MainTabs : Paths.Survey;
+}
+
+export function getInitialRoute() {
+  if (!isAuthenticated()) return Paths.Login;
+  const user = getUser<{ id: number | string }>();
+  return user?.id == undefined ? Paths.Login : getSignedInRoute(user.id);
 }

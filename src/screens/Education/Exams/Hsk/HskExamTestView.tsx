@@ -133,17 +133,18 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
   const { answers, bookmarks, handleSelectOption, handleToggleBookmark, restoreResponses } =
     useQuestionResponses(reviewAnswers, isReviewMode);
   const draftKey = `exam:${examId}`;
-  const deadline = React.useRef(readLearningDraft(draftKey).deadline || Date.now() + durationMin * 60000).current;
+  const [deadline, setDeadline] = useState(0);
   const submitted = React.useRef(false);
   const [fullExam, setFullExam] = useState<HskExam | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const onBackRef = React.useRef(onBack);
-  onBackRef.current = onBack;
+  useEffect(() => { onBackRef.current = onBack; }, [onBack]);
 
   const examLevel = fullExam?.level || 1;
 
   useEffect(() => {
     let cancelled = false;
+    const startedAt = Date.now();
     const fetchExam = async () => {
       try {
         setIsLoading(true);
@@ -163,6 +164,7 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
         const hasGradedReview = reviewQuestions?.length && reviewQuestions.every(question => question.requiresManualReview || hasExamAnswerKey(question));
         setFullExam(isReviewMode && hasGradedReview ? { ...examApp, questions: reviewQuestions } : examApp);
         const draft = isReviewMode ? {} : readLearningDraft(draftKey);
+        if (!isReviewMode) setDeadline(draft.deadline || startedAt + durationMin * 60000);
         restoreResponses({ ...draft, answers: reviewAnswers ?? draft.answers });
       } catch (err) {
         if (!cancelled) { setFullExam(null); AppAlert.error('Không thể tải đề thi', err instanceof ExamResponseMismatchError || err instanceof OfflineUnavailableError ? err.message : 'Vui lòng kiểm tra kết nối.', [{ text: 'OK', onPress: () => onBackRef.current() }]); }
@@ -172,28 +174,27 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
     };
     fetchExam();
     return () => { cancelled = true; };
-  }, [draftKey, examId, isReviewMode, reviewQuestions, reviewAnswers, restoreResponses]);
+  }, [draftKey, durationMin, examId, isReviewMode, reviewQuestions, reviewAnswers, restoreResponses]);
 
   const studyTimer = useStudyTimer(!isLoading && !isReviewMode && (fullExam?.questions?.length ?? 0) > 0, 'hsk_exam');
   const questions = useMemo(() => fullExam?.questions || [], [fullExam]);
   const questionRows = useMemo(() => buildSharedAudioRows(questions, question => question.type === 'LISTENING'), [questions]);
   const stickyHeaders = useMemo(() => audioStickyHeaderIndices(questionRows, 1), [questionRows]);
-  const { listRef: flatListRef, scrollToQuestion, rememberHeaderHeight, onScrollToIndexFailed } = useAudioListScroll(questionRows);
+  const {
+    captureCurrentQuestion,
+    currentQuestionId,
+    listRef: flatListRef,
+    onScrollToIndexFailed,
+    onViewableItemsChanged,
+    rememberHeaderHeight,
+    scrollToQuestion,
+    viewabilityConfig,
+  } = useAudioListScroll(questionRows);
 
   
   useLearningDraft(draftKey, !isLoading && !isReviewMode && questions.length > 0, { answers, bookmarks, deadline });
   const { closeDialog, gridDialog, openGrid, openSubmit, submitDialog } =
     usePracticeDialogs();
-  const [currentQuestionId, setCurrentQuestionId] = useState<string | null>(null);
-  
-
-  const onViewableItemsChanged = React.useRef(({ viewableItems }: any) => {
-    if (viewableItems.length > 0) {
-      const firstQuestion = viewableItems.find((item: any) => item.item.kind === 'question');
-      if (firstQuestion) setCurrentQuestionId(firstQuestion.item.question.id);
-    }
-  }).current;
-  const viewabilityConfig = React.useRef({ itemVisiblePercentThreshold: 50 }).current;
 
   const handleConfirmSubmit = () => {
     closeDialog();
@@ -252,6 +253,7 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
   const remainingCount = totalCount - answeredCount;
 
   const gridSections = useMemo((): QuestionGridSection[] => {
+    if (!gridDialog.visible) return [];
     const mapQuestion = (q: typeof questions[0]) => {
       const isAnswered = hasExamAnswer(answers[q.id]);
       const isBookmarked = !!bookmarks[q.id];
@@ -288,7 +290,7 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
         items: questions.filter(q => q.type === 'WRITING').map(mapQuestion),
       },
     ].filter(section => section.items.length > 0);
-  }, [questions, answers, bookmarks, currentQuestionId, isReviewMode]);
+  }, [gridDialog.visible, questions, answers, bookmarks, currentQuestionId, isReviewMode]);
 
   const handleExit = usePracticeExit(onBack, !isLoading && questions.length > 0 && !isReviewMode, 'exam');
 
@@ -348,6 +350,7 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
           onBack={handleExit}
           onOpenGrid={() => {
             Keyboard.dismiss();
+            captureCurrentQuestion();
             openGrid();
           }}
           onSubmit={isReviewMode ? onBack : openSubmit}

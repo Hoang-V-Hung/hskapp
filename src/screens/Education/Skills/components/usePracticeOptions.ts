@@ -58,18 +58,19 @@ export function usePracticeOptions(skill: SkillType, hskLevel: number) {
   const [selected, setSelected] = useState<PracticeOption>();
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     const load = async () => {
       try {
-        const items = await loadOptions(skill, hskLevel);
-        if (cancelled) return;
+        const items = await loadOptions(skill, hskLevel, signal);
+        if (signal.aborted) return;
         // Select the first API item before grouping speaking lessons for display.
         setSelected(items[0]);
         if (skill === 'NOI')
           items.sort((a, b) => (a.groupOrder ?? 0) - (b.groupOrder ?? 0));
         setOptions(items);
       } catch (error) {
-        if (cancelled) return;
+        if (signal.aborted) return;
         if (skill === 'VIET') {
           AppAlert.error(
             'Không thể tải chủ đề',
@@ -82,7 +83,7 @@ export function usePracticeOptions(skill: SkillType, hskLevel: number) {
     };
     void load();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [skill, hskLevel]);
 
@@ -92,10 +93,11 @@ export function usePracticeOptions(skill: SkillType, hskLevel: number) {
 async function loadOptions(
   appSkill: SkillType,
   hskLevel: number,
+  signal: AbortSignal,
 ): Promise<PracticeOption[]> {
   const skill = toBackendSkill(appSkill);
   if (skill === 'WRITING') {
-    const topics = await vocabularyApi.getTopicsForWriting(hskLevel);
+    const topics = await vocabularyApi.getTopicsForWriting(hskLevel, signal);
     return topics.map(({ id, title, wordCount }) => ({
       description: `${wordCount} từ luyện viết`,
       label: title,
@@ -105,7 +107,11 @@ async function loadOptions(
   }
 
   if (skill === 'SPEAKING') {
-    const topics = await educationApi.getTopicsForSkill(skill, hskLevel);
+    const topics = await educationApi.getTopicsForSkill(
+      skill,
+      hskLevel,
+      signal,
+    );
     return topics
       .filter((topic) => topic.hskLevel === hskLevel)
       .map((topic) => ({
@@ -117,7 +123,11 @@ async function loadOptions(
       }));
   }
 
-  const sets = await educationApi.getPracticeSetSummaries(skill, hskLevel);
+  const sets = await educationApi.getPracticeSetSummaries(
+    skill,
+    hskLevel,
+    signal,
+  );
   return sets
     .filter((set) => set.hskLevel === hskLevel && set.skill === skill)
     .map((set) => ({

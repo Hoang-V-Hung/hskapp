@@ -1,26 +1,46 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { FlatList } from 'react-native';
 import type { FlatListProps } from 'react-native';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FlatList } from 'react-native';
+
 import { ms } from '@/theme';
 
+const viewabilityConfig = { itemVisiblePercentThreshold: 50 };
+
 // Grid jumps account for the pinned player so it does not cover the target question.
-export function useAudioListScroll<T>(rows: readonly T[]) {
+export function useAudioListScroll<
+  T extends { kind: string; question?: { id: string } },
+>(rows: readonly T[]) {
   const listRef = useRef<FlatList<T>>(null);
+  // Scrolling only moves a pointer. Highlight the question when opening the grid.
+  const visibleId = useRef<string | undefined>(undefined);
+  const [currentQuestionId, setCurrentQuestionId] = useState<string>();
+  const onViewableItemsChanged = useCallback<
+    NonNullable<FlatListProps<T>['onViewableItemsChanged']>
+  >(({ viewableItems }) => {
+    const row = viewableItems.find(
+      ({ item }) => item.kind === 'question',
+    )?.item;
+    if (row?.question) visibleId.current = row.question.id;
+  }, []);
+  const captureCurrentQuestion = useCallback(() => {
+    setCurrentQuestionId(visibleId.current);
+  }, []);
   const heights = useRef(new Map<string, number>());
-  const pending = useRef<{ index: number; headerId?: string } | null>(null);
+  const pending = useRef<{ headerId?: string; index: number } | null>(null);
   const retries = useRef(0);
-  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryTimer = useRef<null | ReturnType<typeof setTimeout>>(null);
   const rememberHeaderHeight = useCallback((id: string, height: number) => {
     heights.current.set(id, height);
   }, []);
   const jump = useCallback((animated: boolean) => {
     if (!pending.current) return;
-    const { index, headerId } = pending.current;
+    const { headerId, index } = pending.current;
     listRef.current?.scrollToIndex({
-      index,
       animated,
-      viewPosition: 0,
+      index,
       viewOffset: headerId ? (heights.current.get(headerId) ?? ms(104)) : 0,
+      viewPosition: 0,
     });
   }, []);
   const scrollToQuestion = useCallback(
@@ -28,7 +48,7 @@ export function useAudioListScroll<T>(rows: readonly T[]) {
       if (index < 0) return;
       if (retryTimer.current) clearTimeout(retryTimer.current);
       retries.current = 0;
-      pending.current = { index, headerId };
+      pending.current = { headerId, index };
       jump(true);
     },
     [jump],
@@ -40,8 +60,8 @@ export function useAudioListScroll<T>(rows: readonly T[]) {
       if (!pending.current || retries.current >= 3) return;
       retries.current++;
       listRef.current?.scrollToOffset({
-        offset: Math.max(0, info.averageItemLength * info.index),
         animated: false,
+        offset: Math.max(0, info.averageItemLength * info.index),
       });
       if (retryTimer.current) clearTimeout(retryTimer.current);
       retryTimer.current = setTimeout(() => jump(false), 250);
@@ -57,9 +77,13 @@ export function useAudioListScroll<T>(rows: readonly T[]) {
     };
   }, [rows]);
   return {
+    captureCurrentQuestion,
+    currentQuestionId,
     listRef,
-    scrollToQuestion,
-    rememberHeaderHeight,
     onScrollToIndexFailed,
+    onViewableItemsChanged,
+    rememberHeaderHeight,
+    scrollToQuestion,
+    viewabilityConfig,
   };
 }

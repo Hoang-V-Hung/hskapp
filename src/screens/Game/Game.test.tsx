@@ -390,3 +390,26 @@ test('rematches from the results and allows cancelling a new search', async () =
   fireEvent.press(screen.getByText('Dừng tìm kiếm'));
   expect(screen.getByText('Lịch sử thi đấu')).toBeTruthy();
 });
+
+test('uses the server clock offset and stops accepting answers at the exact turn deadline', () => {
+  jest.useFakeTimers();
+  try {
+    const match = room();
+    const clockOffsetMs = 750;
+    mockState = { clockOffsetMs, match, phase: 'playing', room: match };
+    showGame();
+    fireEvent.press(screen.getByText('Bắt đầu tìm người'));
+    act(() => {
+      jest.advanceTimersByTime(turnTimeMs - clockOffsetMs - 1);
+    });
+    expect(screen.getByText('Trà')).toBeEnabled();
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+    fireEvent.press(screen.getByText('Trà'));
+    expect(mockAnswer).not.toHaveBeenCalled();
+  } finally {
+    screen.unmount();
+    jest.useRealTimers();
+  }
+});

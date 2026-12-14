@@ -1,6 +1,3 @@
-import { createMMKV } from 'react-native-mmkv';
-import { API_BASE_URL } from '../config';
-import { getUser, isAuthenticated, subscribeAuthSession } from '../storage';
 import type {
   BackendPracticeSet,
   BackendQuestion,
@@ -9,35 +6,40 @@ import type {
 import type { BackendExam } from '../exams/types';
 import type { Vocabulary } from '../vocabulary/types';
 
+import { createMMKV } from 'react-native-mmkv';
+
+import { API_BASE_URL } from '../config';
+import { getUser, isAuthenticated, subscribeAuthSession } from '../storage';
+
 const disk = createMMKV({ id: 'offline-learning-v1' });
+export type LocalResult = {
+  createdAt: string;
+  id: string;
+  result: Record<string, unknown>;
+  sync: 'error' | 'local' | 'pending' | 'saved';
+  title: string;
+};
 export interface OfflinePack {
-  version: 1;
-  level: number;
+  bytes: number;
   directory: string;
   downloadedAt: string;
-  bytes: number;
-  topics: BackendTopicSummary[];
-  sets: BackendPracticeSet[];
-  words: Vocabulary[];
   exams: BackendExam[];
-  questions: BackendQuestion[];
+  level: number;
   media: Record<string, string>;
+  questions: BackendQuestion[];
+  sets: BackendPracticeSet[];
+  topics: BackendTopicSummary[];
+  version: 1;
+  words: Vocabulary[];
 }
 export type PendingEvent = {
-  id: string;
-  route: 'analytics/vocabulary-progress' | 'learning-scores/submit';
+  blocked?: boolean;
   body: Record<string, unknown>;
   error?: string;
-  blocked?: boolean;
-};
-export type LocalResult = {
   id: string;
-  title: string;
-  createdAt: string;
-  result: Record<string, unknown>;
-  sync: 'local' | 'pending' | 'saved' | 'error';
+  route: 'analytics/vocabulary-progress' | 'learning-scores/submit';
 };
-export const accountScope = (): string | null => {
+export const accountScope = (): null | string => {
   const id = getUser<{ id: number }>()?.id;
   return isAuthenticated() && id ? `${API_BASE_URL}|${id}` : null;
 };
@@ -45,8 +47,9 @@ let revision = 0;
 export type ConnectionStatus = 'offline' | 'online' | 'unreachable';
 let connectionStatus: ConnectionStatus = 'online';
 let responseVersion = 0;
-let cachedScope: string | null = null;
+let cachedScope: null | string = null;
 let cachedPacks: OfflinePack[] | undefined;
+let mediaIndex: { scope: string; urls: Map<string, string> } | undefined;
 const listeners = new Set<() => void>();
 const backendFailureListeners = new Set<() => void>();
 export const notifyOffline = () => {
@@ -63,6 +66,7 @@ export const offlineRevision = () => revision;
 subscribeAuthSession(() => {
   cachedPacks = undefined;
   cachedScope = null;
+  mediaIndex = undefined;
   notifyOffline();
 });
 export const readOffline = <T>(
@@ -78,6 +82,19 @@ export const readOffline = <T>(
     return fallback;
   }
 };
+function onStorageChange(key: string) {
+  if (key.startsWith('pack:') || key === 'levels') cachedPacks = undefined;
+  if (key === 'media-v2') mediaIndex = undefined;
+  // Drafts and cached HTTP bodies do not change connectivity or pending results.
+  if (
+    key.startsWith('draft:') ||
+    key.startsWith('cache:') ||
+    key.startsWith('response:')
+  )
+    return;
+  notifyOffline();
+}
+
 export const writeOffline = (
   key: string,
   value: unknown,
@@ -86,20 +103,18 @@ export const writeOffline = (
   if (!scope)
     throw new Error('Hãy đăng nhập trước khi lưu dữ liệu ngoại tuyến.');
   disk.set(`${scope}:${key}`, JSON.stringify(value));
-  if (key.startsWith('pack:') || key === 'levels') cachedPacks = undefined;
-  notifyOffline();
+  onStorageChange(key);
 };
 export const removeOffline = (key: string, scope = accountScope()) => {
-  if (scope) disk.remove(`${scope}:${key}`);
-  cachedPacks = undefined;
-  notifyOffline();
+  if (!scope) return;
+  disk.remove(`${scope}:${key}`);
+  onStorageChange(key);
 };
-export const getPacks = (): OfflinePack[] => {
-  const scope = accountScope();
+export const getPacks = (scope = accountScope()): OfflinePack[] => {
   if (cachedScope === scope && cachedPacks) return cachedPacks;
   cachedScope = scope;
-  cachedPacks = readOffline<number[]>('levels', []).flatMap((level) => {
-    const pack = readOffline<OfflinePack | null>(`pack:${level}`, null);
+  cachedPacks = readOffline<number[]>('levels', [], scope).flatMap((level) => {
+    const pack = readOffline<null | OfflinePack>(`pack:${level}`, null, scope);
     return pack?.version === 1 &&
       Array.isArray(pack.sets) &&
       Array.isArray(pack.words)
@@ -132,10 +147,22 @@ export const subscribeBackendFailure = (listener: () => void) => {
   };
 };
 export const localMedia = (url: string): string | undefined => {
-  for (const pack of getPacks()) if (pack.media[url]) return pack.media[url];
-  return readOffline<Array<{ url: string; uri: string }>>('media-v2', []).find(
-    (item) => item.url === url,
-  )?.uri;
+  const scope = accountScope();
+  if (!scope) return;
+  for (const pack of getPacks(scope))
+    if (pack.media[url]) return pack.media[url];
+  if (mediaIndex?.scope !== scope) {
+    const media = readOffline<Array<{ uri: string; url: string }>>(
+      'media-v2',
+      [],
+      scope,
+    );
+    mediaIndex = {
+      scope,
+      urls: new Map(media.map(({ uri, url }) => [url, uri])),
+    };
+  }
+  return mediaIndex.urls.get(url);
 };
 export const getPendingEvents = () => readOffline<PendingEvent[]>('outbox', []);
 export const newEventId = () =>

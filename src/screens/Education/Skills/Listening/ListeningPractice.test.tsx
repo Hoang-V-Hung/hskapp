@@ -1,18 +1,51 @@
 import type { ListeningSubmission } from './ListeningPracticeResultView';
 
 import {
+  act,
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
-import { Modal } from 'react-native';
+import { Modal, Text } from 'react-native';
 import { createMMKV } from 'react-native-mmkv';
 
 import { ThemeProvider } from '@/theme';
 
 import { ListeningPracticeResultView } from './ListeningPracticeResultView';
 import { ListeningPracticeView } from './ListeningPracticeView';
+
+const mockInject = jest.fn<undefined, [string]>();
+const mockPlayer = jest.fn<
+  undefined,
+  [
+    {
+      onLoadEnd: () => void;
+      onMessage: (event: { nativeEvent: { data: string } }) => void;
+    },
+  ]
+>();
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual<typeof import('@react-navigation/native')>(
+    '@react-navigation/native',
+  ),
+  useFocusEffect(effect: React.EffectCallback) {
+    jest
+      .requireActual<typeof import('react')>('react')
+      .useEffect(effect, [effect]);
+  },
+}));
+jest.mock('react-native-webview', () => ({
+  WebView(
+    props: { ref: React.Ref<unknown> } & Parameters<typeof mockPlayer>[0],
+  ) {
+    const { useImperativeHandle } =
+      jest.requireActual<typeof import('react')>('react');
+    useImperativeHandle(props.ref, () => ({ injectJavaScript: mockInject }));
+    mockPlayer(props);
+  },
+}));
 
 const mockSeconds = 56;
 const mockOpenSet = jest.fn<Promise<unknown>, [number]>();
@@ -260,4 +293,55 @@ test('reviews a fully graded lesson without treating completion as a score', asy
   expect(screen.getByText('1/1 mục đã làm')).toBeTruthy();
   expect(screen.getByText('Đúng 0/1 câu trắc nghiệm · 0%')).toBeTruthy();
   expect(screen.queryByText(/không chấm tự động/)).toBeNull();
+});
+
+test('loads the audio player on demand and updates only the active track', () => {
+  mockPlayer.mockClear();
+  mockInject.mockClear();
+  const { AudioProvider, useAudioPlayback } = jest.requireActual<
+    typeof import('@/services/audio/AudioProvider')
+  >('@/services/audio/AudioProvider');
+  const renders = jest.fn();
+  function Track({ url }: { readonly url: string }) {
+    const { position, toggle } = useAudioPlayback(url);
+    renders(url);
+    return <Text onPress={toggle}>{`${url} ${position}`}</Text>;
+  }
+
+  render(
+    <AudioProvider>
+      <Track url="one" />
+      <Track url="two" />
+    </AudioProvider>,
+  );
+  expect(mockPlayer).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText('one 0'));
+  const [player] = mockPlayer.mock.calls[0];
+  act(() => {
+    player.onLoadEnd();
+  });
+  const script = mockInject.mock.calls[0][0];
+  const command = JSON.parse(
+    script.slice(script.indexOf('(') + 1, script.indexOf(');')),
+  ) as { ownerId: string; url: string };
+  expect(command.url).toBe('one');
+  const notify = () => {
+    player.onMessage({
+      nativeEvent: {
+        data: JSON.stringify({
+          ...command,
+          duration: 12,
+          playing: true,
+          position: 5,
+        }),
+      },
+    });
+  };
+  renders.mockClear();
+  act(notify);
+  expect(screen.getByText('one 5')).toBeTruthy();
+  expect(renders).not.toHaveBeenCalledWith('two');
+  fireEvent.press(screen.getByText('two 0'));
+  act(notify);
+  expect(screen.getByText('one 0')).toBeTruthy();
 });

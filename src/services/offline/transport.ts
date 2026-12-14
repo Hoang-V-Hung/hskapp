@@ -1,4 +1,3 @@
-import { API_BASE_URL } from '../config';
 import type {
   BackendPracticeSet,
   BackendQuestion,
@@ -6,11 +5,14 @@ import type {
 } from '../education/types';
 import type { BackendExam } from '../exams/types';
 import type { Vocabulary } from '../vocabulary/types';
+
+import { API_BASE_URL } from '../config';
 import { getAuthSessionVersion, getUser } from '../storage';
 import {
-  cacheResponse,
   cachedLessons,
   cachedResponses,
+  cacheResponse,
+  hasCachedContent,
   OfflineUnavailableError,
   readCachedResponse,
 } from './cache';
@@ -25,6 +27,7 @@ import {
 
 export { OfflineUnavailableError } from './cache';
 
+const apiPath = new URL(API_BASE_URL).pathname;
 const normalize = (value: string) =>
   value
     .normalize('NFD')
@@ -34,23 +37,27 @@ const unique = <T extends { id: number | string }>(items: T[]) => [
   ...new Map(items.map((item) => [item.id, item])).values(),
 ];
 export const offlineContent = (url: URL): unknown => {
-  const route = url.pathname
-    .slice(new URL(API_BASE_URL).pathname.length)
-    .replace(/^\//, '');
+  const route = url.pathname.slice(apiPath.length).replace(/^\//, '');
   const params = url.searchParams;
   const level = params.get('hskLevel');
+  const levelNumber = Number(level);
+  const topic = params.get('topic');
+  const skill = params.get('skill');
+  const search = normalize(params.get('search') ?? '');
+  const id = Number(route.split('/')[1]);
   const packs = getPacks().filter(
-    (pack) => !level || pack.level === Number(level),
+    (pack) => !level || pack.level === levelNumber,
   );
-  const recent = cachedResponses();
-  const opened = cachedLessons();
-  if (!packs.length && !recent.length && !opened.length) return undefined;
+  if (!packs.length && !hasCachedContent()) return undefined;
+
   const entities = <T>(name: string): T[] => {
-    const path = new URL(API_BASE_URL).pathname + '/' + name;
-    const entries = recent.filter((entry) => {
-      const pathname = entry.key.slice('response:'.length).split('?')[0];
+    const path = apiPath + '/' + name;
+    const entries = cachedResponses((key) => {
+      const pathname = key.slice('response:'.length).split('?')[0];
       return (
-        pathname === path || new RegExp('^' + path + '/\\d+$').test(pathname)
+        pathname === path ||
+        (pathname.startsWith(path + '/') &&
+          /^\d+$/.test(pathname.slice(path.length + 1)))
       );
     });
     return entries.flatMap((entry) => {
@@ -65,100 +72,114 @@ export const offlineContent = (url: URL): unknown => {
     });
   };
   const filter = <
-    T extends { hskLevel?: number; topic?: string | null; skill?: string },
+    T extends { hskLevel?: number; skill?: string; topic?: null | string },
   >(
     items: T[],
   ) =>
     items.filter(
       (item) =>
-        (!level || item.hskLevel === Number(level)) &&
-        (!params.get('topic') || item.topic === params.get('topic')) &&
-        (!params.get('skill') || item.skill === params.get('skill')) &&
-        (!params.get('search') ||
-          normalize(JSON.stringify(item)).includes(
-            normalize(params.get('search')!),
-          )),
+        (!level || item.hskLevel === levelNumber) &&
+        (!topic || item.topic === topic) &&
+        (!skill || item.skill === skill) &&
+        (!search || normalize(JSON.stringify(item)).includes(search)),
     );
   const paginate = (items: unknown[]) => {
     const page = Math.max(1, Number(params.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(params.get('limit')) || 10));
     return {
       data: items.slice((page - 1) * limit, page * limit),
-      page,
+      hasNextPage: page * limit < items.length,
       limit,
+      page,
       total: items.length,
       totalPages: Math.ceil(items.length / limit),
-      hasNextPage: page * limit < items.length,
     };
   };
-  const sets = unique(
-    [
-      ...packs.flatMap((pack) => pack.sets),
-      ...entities<BackendPracticeSet>('practice-sets'),
-      ...opened.flatMap((entry) =>
-        entry.key.startsWith('set:') || entry.key.startsWith('practice-topic:')
-          ? (entry.body as BackendPracticeSet | BackendPracticeSet[])
-          : [],
-      ),
-    ].sort(
-      (a, b) =>
-        Number(!!a.practiceSetQuestions?.length) -
-        Number(!!b.practiceSetQuestions?.length),
-    ),
-  );
-  const words = unique([
-    ...packs.flatMap((pack) => pack.words),
-    ...entities<Vocabulary>('vocabulary'),
-    ...opened.flatMap((entry) =>
-      entry.key.startsWith('vocabulary-topic:') ? (entry.body as Vocabulary[]) : [],
-    ),
-  ]);
-  const exams = unique(
-    [
-      ...packs.flatMap((pack) => pack.exams),
-      ...entities<BackendExam>('exams'),
-      ...opened.flatMap((entry) =>
-        entry.key.startsWith('exam:') ? [entry.body as BackendExam] : [],
-      ),
-    ].sort(
-      (a, b) => Number(!!a.sections?.length) - Number(!!b.sections?.length),
-    ),
-  );
-  if (route === 'practice-sets/topics')
+  if (route === 'practice-sets/topics') {
     return unique([
       ...packs.flatMap((pack) => pack.topics),
       ...entities<BackendTopicSummary>('practice-sets/topics'),
-    ]).filter((topic) => !level || topic.hskLevel === Number(level));
-  if (route === 'practice-sets/summary') {
-    const selected = filter(sets);
-    return {
-      totalSets: selected.length,
-      totalQuestions: selected.reduce(
-        (sum, set) => sum + (set.practiceSetQuestions?.length || 0),
-        0,
-      ),
-    };
+    ]).filter((topic) => !level || topic.hskLevel === levelNumber);
   }
-  if (route === 'practice-sets') return paginate(filter(sets));
-  if (/^practice-sets\/\d+$/.test(route))
-    return sets.find((set) => set.id === Number(route.split('/')[1]));
-  if (route === 'vocabulary') return paginate(filter(words));
-  if (route === 'vocabulary/topic-counts')
-    return Object.fromEntries(
-      [...new Set(words.map((word) => word.topic).filter(Boolean))].map(
-        (topic) => [topic, words.filter((word) => word.topic === topic).length],
+  if (
+    route === 'practice-sets' ||
+    route === 'practice-sets/summary' ||
+    /^practice-sets\/\d+$/.test(route)
+  ) {
+    const sets = unique(
+      [
+        ...packs.flatMap((pack) => pack.sets),
+        ...entities<BackendPracticeSet>('practice-sets'),
+        ...cachedLessons(
+          (key) => key.startsWith('set:') || key.startsWith('practice-topic:'),
+        ).flatMap(
+          (entry) => entry.body as BackendPracticeSet | BackendPracticeSet[],
+        ),
+      ].sort(
+        (a, b) =>
+          Number(!!a.practiceSetQuestions?.length) -
+          Number(!!b.practiceSetQuestions?.length),
       ),
     );
-  if (/^vocabulary\/\d+$/.test(route))
-    return words.find((word) => word.id === Number(route.split('/')[1]));
-  if (route === 'exams') return paginate(filter(exams));
-  if (/^exams\/\d+$/.test(route))
-    return exams.find((exam) => exam.id === Number(route.split('/')[1]));
+    if (route === 'practice-sets/summary') {
+      const selected = filter(sets);
+      return {
+        totalQuestions: selected.reduce(
+          (sum, set) => sum + (set.practiceSetQuestions?.length || 0),
+          0,
+        ),
+        totalSets: selected.length,
+      };
+    }
+    if (route === 'practice-sets') return paginate(filter(sets));
+    return sets.find((set) => set.id === id);
+  }
+  if (
+    route === 'vocabulary' ||
+    route === 'vocabulary/topic-counts' ||
+    /^vocabulary\/\d+$/.test(route)
+  ) {
+    const words = unique([
+      ...packs.flatMap((pack) => pack.words),
+      ...entities<Vocabulary>('vocabulary'),
+      ...cachedLessons((key) => key.startsWith('vocabulary-topic:')).flatMap(
+        (entry) => entry.body as Vocabulary[],
+      ),
+    ]);
+    if (route === 'vocabulary') return paginate(filter(words));
+    if (route === 'vocabulary/topic-counts') {
+      const counts = new Map<string, number>();
+      for (const { topic } of words) {
+        if (topic) counts.set(topic, (counts.get(topic) ?? 0) + 1);
+      }
+      return Object.fromEntries(counts);
+    }
+    return words.find((word) => word.id === id);
+  }
+  if (route === 'exams' || /^exams\/\d+$/.test(route)) {
+    const exams = unique(
+      [
+        ...packs.flatMap((pack) => pack.exams),
+        ...entities<BackendExam>('exams'),
+        ...cachedLessons((key) => key.startsWith('exam:')).map(
+          (entry) => entry.body as BackendExam,
+        ),
+      ].sort(
+        (a, b) => Number(!!a.sections?.length) - Number(!!b.sections?.length),
+      ),
+    );
+    if (route === 'exams') return paginate(filter(exams));
+    return exams.find((exam) => exam.id === id);
+  }
   if (route === 'questions')
-    return paginate(filter(unique([
-      ...packs.flatMap((pack) => pack.questions),
-      ...entities<BackendQuestion>('questions'),
-    ])));
+    return paginate(
+      filter(
+        unique([
+          ...packs.flatMap((pack) => pack.questions),
+          ...entities<BackendQuestion>('questions'),
+        ]),
+      ),
+    );
   return undefined;
 };
 const cacheable = (route: string) =>
@@ -167,8 +188,8 @@ const cacheable = (route: string) =>
   );
 const response = (body: unknown) =>
   new Response(JSON.stringify(body), {
-    status: 200,
     headers: { 'Content-Type': 'application/json', 'X-HSK-Offline': '1' },
+    status: 200,
   });
 const cacheKey = (url: URL) => {
   const pairs = [...url.searchParams.entries()].sort(([a], [b]) =>
@@ -185,9 +206,9 @@ export const offlineFetch: typeof fetch = async (input, init) => {
   const version = getAuthSessionVersion();
   const route = url.pathname.slice(api.pathname.length).replace(/^\//, '');
   const backendRequest =
-    url.origin === api.origin &&
-    url.pathname.startsWith(api.pathname + '/');
-  const allowed = request.method === 'GET' && backendRequest && cacheable(route);
+    url.origin === api.origin && url.pathname.startsWith(api.pathname + '/');
+  const allowed =
+    request.method === 'GET' && backendRequest && cacheable(route);
   const sameSession = () =>
     scope === accountScope() && version === getAuthSessionVersion();
   const cached = () => {
@@ -250,8 +271,7 @@ export const offlineFetch: typeof fetch = async (input, init) => {
     }
     throw error;
   }
-  if (scope && !sameSession())
-    throw new Error('Phiên đăng nhập đã thay đổi.');
+  if (scope && !sameSession()) throw new Error('Phiên đăng nhập đã thay đổi.');
   if (result.headers.get('X-HSK-Offline') === '1') return result;
   if (backendRequest && result.status < 500) recordBackendResponse();
   if (allowed && result.status >= 500) {

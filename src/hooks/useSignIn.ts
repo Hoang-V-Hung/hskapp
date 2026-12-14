@@ -2,7 +2,7 @@ import type { FormErrors } from '@/services/auth/formErrors';
 
 import { useEffect, useRef, useState } from 'react';
 
-import { Paths } from '@/navigation/paths';
+import { getSignedInRoute } from '@/navigation/paths';
 import type { RootScreenProps } from '@/navigation/types';
 
 import { useLogin } from '@/services/auth';
@@ -13,7 +13,6 @@ import {
   requestGoogleIdToken,
 } from '@/services/auth/google';
 import { AppAlert } from '@/services/feedback/appAlert';
-import { hasCompletedSurvey } from '@/services/storage';
 
 export function useSignIn(
   navigation: Pick<RootScreenProps['navigation'], 'reset'>,
@@ -55,9 +54,7 @@ export function useSignIn(
     if (mounted.current)
       navigation.reset({
         index: 0,
-        routes: [
-          { name: hasCompletedSurvey(user.id) ? Paths.MainTabs : Paths.Survey },
-        ],
+        routes: [{ name: getSignedInRoute(user.id) }],
       });
   };
 

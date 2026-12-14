@@ -1,6 +1,7 @@
 import { educationApi } from '../education/api';
 import { instance } from '../instance';
 import { loadLesson } from '../offline/cache';
+import { isOffline } from '../offline/store';
 import { listSearchParameters, loadAllPages } from '../pagination';
 import {
   PaginatedVocabulary,
@@ -10,28 +11,14 @@ import {
 } from './types';
 
 export const vocabularyApi = {
-  getVocabularies: async (
-    params?: VocabularyQueryParams,
-  ): Promise<PaginatedVocabulary> => {
-    const searchParams = listSearchParameters(params, ['topic']);
-
-    return instance
-      .get('vocabulary', {
-        searchParams,
-      })
-      .json<PaginatedVocabulary>();
-  },
-
-  getTopicCounts: async (): Promise<TopicCounts> => {
-    return instance.get('vocabulary/topic-counts').json<TopicCounts>();
-  },
-
   getAllForPractice: async (
     params: Pick<VocabularyQueryParams, 'hskLevel' | 'topic'>,
+    signal?: AbortSignal,
   ): Promise<Vocabulary[]> => {
-    const load = () => loadAllPages((page) =>
-      vocabularyApi.getVocabularies({ ...params, ...page }),
-    );
+    const load = () =>
+      loadAllPages((page) =>
+        vocabularyApi.getVocabularies({ ...params, ...page }, signal),
+      );
     return params.topic
       ? loadLesson(
           `vocabulary-topic:${JSON.stringify([params.hskLevel, params.topic])}`,
@@ -41,32 +28,59 @@ export const vocabularyApi = {
       : load();
   },
 
-  getTopicsForWriting: async (
-    hskLevel: number,
-  ): Promise<Array<{ id: string; title: string; wordCount: number }>> => {
-    const [metadata, words] = await Promise.all([
-      educationApi.getTopics(hskLevel),
-      vocabularyApi.getAllForPractice({ hskLevel }),
-    ]);
-    const counts = new Map<string, number>();
-    words.forEach((word) => {
-      if (word.topic) counts.set(word.topic, (counts.get(word.topic) ?? 0) + 1);
-    });
-    return metadata
-      .filter(
-        (topic) =>
-          /^HSK\d+-L\d+$/i.test(topic.topicKey) ||
-          /^\s*Bài\s*\d+/i.test(topic.titleVi),
-      )
-      .flatMap((topic) => {
-        const wordCount = counts.get(topic.topicKey) ?? 0;
-        return wordCount > 0
-          ? [{ id: topic.topicKey, title: topic.titleVi, wordCount }]
-          : [];
-      });
-  },
-
   getById: async (id: number): Promise<Vocabulary> => {
     return instance.get(`vocabulary/${id}`).json<Vocabulary>();
+  },
+
+  getTopicCounts: async (): Promise<TopicCounts> => {
+    return instance.get('vocabulary/topic-counts').json<TopicCounts>();
+  },
+
+  getTopicsForWriting: async (
+    hskLevel: number,
+    signal?: AbortSignal,
+  ): Promise<Array<{ id: string; title: string; wordCount: number }>> => {
+    const metadata = await educationApi.getTopics(hskLevel, signal);
+    const topics = metadata.filter(
+      (topic) =>
+        topic.hskLevel === hskLevel &&
+        (/^HSK\d+-L\d+$/i.test(topic.topicKey) ||
+          /^\s*Bài\s*\d+/i.test(topic.titleVi)),
+    );
+    if (topics.length === 0) return [];
+    // Offline totals must reflect the words on this device, not the entire catalogue.
+    const countLocally =
+      isOffline() ||
+      topics.some(
+        ({ vocabularyCount }) =>
+          !Number.isSafeInteger(vocabularyCount) || vocabularyCount < 0,
+      );
+    const counts = new Map<string, number>();
+    if (countLocally) {
+      const words = await vocabularyApi.getAllForPractice({ hskLevel }, signal);
+      for (const { topic } of words) {
+        if (topic) counts.set(topic, (counts.get(topic) ?? 0) + 1);
+      }
+    }
+    return topics.flatMap(({ titleVi, topicKey, vocabularyCount }) => {
+      const wordCount = countLocally
+        ? (counts.get(topicKey) ?? 0)
+        : vocabularyCount;
+      return wordCount > 0 ? [{ id: topicKey, title: titleVi, wordCount }] : [];
+    });
+  },
+
+  getVocabularies: async (
+    params?: VocabularyQueryParams,
+    signal?: AbortSignal,
+  ): Promise<PaginatedVocabulary> => {
+    const searchParams = listSearchParameters(params, ['topic']);
+
+    return instance
+      .get('vocabulary', {
+        searchParams,
+        signal,
+      })
+      .json<PaginatedVocabulary>();
   },
 };

@@ -157,7 +157,9 @@ window.setWritingWord = function(payload) {
   characters = payload.characters;
   wordComplete = false;
   lastError = null;
-  Object.keys(payload.data || {}).forEach(function(character) { characterData[character] = payload.data[character]; });
+  Object.keys(payload.data || {}).forEach(function(character) {
+    if (!characterData[character]) characterData[character] = JSON.parse(payload.data[character]);
+  });
   var grid = document.getElementById('writing-grid');
   var columns = characters.length > 1 ? 2 : 1;
   grid.style.gridTemplateColumns = 'repeat(' + columns + ', minmax(0, 1fr))';

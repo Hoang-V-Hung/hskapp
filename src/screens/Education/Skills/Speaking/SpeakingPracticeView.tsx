@@ -313,12 +313,15 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
     setRecordTime(0);
   };
 
-  const gridItems = useMemo(() => questions.map((q, index) => ({
-    id: q.id,
-    index: index + 1,
-    isAnswered: recordings[q.id] !== undefined,
-    isCurrent: index === currentIndex,
-  })), [questions, recordings, currentIndex]);
+  const gridItems = useMemo(() => {
+    if (!gridDialog.visible) return [];
+    return questions.map((q, index) => ({
+      id: q.id,
+      index: index + 1,
+      isAnswered: recordings[q.id] !== undefined,
+      isCurrent: index === currentIndex,
+    }));
+  }, [gridDialog.visible, questions, recordings, currentIndex]);
 
   if (isLoading || !currentQ) {
     return <PracticeStatus loading={isLoading} onBack={onBack} />;

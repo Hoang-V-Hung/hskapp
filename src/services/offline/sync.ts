@@ -1,5 +1,5 @@
 import { instance } from '../instance';
-import { cachedLessons, cachedMedia } from './cache';
+import { cachedMedia, readCachedLesson } from './cache';
 import type { BackendPracticeSet } from '../education/types';
 import { getAuthSessionVersion } from '../storage';
 import {
@@ -15,7 +15,7 @@ import {
   updateLocalResult,
   writeOffline,
 } from './store';
-import type { LocalResult } from './store';
+import type { LocalResult, PendingEvent } from './store';
 import type { VocabularyProgressDto } from '../analytics/types';
 
 const syncing = new Set<string>();
@@ -88,6 +88,8 @@ export const savedResults = (): Record<string, unknown> =>
 export async function syncOfflineEvents(): Promise<void> {
   const scope = accountScope();
   if (!scope || syncing.has(scope) || isOffline()) return;
+  let nextEvent = getPendingEvents().find((item) => !item.blocked);
+  if (!nextEvent) return;
   const version = getAuthSessionVersion();
   syncing.add(scope);
   notifyOffline();
@@ -95,12 +97,12 @@ export async function syncOfflineEvents(): Promise<void> {
     // Only these two existing APIs are replayed: vocabulary upsert and idempotent attempt IDs.
     // Attendance, purchases, PK and non-idempotent time pings never enter this queue.
     while (
+      nextEvent &&
       !isOffline() &&
       accountScope() === scope &&
       version === getAuthSessionVersion()
     ) {
-      const event = getPendingEvents().find((item) => !item.blocked);
-      if (!event) break;
+      const event: PendingEvent = nextEvent;
       try {
         const confirmed = await instance
           .post(event.route, { json: event.body, retry: 0 })
@@ -121,11 +123,9 @@ export async function syncOfflineEvents(): Promise<void> {
             scope,
           );
         }
-        writeOffline(
-          'outbox',
-          getPendingEvents().filter((item) => item.id !== event.id),
-          scope,
-        );
+        const remaining = getPendingEvents().filter((item) => item.id !== event.id);
+        writeOffline('outbox', remaining, scope);
+        nextEvent = remaining.find((item) => !item.blocked);
       } catch (error) {
         if (scope !== accountScope() || version !== getAuthSessionVersion())
           break;
@@ -161,7 +161,7 @@ export async function syncOfflineEvents(): Promise<void> {
   }
 }
 export const practiceContext = (sourceId: number) => {
-  const set = (cachedLessons().find((entry) => entry.key === `set:${sourceId}`)?.body as BackendPracticeSet | undefined)
+  const set = (readCachedLesson(`set:${sourceId}`)?.body as BackendPracticeSet | undefined)
     ?? getPacks().flatMap((pack) => pack.sets).find((item) => item.id === sourceId);
   return {
     kind: 'set' as const,

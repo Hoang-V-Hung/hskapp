@@ -46,21 +46,25 @@ const hasQuestions = (set: BackendPracticeSet) => {
     links.every((link) => link.question && link.question.id === link.questionId);
 };
 
+const detailBatchSize = 4;
+
 export const educationApi = {
   getPracticeSets: async (
     params?: PracticeSetQueryParams,
+    signal?: AbortSignal,
   ): Promise<PaginatedResponse<BackendPracticeSet>> => {
     const searchParams = listSearchParameters(params, ['skill', 'topic']);
 
     return instance
       .get('practice-sets', {
         searchParams,
+        signal,
       })
       .json<PaginatedResponse<BackendPracticeSet>>();
   },
 
-  getPracticeSetById: async (id: number): Promise<BackendPracticeSet> => {
-    return instance.get(`practice-sets/${id}`).json<BackendPracticeSet>();
+  getPracticeSetById: async (id: number, signal?: AbortSignal): Promise<BackendPracticeSet> => {
+    return instance.get(`practice-sets/${id}`, { signal }).json<BackendPracticeSet>();
   },
 
   openPracticeSet: (id: number) =>
@@ -76,29 +80,40 @@ export const educationApi = {
 
   getAllPracticeSets: async (
     params: Pick<PracticeSetQueryParams, 'hskLevel' | 'topic'> & { skill: BackendQuestionSkill },
+    signal?: AbortSignal,
   ): Promise<BackendPracticeSet[]> => {
     const sets = await loadAllPages((page) =>
-      educationApi.getPracticeSets({ ...params, ...page }),
+      educationApi.getPracticeSets({ ...params, ...page }, signal),
     );
 
-    const details = await Promise.all(sets.sort((a, b) => a.id - b.id).map(async (set) => {
+    sets.sort((a, b) => a.id - b.id);
+    const details: BackendPracticeSet[] = [];
+    const loadDetail = async (set: BackendPracticeSet) => {
       if (hasQuestions(set)) return set;
       try {
-        const detail = await educationApi.getPracticeSetById(set.id);
-        return !isOffline() || hasQuestions(detail) ? detail : null;
+        const detail = await educationApi.getPracticeSetById(set.id, signal);
+        return !isOffline() || hasQuestions(detail) ? detail : undefined;
       } catch (error) {
-        if (error instanceof OfflineUnavailableError) return null;
+        if (error instanceof OfflineUnavailableError) return;
         throw error;
       }
-    }));
-    return details.filter((set): set is BackendPracticeSet => set !== null);
+    };
+    // Avoid queuing a request for every lesson on large levels.
+    for (let start = 0; start < sets.length; start += detailBatchSize) {
+      if (signal?.aborted) return [];
+      const batch = sets.slice(start, start + detailBatchSize);
+      const loaded = await Promise.all(batch.map((set) => loadDetail(set)));
+      for (const detail of loaded) if (detail) details.push(detail);
+    }
+    return details;
   },
 
   getPracticeSetSummaries: async (
     skill: BackendQuestionSkill,
     hskLevel: number,
+    signal?: AbortSignal,
   ): Promise<SkillPracticeSetSummary[]> => {
-    const sets = await educationApi.getAllPracticeSets({ skill, hskLevel });
+    const sets = await educationApi.getAllPracticeSets({ skill, hskLevel }, signal);
     const categoryOrder = { textbook: 0, vocabulary: 1, other: 2 };
     const lessonNumber = (set: BackendPracticeSet) => Number(
       set.topic.match(/-L(\d+)$/i)?.[1]
@@ -117,14 +132,15 @@ export const educationApi = {
 
   getPracticeQuestions: async (
     params: Pick<PracticeSetQueryParams, 'hskLevel' | 'topic'> & { skill: BackendQuestionSkill },
+    signal?: AbortSignal,
   ): Promise<PracticeQuestionEntry[]> => {
     const details = params.topic
       ? await loadLesson(
           `practice-topic:${JSON.stringify([params.skill, params.hskLevel, params.topic])}`,
-          () => educationApi.getAllPracticeSets(params),
+          () => educationApi.getAllPracticeSets(params, signal),
           (sets) => sets.length > 0 && sets.every(hasQuestions),
         )
-      : await educationApi.getAllPracticeSets(params);
+      : await educationApi.getAllPracticeSets(params, signal);
     const seen = new Set<string>();
     return details.flatMap(set => [...(set.practiceSetQuestions ?? [])]
       .sort((a, b) => a.order - b.order)
@@ -142,10 +158,11 @@ export const educationApi = {
   getTopicsForSkill: async (
     skill: BackendQuestionSkill,
     hskLevel?: number,
+    signal?: AbortSignal,
   ): Promise<SkillTopicSummary[]> => {
     const [topics, questions] = await Promise.all([
-      educationApi.getTopics(hskLevel),
-      educationApi.getPracticeQuestions({ skill, hskLevel }),
+      educationApi.getTopics(hskLevel, signal),
+      educationApi.getPracticeQuestions({ skill, hskLevel }, signal),
     ]);
     const questionsByTopic = new Map<string, BackendQuestion[]>();
     questions.forEach(({ topic, question }) => {
@@ -159,11 +176,12 @@ export const educationApi = {
     });
   },
 
-  getTopics: async (hskLevel?: number): Promise<BackendTopicSummary[]> => {
+  getTopics: async (hskLevel?: number, signal?: AbortSignal): Promise<BackendTopicSummary[]> => {
     const searchParams = hskLevel ? { hskLevel } : undefined;
     const topics = await instance
       .get('practice-sets/topics', {
         searchParams,
+        signal,
       })
       .json<BackendTopicSummary[]>();
 

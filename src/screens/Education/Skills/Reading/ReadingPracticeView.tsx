@@ -413,17 +413,16 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
   const countUnit = hasGuidedPractice ? 'mục' : 'câu';
   const submitLabel = 'Hoàn thành';
 
-  const gridItems = useMemo(
-    () =>
-      questions.map((q, idx) => ({
-        id: q.id,
-        index: q.index,
-        isAnswered: !!answers[q.id],
-        isBookmarked: !!bookmarks[q.id],
-        isCurrent: idx === currentIndex,
-      })),
-    [questions, answers, bookmarks, currentIndex],
-  );
+  const gridItems = useMemo(() => {
+    if (!gridDialog.visible) return [];
+    return questions.map((q, idx) => ({
+      id: q.id,
+      index: q.index,
+      isAnswered: !!answers[q.id],
+      isBookmarked: !!bookmarks[q.id],
+      isCurrent: idx === currentIndex,
+    }));
+  }, [gridDialog.visible, questions, answers, bookmarks, currentIndex]);
 
   if (isLoading || questions.length === 0) {
     return <PracticeStatus loading={isLoading} onBack={onBack} />;

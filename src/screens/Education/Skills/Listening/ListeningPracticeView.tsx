@@ -6,9 +6,9 @@ import type {
   ListeningPracticeQuestion,
 } from '../../types';
 import type { ListeningSubmission } from './ListeningPracticeResultView';
-import type { ListRenderItem, ViewToken } from 'react-native';
+import type { ListRenderItem } from 'react-native';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { FlatList } from 'react-native';
 
 import { useStudyTimer } from '@/hooks/useStudyTimer';
@@ -58,7 +58,6 @@ type Props = {
 };
 
 const percent = 100;
-const viewabilityConfig = { itemVisiblePercentThreshold: 50 };
 
 export function ListeningPracticeView({
   hskLevel,
@@ -92,28 +91,18 @@ export function ListeningPracticeView({
     [flatData],
   );
   const {
+    captureCurrentQuestion,
+    currentQuestionId,
     listRef: flatListReference,
     onScrollToIndexFailed,
+    onViewableItemsChanged,
     rememberHeaderHeight,
     scrollToQuestion,
+    viewabilityConfig,
   } = useAudioListScroll(flatData);
 
   const { closeDialog, gridDialog, openGrid, openSubmit, submitDialog } =
     usePracticeDialogs();
-  const [currentQuestionId, setCurrentQuestionId] = useState<string>();
-
-  const onViewableItemsChanged = useCallback(
-    ({ viewableItems }: { viewableItems: ViewToken<FlatItem>[] }) => {
-      if (viewableItems.length > 0) {
-        const firstQ = viewableItems.find((v) => v.item.kind === 'question');
-        if (firstQ?.item.kind === 'question') {
-          setCurrentQuestionId(firstQ.item.question.id);
-        }
-      }
-    },
-    [],
-  );
-
   const { markActivity: handleActivity } = studyTimer;
   const handleConfirmSubmit = () => {
     closeDialog();
@@ -175,17 +164,16 @@ export function ListeningPracticeView({
   const isManualOnly = totalCount > 0 && manualCount === totalCount;
   const submitLabel = 'Hoàn thành';
 
-  const gridItems = useMemo(
-    () =>
-      questions.map((q) => ({
-        id: q.id,
-        index: q.index,
-        isAnswered: !!answers[q.id],
-        isBookmarked: bookmarks[q.id],
-        isCurrent: q.id === currentQuestionId,
-      })),
-    [questions, answers, bookmarks, currentQuestionId],
-  );
+  const gridItems = useMemo(() => {
+    if (!gridDialog.visible) return [];
+    return questions.map((q) => ({
+      id: q.id,
+      index: q.index,
+      isAnswered: !!answers[q.id],
+      isBookmarked: bookmarks[q.id],
+      isCurrent: q.id === currentQuestionId,
+    }));
+  }, [gridDialog.visible, questions, answers, bookmarks, currentQuestionId]);
 
   const renderItem = useCallback<ListRenderItem<FlatItem>>(
     ({ item }) => {
@@ -235,7 +223,10 @@ export function ListeningPracticeView({
       <PracticeHeader
         completed={answeredCount}
         onBack={handleExit}
-        onOpenGrid={openGrid}
+        onOpenGrid={() => {
+          captureCurrentQuestion();
+          openGrid();
+        }}
         onSubmit={openSubmit}
         submitLabel={submitLabel}
         subtitle={`${answeredCount}/${totalCount} mục đã làm`}

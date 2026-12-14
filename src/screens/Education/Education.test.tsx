@@ -159,7 +159,10 @@ test('keeps the new level when the previous list arrives late', async () => {
   );
   showMenu();
   fireEvent.press(screen.getByText('Kỹ năng Đọc'));
+  const initialRequest = loadSets.mock.calls.at(-1)?.[2];
+  expect(initialRequest?.aborted).toBe(false);
   fireEvent.press(screen.getByText('HSK 2'));
+  expect(initialRequest?.aborted).toBe(true);
   await screen.findByText('HSK 2 · Bài 1');
   await act(async () => {
     finishFirst?.();

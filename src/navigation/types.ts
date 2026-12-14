@@ -18,10 +18,8 @@ export type RootStackParamList = {
   [Paths.ForgotPassword]: undefined;
   [Paths.Login]: undefined;
   [Paths.MainTabs]: undefined;
-  [Paths.Onboarding]: undefined;
   [Paths.Register]: undefined;
   [Paths.ResetPassword]: { email?: string; hash?: string } | undefined;
-  [Paths.Startup]: undefined;
   [Paths.Survey]: undefined;
 };
 

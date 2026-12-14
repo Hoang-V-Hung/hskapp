@@ -1,16 +1,20 @@
-import { AppAlert } from '@/services/feedback/appAlert';
-import { analyticsApi } from './api';
-import { getAuthSessionVersion, getUser, isAuthenticated } from '../storage';
-import { getPendingEvents, isOffline } from '../offline/store';
-import { queueVocabulary, saveOfflineStudyTime } from '../offline/sync';
 import type { VocabularyProgressDto } from './types';
 
-const listeners = new Set<() => void>();
+import { AppAlert } from '@/services/feedback/appAlert';
+
+import { getPendingEvents, isOffline } from '../offline/store';
+import { queueVocabulary, saveOfflineStudyTime } from '../offline/sync';
+import { getAuthSessionVersion, getUser, isAuthenticated } from '../storage';
+import { analyticsApi } from './api';
+
+type StudyListener = (event: 'pending' | 'settled') => void;
+const listeners = new Set<StudyListener>();
 const activeRequests = new Map<number, number>();
 const remainingMilliseconds = new Map<string, number>();
 const errorShown = new Set<number>();
-const notify = () => listeners.forEach((listener) => listener());
-export const subscribeStudyEvents = (listener: () => void) => {
+const notify = (event: 'pending' | 'settled') =>
+  listeners.forEach((listener) => listener(event));
+export const subscribeStudyEvents = (listener: StudyListener) => {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -41,7 +45,7 @@ export const recordStudyInterval = (
   }
   const version = getAuthSessionVersion();
   activeRequests.set(userId, (activeRequests.get(userId) ?? 0) + 1);
-  notify();
+  notify('pending');
   // Without an idempotency key on analytics/ping, retrying a lost reply could double-count time.
   void analyticsApi
     .pingSession({ durationInSeconds, module })
@@ -62,7 +66,7 @@ export const recordStudyInterval = (
         userId,
         Math.max(0, (activeRequests.get(userId) ?? 1) - 1),
       );
-      notify();
+      if (version === getAuthSessionVersion()) notify('settled');
     });
 };
 export const recordVocabularyProgress = (
@@ -77,8 +81,8 @@ export const recordVocabularyProgress = (
   )
     return;
   try {
-    queueVocabulary({ vocabularyId, action });
-    notify();
+    queueVocabulary({ action, vocabularyId });
+    notify('pending');
   } catch (error) {
     AppAlert.error(
       'Chưa lưu được tiến độ',

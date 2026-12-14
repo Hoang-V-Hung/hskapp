@@ -16,7 +16,9 @@ import { isOffline } from '../offline/store';
 import { retryBackendConnection } from '../offline/useOffline';
 
 export const useSyncStudyEvents = (queryClient: QueryClient) => {
-  useEffect(() => subscribeStudyEvents(() => {
+  useEffect(() => subscribeStudyEvents((event) => {
+    // Pending events update the local counter. Outbox acknowledgements are handled by useOfflineRuntime.
+    if (event === 'pending') return;
     void queryClient.invalidateQueries({ queryKey: ANALYTICS_QUERY_KEYS.dashboard });
     void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
   }), [queryClient]);
@@ -26,6 +28,8 @@ export const ANALYTICS_QUERY_KEYS = {
   dashboard: ['analytics', 'dashboard'] as const,
 };
 
+export const dashboardFreshMs = 60_000;
+
 export const useDashboardStats = () => {
   const isAuth = isAuthenticated();
 
@@ -33,7 +37,7 @@ export const useDashboardStats = () => {
     queryKey: ANALYTICS_QUERY_KEYS.dashboard,
     queryFn: () => analyticsApi.getDashboard(),
     enabled: isAuth,
-    staleTime: 60 * 1000,
+    staleTime: dashboardFreshMs,
   });
 };
 
