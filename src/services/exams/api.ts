@@ -1,9 +1,12 @@
+import type { BackendQuestion } from '../education/types';
+import type { PaginatedResponse } from '../pagination';
+
 import { instance } from '../instance';
 import { loadLesson } from '../offline/cache';
-import { OfflineUnavailableError } from '../offline/transport';
 import { isOffline } from '../offline/store';
+import { OfflineUnavailableError } from '../offline/transport';
+import { listSearchParameters } from '../pagination';
 import { BackendExam, ExamQueryParams, PaginatedExams } from './types';
-import type { BackendQuestion, PaginatedResponse } from '../education/types';
 
 export class ExamResponseMismatchError extends Error {
   constructor() {
@@ -56,11 +59,7 @@ const hydrateExamQuestions = async (exam: BackendExam): Promise<BackendExam> => 
 
 export const examsApi = {
   getExams: async (params?: ExamQueryParams): Promise<PaginatedExams> => {
-    const searchParams: Record<string, any> = {};
-    if (params?.page) searchParams.page = params.page;
-    if (params?.limit) searchParams.limit = params.limit;
-    if (params?.hskLevel) searchParams.hskLevel = params.hskLevel;
-    if (params?.search) searchParams.search = params.search;
+    const searchParams = listSearchParameters(params);
 
     return instance
       .get('exams', {

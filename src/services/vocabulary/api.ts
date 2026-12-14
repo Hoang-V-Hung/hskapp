@@ -1,23 +1,19 @@
+import { educationApi } from '../education/api';
 import { instance } from '../instance';
 import { loadLesson } from '../offline/cache';
-import { educationApi } from '../education/api';
+import { listSearchParameters, loadAllPages } from '../pagination';
 import {
-  Vocabulary,
-  VocabularyQueryParams,
   PaginatedVocabulary,
   TopicCounts,
+  Vocabulary,
+  VocabularyQueryParams,
 } from './types';
 
 export const vocabularyApi = {
   getVocabularies: async (
     params?: VocabularyQueryParams,
   ): Promise<PaginatedVocabulary> => {
-    const searchParams: Record<string, any> = {};
-    if (params?.page) searchParams.page = params.page;
-    if (params?.limit) searchParams.limit = params.limit;
-    if (params?.hskLevel) searchParams.hskLevel = params.hskLevel;
-    if (params?.topic) searchParams.topic = params.topic;
-    if (params?.search) searchParams.search = params.search;
+    const searchParams = listSearchParameters(params, ['topic']);
 
     return instance
       .get('vocabulary', {
@@ -33,22 +29,9 @@ export const vocabularyApi = {
   getAllForPractice: async (
     params: Pick<VocabularyQueryParams, 'hskLevel' | 'topic'>,
   ): Promise<Vocabulary[]> => {
-    const load = async () => {
-      const words: Vocabulary[] = [];
-      let page = 1;
-      let totalPages = 1;
-      do {
-        const response = await vocabularyApi.getVocabularies({
-          ...params,
-          page,
-          limit: 100,
-        });
-        words.push(...response.data);
-        totalPages = response.totalPages;
-        page += 1;
-      } while (page <= totalPages);
-      return words;
-    };
+    const load = () => loadAllPages((page) =>
+      vocabularyApi.getVocabularies({ ...params, ...page }),
+    );
     return params.topic
       ? loadLesson(
           `vocabulary-topic:${JSON.stringify([params.hskLevel, params.topic])}`,

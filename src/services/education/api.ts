@@ -1,17 +1,19 @@
+import type { PaginatedResponse } from '../pagination';
+
 import { instance } from '../instance';
 import { loadLesson } from '../offline/cache';
-import { OfflineUnavailableError } from '../offline/transport';
 import { isOffline } from '../offline/store';
+import { OfflineUnavailableError } from '../offline/transport';
+import { listSearchParameters, loadAllPages } from '../pagination';
 import {
   BackendPracticeSet,
-  BackendTopicSummary,
-  PaginatedResponse,
-  PracticeSetQueryParams,
-  BackendQuestionSkill,
-  PracticeQuestionEntry,
-  SkillTopicSummary,
-  SkillPracticeSetSummary,
   BackendQuestion,
+  BackendQuestionSkill,
+  BackendTopicSummary,
+  PracticeQuestionEntry,
+  PracticeSetQueryParams,
+  SkillPracticeSetSummary,
+  SkillTopicSummary,
 } from './types';
 
 const summarizeQuestions = (questions: BackendQuestion[]) => {
@@ -48,13 +50,7 @@ export const educationApi = {
   getPracticeSets: async (
     params?: PracticeSetQueryParams,
   ): Promise<PaginatedResponse<BackendPracticeSet>> => {
-    const searchParams: Record<string, any> = {};
-    if (params?.page) searchParams.page = params.page;
-    if (params?.limit) searchParams.limit = params.limit;
-    if (params?.skill) searchParams.skill = params.skill;
-    if (params?.hskLevel) searchParams.hskLevel = params.hskLevel;
-    if (params?.topic) searchParams.topic = params.topic;
-    if (params?.search) searchParams.search = params.search;
+    const searchParams = listSearchParameters(params, ['skill', 'topic']);
 
     return instance
       .get('practice-sets', {
@@ -81,15 +77,9 @@ export const educationApi = {
   getAllPracticeSets: async (
     params: Pick<PracticeSetQueryParams, 'hskLevel' | 'topic'> & { skill: BackendQuestionSkill },
   ): Promise<BackendPracticeSet[]> => {
-    const sets: BackendPracticeSet[] = [];
-    let page = 1;
-    let totalPages = 1;
-    do {
-      const response = await educationApi.getPracticeSets({ ...params, page, limit: 100 });
-      sets.push(...response.data);
-      totalPages = response.totalPages;
-      page += 1;
-    } while (page <= totalPages);
+    const sets = await loadAllPages((page) =>
+      educationApi.getPracticeSets({ ...params, ...page }),
+    );
 
     const details = await Promise.all(sets.sort((a, b) => a.id - b.id).map(async (set) => {
       if (hasQuestions(set)) return set;

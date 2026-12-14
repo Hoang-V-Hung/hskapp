@@ -80,6 +80,11 @@ test('shows the account header, masks the email and opens the password dialog', 
   expect(
     screen.getByRole('header', { name: 'Tài khoản người dùng' }),
   ).toBeTruthy();
+  expect(
+    screen.getAllByText(/Tài khoản\s+người dùng/, {
+      includeHiddenElements: true,
+    }),
+  ).toHaveLength(1);
   expect(screen.getByText('Hùng')).toBeTruthy();
   expect(screen.getByText('h***@example.com')).toBeTruthy();
   expect(screen.queryByText(mockUser.email)).toBeNull();

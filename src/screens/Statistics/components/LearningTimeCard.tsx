@@ -5,14 +5,16 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
 
+import { SectionIcon } from '@/components/molecules/SectionCard';
+import { SectionNote } from '@/components/molecules/SectionNote';
+
 import {
-  MetricPair,
-  StatIcon,
-  StatNote,
-  StatPanel,
-  useStatsLayout,
-} from './StatisticsUI';
-import { formatStudySeconds, fromHours } from './studyTime';
+  formatStudySeconds,
+  fromHours,
+  todayStudySeconds,
+} from '@/services/analytics/studyTime';
+
+import { MetricPair, useStatsLayout } from './StatisticsUI';
 
 type Props = {
   readonly data: DashboardStatsResponse | undefined;
@@ -21,14 +23,16 @@ type Props = {
 };
 
 export function LearningTimeCard({ data, dataStatus, pendingCount }: Props) {
-  const { backgrounds, fonts, layout } = useTheme();
+  const { backgrounds, components, fonts, layout } = useTheme();
   const { compact, showBook } = useStatsLayout();
   const total = data?.timeTotalSeconds ?? fromHours(data?.timeTotal);
-  const today = data?.timeTodaySeconds ?? fromHours(data?.timeToday);
+  const today = todayStudySeconds(data);
   const week = data?.time7DaysSeconds ?? fromHours(data?.time7Days);
 
   return (
-    <StatPanel hero>
+    <View
+      style={[components.sectionPanel, components.statisticsPanel, { gap: 10 }]}
+    >
       <View
         style={[
           backgrounds.primaryAction,
@@ -45,7 +49,7 @@ export function LearningTimeCard({ data, dataStatus, pendingCount }: Props) {
           compact && { gap: 9, minHeight: 110, paddingLeft: 11 },
         ]}
       >
-        <StatIcon name="clock" />
+        <SectionIcon name="clock" />
         <View
           style={[
             layout.flex_1,
@@ -119,15 +123,15 @@ export function LearningTimeCard({ data, dataStatus, pendingCount }: Props) {
             },
           ]}
         />
-        <StatNote>
+        <SectionNote>
           Tính thời gian ôn từ vựng, luyện kỹ năng, thi thử HSK và đấu PK. Đồng
           hồ dừng khi rời màn, app xuống nền hoặc không thao tác trong 1 phút.
           {pendingCount > 0
             ? ` Còn ${pendingCount} lượt học đang chờ đồng bộ.`
             : ''}
-        </StatNote>
+        </SectionNote>
       </View>
-    </StatPanel>
+    </View>
   );
 }
 

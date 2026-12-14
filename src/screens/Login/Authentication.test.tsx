@@ -11,8 +11,20 @@ import { Paths } from '@/navigation/paths';
 import type { RootScreenProps } from '@/navigation/types';
 import { ThemeProvider } from '@/theme';
 
+import ForgotPassword from '../ForgotPassword/ForgotPassword';
+import ResetPassword from '../ForgotPassword/ResetPassword';
 import Register from '../Register/Register';
 import Login from './Login';
+
+const mockForgot = jest.fn();
+const mockReset = jest.fn();
+jest.mock('@/services/auth/useAuth', () => ({
+  useForgotPassword: () => ({ isPending: false, mutateAsync: mockForgot }),
+  useResetPassword: () => ({ isPending: false, mutateAsync: mockReset }),
+}));
+jest.mock('@/services/feedback/appAlert', () => ({
+  AppAlert: { error: jest.fn(), success: jest.fn() },
+}));
 
 const mockLogin = jest.fn();
 const mockRegister = jest.fn();
@@ -144,3 +156,68 @@ test.each([true, false])(
     expect(mockRegister).not.toHaveBeenCalled();
   },
 );
+
+test('recovery clears the email error on edit and submits a normalized address', async () => {
+  render(
+    <SafeAreaProvider>
+      <ThemeProvider storage={createMMKV()}>
+        <ForgotPassword
+          {...({
+            navigation,
+          } as unknown as RootScreenProps<Paths.ForgotPassword>)}
+        />
+      </ThemeProvider>
+    </SafeAreaProvider>,
+  );
+  const submit = screen.getByText('Gửi liên kết đổi mật khẩu');
+  fireEvent.press(submit);
+  expect(screen.getByText('Vui lòng nhập email.')).toBeTruthy();
+  expect(mockForgot).not.toHaveBeenCalled();
+  fireEvent.changeText(
+    screen.getByPlaceholderText('Email của bạn'),
+    ' A@Example.com ',
+  );
+  expect(screen.queryByText('Vui lòng nhập email.')).toBeNull();
+  fireEvent.press(submit);
+  await waitFor(() => {
+    expect(mockForgot).toHaveBeenCalledWith('a@example.com');
+  });
+});
+
+test('reset validates confirmation and clears both fields when the reset link changes', async () => {
+  const storage = createMMKV();
+  const form = (hash: string) => (
+    <SafeAreaProvider>
+      <ThemeProvider storage={storage}>
+        <ResetPassword
+          {...({
+            navigation,
+            route: { params: { hash } },
+          } as unknown as RootScreenProps<Paths.ResetPassword>)}
+        />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+  const { rerender } = render(form('first'));
+  const password = screen.getByPlaceholderText(
+    'Mật khẩu mới (tối thiểu 6 ký tự)',
+  );
+  const confirm = screen.getByPlaceholderText('Xác nhận mật khẩu mới');
+  fireEvent.changeText(password, 'abcdef');
+  fireEvent.changeText(confirm, 'abcdefg');
+  fireEvent.press(screen.getByText('Đổi mật khẩu'));
+  expect(screen.getByText('Mật khẩu xác nhận không khớp.')).toBeTruthy();
+  expect(mockReset).not.toHaveBeenCalled();
+  rerender(form('second'));
+  expect(password).toHaveDisplayValue('');
+  expect(confirm).toHaveDisplayValue('');
+  fireEvent.changeText(password, 'example1');
+  fireEvent.changeText(confirm, 'example1');
+  fireEvent.press(screen.getByText('Đổi mật khẩu'));
+  await waitFor(() => {
+    expect(mockReset).toHaveBeenCalledWith({
+      hash: 'second',
+      password: 'example1',
+    });
+  });
+});

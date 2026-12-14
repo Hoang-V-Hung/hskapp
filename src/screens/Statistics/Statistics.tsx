@@ -1,10 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { ScrollView, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-import { AccountHeader } from '@/components/molecules/IllustratedTabHeader';
+import { AccountSections } from '@/components/molecules/IllustratedTabHeader';
+import { VocabularyStatsCard } from '@/components/molecules/VocabularyStatsCard';
 import { SafeScreen } from '@/components/templates';
+import { TabScrollView } from '@/components/templates/TabScrollView';
 
 import {
   getPendingStudyCount,
@@ -16,12 +17,11 @@ import { AppAlert } from '@/services/feedback/appAlert';
 import { ActivityTimeCard } from './components/ActivityTimeCard';
 import { LearningTimeCard } from './components/LearningTimeCard';
 import { useStatsLayout } from './components/StatisticsUI';
-import { VocabularyCard } from './components/VocabularyCard';
 import { WeeklyChartCard } from './components/WeeklyChartCard';
 
 export function StatisticsContent() {
-  const { backgrounds, fonts, layout } = useTheme();
-  const { compact } = useStatsLayout();
+  const { backgrounds } = useTheme();
+  const { compact, stacked } = useStatsLayout();
   const { data, isError } = useDashboardStats();
   const pendingCount = useSyncExternalStore(
     subscribeStudyEvents,
@@ -43,27 +43,8 @@ export function StatisticsContent() {
 
   return (
     <SafeScreen edges={['top', 'left', 'right']} style={backgrounds.white}>
-      <ScrollView
-        contentContainerStyle={[layout.itemsCenter, { paddingBottom: 26 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        <AccountHeader page="statistics" />
-        <View
-          style={[
-            layout.fullWidth,
-            { gap: 12, maxWidth: 540, paddingHorizontal: 16 },
-            compact && { paddingHorizontal: 12 },
-          ]}
-        >
-          <Text
-            style={[
-              fonts.inkMuted,
-              { fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
-              compact && fonts.size_12,
-            ]}
-          >
-            Toàn bộ hành trình học của bạn, tính đến hôm nay.
-          </Text>
+      <TabScrollView paddingBottom={26}>
+        <AccountSections compact={compact} page="statistics">
           <LearningTimeCard
             data={data}
             dataStatus={dataStatus}
@@ -74,12 +55,15 @@ export function StatisticsContent() {
             activityTimes={data?.activityTimes}
             dataStatus={dataStatus}
           />
-          <VocabularyCard
-            dataStatus={dataStatus}
-            stats={data?.vocabularyStats}
+          <VocabularyStatsCard
+            compact={compact}
+            detailed
+            missing={dataStatus ?? 'Chưa có'}
+            stacked={stacked}
+            stats={dataStatus ? undefined : data?.vocabularyStats}
           />
-        </View>
-      </ScrollView>
+        </AccountSections>
+      </TabScrollView>
     </SafeScreen>
   );
 }

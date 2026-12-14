@@ -1,11 +1,11 @@
+import type { RecommendedLessonTarget } from '@/services/education/types';
 import type { StackScreenProps } from '@react-navigation/stack';
 
 import type { Paths } from '@/navigation/paths';
-import type { RecommendedLessonTarget } from '@/services/education/types';
 
 export interface LearnScreenParams {
-  targetView?: 'skills';
   recommendedLesson?: RecommendedLessonTarget;
+  targetView?: 'skills';
   timestamp?: number;
 }
 
@@ -13,27 +13,27 @@ export type RootScreenProps<
   S extends keyof RootStackParamList = keyof RootStackParamList,
 > = StackScreenProps<RootStackParamList, S>;
 
-export type RootTabParamList = {
-  [Paths.Home]: undefined;
-  [Paths.Learn]: LearnScreenParams | undefined;
-  [Paths.Game]: { targetView?: 'main' | 'rules' | 'leaderboard' | 'matching' | 'battle'; timestamp?: number } | undefined;
-  [Paths.Statistics]: undefined;
-  [Paths.Profile]: undefined;
-};
-
 export type RootStackParamList = {
   [Paths.Example]: undefined;
-  [Paths.Startup]: undefined;
-  [Paths.Onboarding]: undefined;
+  [Paths.ForgotPassword]: undefined;
   [Paths.Login]: undefined;
-  [Paths.Register]: undefined;
   [Paths.MainTabs]: undefined;
+  [Paths.Onboarding]: undefined;
+  [Paths.Register]: undefined;
+  [Paths.ResetPassword]: { email?: string; hash?: string } | undefined;
+  [Paths.Startup]: undefined;
+  [Paths.Survey]: undefined;
+};
+
+export type RootTabParamList = {
+  [Paths.Game]:
+    | {
+        targetView?: 'battle' | 'leaderboard' | 'main' | 'matching' | 'rules';
+        timestamp?: number;
+      }
+    | undefined;
   [Paths.Home]: undefined;
   [Paths.Learn]: LearnScreenParams | undefined;
-  [Paths.Game]: { targetView?: 'main' | 'rules' | 'leaderboard' | 'matching' | 'battle'; timestamp?: number } | undefined;
-  [Paths.Statistics]: undefined;
   [Paths.Profile]: undefined;
-  [Paths.Survey]: undefined;
-  [Paths.ForgotPassword]: undefined;
-  [Paths.ResetPassword]: { hash?: string; email?: string } | undefined;
+  [Paths.Statistics]: undefined;
 };

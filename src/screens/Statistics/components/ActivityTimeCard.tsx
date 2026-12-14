@@ -5,10 +5,10 @@ import { Text, View } from 'react-native';
 import { useTheme } from '@/theme';
 
 import { StudyIcon } from '@/components/atoms/StudyIcon';
-import { vocabularyReviewIcon } from '@/components/molecules/VocabularyStatsGrid';
+import SectionCard from '@/components/molecules/SectionCard';
+import { vocabularyReviewIcon } from '@/components/molecules/VocabularyStatsCard';
 
-import { StatHeading, StatPanel } from './StatisticsUI';
-import { formatStudySeconds } from './studyTime';
+import { formatStudySeconds } from '@/services/analytics/studyTime';
 
 type Props = {
   readonly activityTimes: DashboardStatsResponse['activityTimes'];
@@ -47,8 +47,7 @@ export function ActivityTimeCard({ activityTimes, dataStatus }: Props) {
   const missing = dataStatus ?? (activityTimes ? undefined : 'Chưa có dữ liệu');
 
   return (
-    <StatPanel>
-      <StatHeading icon="activity" title="Thời gian theo hoạt động" />
+    <SectionCard icon="activity" title="Thời gian theo hoạt động">
       <View style={{ gap: 15, paddingBottom: 8, paddingHorizontal: 2 }}>
         {activities.map(({ color, icon, key, label }) => {
           const seconds = activityTimes?.[key] ?? 0;
@@ -110,6 +109,6 @@ export function ActivityTimeCard({ activityTimes, dataStatus }: Props) {
           );
         })}
       </View>
-    </StatPanel>
+    </SectionCard>
   );
 }

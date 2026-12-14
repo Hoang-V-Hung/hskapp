@@ -13,9 +13,9 @@ import Svg, {
 import { useTheme } from '@/theme';
 
 import { UserAvatar } from '@/components/atoms/UserAvatar';
+import { playerName } from '@/components/molecules/LeaderboardRow';
 
 import { Waves } from './GameArt';
-import { playerName } from './LeaderboardRow';
 
 export function Podium({
   first,

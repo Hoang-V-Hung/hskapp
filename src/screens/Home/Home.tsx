@@ -2,14 +2,16 @@ import type { RecommendedLessonTarget } from '@/services/education/types';
 
 import { useScrollToTop } from '@react-navigation/native';
 import { useRef } from 'react';
-import { ScrollView, View } from 'react-native';
+import { type ScrollView, View } from 'react-native';
 
-import { Paths } from '@/navigation/paths';
-import type { RootScreenProps, RootTabParamList } from '@/navigation/types';
-import { useTheme } from '@/theme';
+import type { Paths } from '@/navigation/paths';
+import type { RootTabParamList } from '@/navigation/types';
 
-import { SafeScreen } from '@/components/templates';
+import { VocabularyStatsCard } from '@/components/molecules/VocabularyStatsCard';
+import { TabScrollView } from '@/components/templates/TabScrollView';
 
+import { useDashboardStats } from '@/services/analytics/useAnalytics';
+import { profileName } from '@/services/auth/displayName';
 import { useProfile } from '@/services/auth/useAuth';
 
 import {
@@ -18,7 +20,6 @@ import {
   HomeLeaderboardCard,
   RecommendedLessonsCard,
   StreakCard,
-  VocabularyStatsCard,
 } from './components';
 import { useHomeLessons } from './useHomeLessons';
 
@@ -32,43 +33,6 @@ type HomeDestination =
   | ['home' | 'profile' | 'stats']
   | ['learn', RootTabParamList[Paths.Learn]?];
 
-export function Home({ navigation }: RootScreenProps<Paths.Home>) {
-  const { backgrounds } = useTheme();
-  return (
-    <SafeScreen style={backgrounds.white}>
-      <HomeContent
-        onNavigateToProfile={() => {
-          navigation.navigate(Paths.Profile);
-        }}
-        onSwitchTab={(...destination) => {
-          const [tab, parameters] = destination;
-          switch (tab) {
-            case 'game': {
-              navigation.navigate(Paths.Game, parameters);
-              break;
-            }
-            case 'learn': {
-              navigation.navigate(Paths.Learn, parameters);
-              break;
-            }
-            case 'profile': {
-              navigation.navigate(Paths.Profile);
-              break;
-            }
-            case 'stats': {
-              navigation.navigate(Paths.Statistics);
-              break;
-            }
-            default: {
-              navigation.navigate(Paths.Home);
-            }
-          }
-        }}
-      />
-    </SafeScreen>
-  );
-}
-
 export function HomeContent({
   onNavigateToProfile,
   onSwitchTab,
@@ -76,7 +40,7 @@ export function HomeContent({
   const scroll = useRef<ScrollView>(null);
   useScrollToTop(scroll);
   const { data: profile } = useProfile();
-  const { backgrounds, layout } = useTheme();
+  const dashboard = useDashboardStats();
   const level = profile?.currentHskLevel ?? 1;
   const { nextLesson, query } = useHomeLessons(level, profile?.id);
   const openLesson = (lesson: RecommendedLessonTarget) => {
@@ -93,50 +57,54 @@ export function HomeContent({
     onSwitchTab('stats');
   };
   return (
-    <ScrollView
-      contentContainerStyle={[layout.itemsCenter, { paddingBottom: 28 }]}
-      ref={scroll}
-      showsVerticalScrollIndicator={false}
-      style={backgrounds.white}
-    >
-      <View style={[layout.fullWidth, { maxWidth: 560 }]}>
-        <DailyProgressCard
-          onProfile={onNavigateToProfile}
-          photoUrl={profile?.photo?.path}
-          userName={
-            [profile?.fullName?.trim(), profile?.username?.trim()].find(
-              Boolean,
-            ) ?? 'bạn'
-          }
+    <TabScrollView maxWidth={560} paddingBottom={28} ref={scroll}>
+      <DailyProgressCard
+        onProfile={onNavigateToProfile}
+        photoUrl={profile?.photo?.path}
+        userName={profileName(profile, 'bạn')}
+      />
+      <View style={{ gap: 12, paddingHorizontal: 12 }}>
+        <ContinueLearningCard
+          onContinue={() => {
+            if (nextLesson) openLesson(nextLesson);
+            else openSkills();
+          }}
+          title={nextLesson?.title ?? `Luyện tập HSK ${level}`}
         />
-        <View style={{ gap: 12, paddingHorizontal: 12 }}>
-          <ContinueLearningCard
-            onContinue={() => {
-              if (nextLesson) openLesson(nextLesson);
-              else openSkills();
-            }}
-            title={nextLesson?.title ?? `Luyện tập HSK ${level}`}
-          />
-          <VocabularyStatsCard onPressDetail={openStats} />
-          <RecommendedLessonsCard
-            level={level}
-            onOpenLesson={openLesson}
-            onSeeAll={openSkills}
-            query={query}
-          />
-          <StreakCard onRecord={openStats} />
-          <HomeLeaderboardCard
-            onSeeAll={() => {
-              onSwitchTab('game', {
-                targetView: 'leaderboard',
-                timestamp: Date.now(),
-              });
-            }}
-          />
-        </View>
+        <VocabularyStatsCard
+          missing={
+            dashboard.isError
+              ? 'Lỗi tải'
+              : dashboard.data
+                ? 'Chưa có'
+                : 'Đang tải…'
+          }
+          onPressDetail={openStats}
+          stats={dashboard.data?.vocabularyStats}
+        />
+        <RecommendedLessonsCard
+          level={level}
+          onOpenLesson={openLesson}
+          onSeeAll={openSkills}
+          query={query}
+        />
+        <StreakCard
+          dashboard={dashboard}
+          onRecord={openStats}
+          userId={profile?.id}
+        />
+        <HomeLeaderboardCard
+          onSeeAll={() => {
+            onSwitchTab('game', {
+              targetView: 'leaderboard',
+              timestamp: Date.now(),
+            });
+          }}
+          profile={profile}
+        />
       </View>
-    </ScrollView>
+    </TabScrollView>
   );
 }
 
-export default Home;
+export default HomeContent;

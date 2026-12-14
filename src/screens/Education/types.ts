@@ -2,7 +2,7 @@ import type { ExamAccess } from '@/services/exams/types';
 
 export type SkillType = 'NGHE' | 'NOI' | 'DOC' | 'VIET';
 
-export type EducationViewMode = 'main' | 'examList' | 'examTest' | 'examResult' | 'examReview' | 'skillSetup' | 'skillFlashcard' | 'skillPractice' | 'skillPracticeResult' | 'speakingPracticeSetup' | 'speakingPractice' | 'speakingPracticeResult' | 'readingPracticeSetup' | 'readingPractice' | 'readingPracticeResult';
+export type EducationViewMode = 'main' | 'examList' | 'examTest' | 'examResult' | 'examReview' | 'skillSetup' | 'skillFlashcard' | 'skillPractice' | 'skillPracticeResult';
 
 export type QuestionType = 'LISTENING' | 'READING' | 'WRITING';
 

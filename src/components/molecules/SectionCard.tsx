@@ -1,89 +1,126 @@
-import React from 'react';
-import { View, Text, StyleProp, ViewStyle } from 'react-native';
-import { useTheme, hs, vs, ms } from '@/theme';
+import type { PropsWithChildren } from 'react';
 
-export interface SectionCardProps {
-  children?: React.ReactNode;
-  title?: string;
-  subtitle?: string;
-  icon?: React.ReactNode;
-  rightAction?: React.ReactNode;
-  style?: StyleProp<ViewStyle>;
-  containerStyle?: StyleProp<ViewStyle>;
-  headerStyle?: StyleProp<ViewStyle>;
-}
+import {
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
-export const SectionCard = ({
-  children,
-  title,
-  subtitle,
+import { useTheme } from '@/theme';
+
+import { StudyIcon, type StudyIconName } from '@/components/atoms/StudyIcon';
+
+const compactWidth = 360;
+
+type SectionProps = PropsWithChildren<{
+  readonly action?: string;
+  readonly actionLabel?: string;
+  readonly dense?: boolean;
+  readonly icon: StudyIconName;
+  readonly onPress?: () => void;
+  readonly title: string;
+}>;
+
+export default function SectionCard({
+  action = 'Xem tất cả',
+  actionLabel = undefined,
+  children = undefined,
+  dense = false,
   icon,
-  rightAction,
-  style,
-  containerStyle,
-  headerStyle,
-}: SectionCardProps) => {
-  const { layout } = useTheme();
-
+  onPress = undefined,
+  title,
+}: SectionProps) {
+  const { components, fonts, layout } = useTheme();
+  const compact = useWindowDimensions().width < compactWidth;
   return (
-    <View style={[{ paddingHorizontal: hs(16), marginBottom: vs(16) }, containerStyle]}>
+    <View
+      style={[
+        components.sectionPanel,
+        dense
+          ? { padding: 9 }
+          : [components.statisticsPanel, { gap: 13, padding: 11 }],
+      ]}
+    >
       <View
         style={[
-          {
-            backgroundColor: '#FFFFFF',
-            borderColor: '#F0F2F5',
-            borderRadius: ms(16),
-            borderWidth: 1,
-            elevation: 1.5,
-            padding: ms(16),
-            shadowColor: '#000',
-            shadowOffset: { width: hs(0), height: vs(2) },
-            shadowOpacity: 0.05,
-            shadowRadius: 5,
-          },
-          style,
+          layout.row,
+          layout.itemsCenter,
+          dense
+            ? { gap: 8, marginBottom: 8 }
+            : { gap: 10, paddingHorizontal: 3 },
         ]}
       >
-        {(title || icon || rightAction) ? (
-          <View
-            style={[
-              layout.row,
-              layout.justifyBetween,
-              layout.itemsCenter,
-              { marginBottom: vs(16) },
-              headerStyle,
-            ]}
+        <SectionIcon dense={dense} name={icon} />
+        <Text
+          accessibilityRole="header"
+          adjustsFontSizeToFit={dense}
+          minimumFontScale={0.84}
+          numberOfLines={dense ? 2 : undefined}
+          style={[
+            components.sectionTitle,
+            !dense && {
+              fontSize: 18,
+              includeFontPadding: true,
+              lineHeight: 23,
+            },
+            layout.flex_1,
+            compact && (dense ? { fontSize: 15 } : fonts.size_16),
+          ]}
+        >
+          {title}
+        </Text>
+        {onPress ? (
+          <TouchableOpacity
+            accessibilityLabel={actionLabel ?? action}
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={onPress}
+            style={[layout.justifyCenter, { minHeight: 32 }]}
           >
-            <View style={[layout.row, layout.itemsCenter, { flex: 1 }]}>
-              {icon ? (
-                <View style={{ marginRight: hs(12) }}>
-                  {icon}
-                </View>
-              ) : null}
-              {title ? (
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#111827', fontSize: ms(16), fontWeight: '700' }}>
-                    {title}
-                  </Text>
-                  {subtitle ? (
-                    <Text style={{ color: '#6B7280', fontSize: ms(13), marginTop: vs(2) }}>
-                      {subtitle}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-            {rightAction ? (
-              <View style={[layout.row, layout.itemsCenter]}>
-                {rightAction}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-        {children}
+            <Text
+              style={[
+                fonts.primaryAction,
+                fonts.weight_700,
+                { fontSize: 13 },
+                compact && fonts.size_12,
+              ]}
+            >
+              {action}
+            </Text>
+          </TouchableOpacity>
+        ) : undefined}
       </View>
+      {children}
     </View>
   );
-};
+}
 
-export default SectionCard;
+export function SectionIcon({
+  dense = false,
+  name,
+}: {
+  readonly dense?: boolean;
+  readonly name: StudyIconName;
+}) {
+  const { backgrounds, colors, layout } = useTheme();
+  const trophy = name === 'trophy';
+  return (
+    <View
+      style={[
+        layout.itemsCenter,
+        layout.justifyCenter,
+        trophy ? backgrounds.amberLight : backgrounds.blueTint,
+        dense
+          ? { borderRadius: 10, height: 30, width: 31 }
+          : { borderRadius: 20, height: 40, width: 40 },
+      ]}
+    >
+      <StudyIcon
+        color={trophy ? colors.amber : colors.blueAccent}
+        name={name}
+        size={22}
+      />
+    </View>
+  );
+}

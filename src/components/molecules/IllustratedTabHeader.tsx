@@ -111,11 +111,7 @@ const frames = {
 const full = 100;
 const percent = (ratio: number): `${number}%` => `${ratio * full}%`;
 
-export function AccountHeader({
-  page,
-}: {
-  readonly page: keyof typeof frames;
-}) {
+function AccountHeader({ page }: { readonly page: keyof typeof frames }) {
   const { height, title, width, x, y } = frames[page];
   return (
     <IllustratedTabHeader title={title}>
@@ -141,5 +137,50 @@ export function AccountHeader({
         />
       </View>
     </IllustratedTabHeader>
+  );
+}
+
+const profileSpacing = { gap: 13, inset: 12, textInset: 8 };
+const statisticsSpacing = { gap: 12, inset: 16, textInset: 4 };
+
+export function AccountSections({
+  children,
+  compact = false,
+  page,
+}: {
+  readonly children: ReactNode;
+  readonly compact?: boolean;
+  readonly page: keyof typeof frames;
+}) {
+  const { fonts } = useTheme();
+  const profile = page === 'profile';
+  const spacing = profile ? profileSpacing : statisticsSpacing;
+  return (
+    <>
+      <AccountHeader page={page} />
+      <View
+        style={{
+          gap: spacing.gap,
+          paddingHorizontal: compact ? profileSpacing.inset : spacing.inset,
+        }}
+      >
+        <Text
+          style={[
+            fonts.inkMuted,
+            {
+              fontSize: 14,
+              lineHeight: 20,
+              paddingHorizontal: spacing.textInset,
+            },
+            compact && fonts.size_12,
+          ]}
+        >
+          {profile
+            ? 'Quản lý hồ sơ và tùy chọn học tập của bạn.'
+            : 'Toàn bộ hành trình học của bạn, tính đến hôm nay.'}
+        </Text>
+        {children}
+      </View>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { PaginatedResponse } from '../education/types';
+import type { ListQuery, PaginatedResponse } from '../pagination';
 
 export interface Vocabulary {
   id: number;
@@ -11,13 +11,7 @@ export interface Vocabulary {
   updatedAt?: string;
 }
 
-export interface VocabularyQueryParams {
-  page?: number;
-  limit?: number;
-  hskLevel?: number;
-  topic?: string;
-  search?: string;
-}
+export type VocabularyQueryParams = ListQuery & { topic?: string };
 
 export type PaginatedVocabulary = PaginatedResponse<Vocabulary>;
 export type TopicCounts = Record<string, number>;

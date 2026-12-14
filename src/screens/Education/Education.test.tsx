@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createMMKV } from 'react-native-mmkv';
 
 import { ThemeProvider } from '@/theme';
+
+import { educationApi } from '@/services/education/api';
 
 import { LearningArt } from './components/LearningArt';
 import { EducationContent } from './Education';
@@ -21,7 +23,7 @@ jest.mock('@/navigation/useScreenBackHandler', () => ({
 jest.mock('@/services/offline/sync', () => ({ savedResults: () => ({}) }));
 jest.mock('@/services/education/api', () => ({
   educationApi: {
-    getPracticeSetSummaries: (skill: string, hskLevel: number) =>
+    getPracticeSetSummaries: jest.fn((skill: string, hskLevel: number) =>
       Promise.resolve(
         hskLevel === 3
           ? []
@@ -35,6 +37,7 @@ jest.mock('@/services/education/api', () => ({
               title: `HSK ${hskLevel} · Bài ${id}`,
             })),
       ),
+    ),
     getTopicsForSkill: () =>
       Promise.resolve([
         {
@@ -141,4 +144,27 @@ test('offers six levels and routes to the selected exam list', () => {
   expect(mockExamList).toHaveBeenCalledWith(
     expect.objectContaining({ hskLevel: 6 }),
   );
+});
+
+test('keeps the new level when the previous list arrives late', async () => {
+  let finishFirst: (() => void) | undefined;
+  const loadSets = jest.mocked(educationApi.getPracticeSetSummaries);
+  loadSets.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishFirst = () => {
+          resolve([]);
+        };
+      }),
+  );
+  showMenu();
+  fireEvent.press(screen.getByText('Kỹ năng Đọc'));
+  fireEvent.press(screen.getByText('HSK 2'));
+  await screen.findByText('HSK 2 · Bài 1');
+  await act(async () => {
+    finishFirst?.();
+    await Promise.resolve();
+  });
+  expect(screen.getByText('HSK 2 · Bài 1')).toBeTruthy();
+  expect(screen.getByText('Bắt đầu luyện đọc')).toBeEnabled();
 });

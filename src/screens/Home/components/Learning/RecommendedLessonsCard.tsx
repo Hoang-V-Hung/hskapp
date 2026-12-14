@@ -6,10 +6,12 @@ import { Text, TouchableOpacity, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-import { RECOMMENDED_SKILLS } from '@/services/education/recommendedLessons';
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+import SectionCard from '@/components/molecules/SectionCard';
+import { skillInfo } from '@/components/molecules/skillInfo';
 
-import { HomeIcon } from '../HomeIcon';
-import { HomeSection } from '../HomeSection';
+import { RECOMMENDED_SKILLS } from '@/services/education/recommendedLessons';
+import { toAppSkill } from '@/services/education/transformers';
 
 type RecommendedLessonsCardProps = {
   readonly level: number;
@@ -17,13 +19,6 @@ type RecommendedLessonsCardProps = {
   readonly onSeeAll: () => void;
   readonly query: UseQueryResult<LessonRecommendation[]>;
 };
-
-const skills = {
-  LISTENING: { icon: 'headphones', label: 'Nghe' },
-  READING: { icon: 'book', label: 'Đọc' },
-  SPEAKING: { icon: 'mic', label: 'Nói' },
-  WRITING: { icon: 'pen', label: 'Viết' },
-} as const;
 
 export function RecommendedLessonsCard({
   level,
@@ -33,15 +28,16 @@ export function RecommendedLessonsCard({
 }: RecommendedLessonsCardProps) {
   const { backgrounds, colors, fonts, layout } = useTheme();
   return (
-    <HomeSection
+    <SectionCard
       actionLabel="Xem tất cả bài luyện kỹ năng"
+      dense
       icon="book"
       onPress={onSeeAll}
       title="Bài học đề xuất"
     >
       <View style={[layout.row, layout.wrap, { gap: 9 }]}>
         {RECOMMENDED_SKILLS.map((skill) => {
-          const { icon, label } = skills[skill];
+          const { icon, label } = skillInfo[toAppSkill(skill)];
           const item = query.data?.find((result) => result.skill === skill);
           const lesson = item?.lesson;
           const failed = query.isError || (item?.failed ?? false);
@@ -91,7 +87,7 @@ export function RecommendedLessonsCard({
               ]}
             >
               <View style={[layout.row, layout.itemsCenter, { gap: 4 }]}>
-                <HomeIcon name={icon} size={21} />
+                <StudyIcon name={icon} size={21} />
                 <Text
                   adjustsFontSizeToFit
                   minimumFontScale={0.8}
@@ -174,6 +170,6 @@ export function RecommendedLessonsCard({
           );
         })}
       </View>
-    </HomeSection>
+    </SectionCard>
   );
 }

@@ -1,56 +1,55 @@
 // @refresh reset
-import { PinyinHint } from '../../components/PinyinHint';
-import {
-  readLearningDraft,
-  clearLearningDraft,
-  useLearningDraft,
-} from '@/services/offline/drafts';
-import { PracticeBookmarkButton } from '../../components/PracticeBookmarkButton';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  practiceContent,
-  PracticeHint,
-  PracticeProgress,
-  PracticeFooter,
-  PracticePanel,
-  PracticeQuestionRow,
-  PracticeImageHint,
-} from '../../components/PracticeUI';
-import { PracticeHeader } from '../../components/PracticeHeader';
-import { useStudyTimer } from '@/hooks/useStudyTimer';
+import type { ReadingSubmission } from './ReadingPracticeResultView';
+
+import { usePracticeSet } from '../usePracticeSet';
 import React, {
-  useState,
-  useMemo,
   useCallback,
-  useRef,
   useEffect,
+  useMemo,
+  useRef,
 } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
   SectionList,
+  Text,
   useWindowDimensions,
+  View,
 } from 'react-native';
-import { AppAlert } from '@/services/feedback/appAlert';
-import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
+
+import { useStudyTimer } from '@/hooks/useStudyTimer';
+import { useTheme, vs } from '@/theme';
+
+import {
+  QuestionGridModal,
+  SubmitConfirmModal,
+} from '@/screens/Education/components';
+
+import { clearLearningDraft } from '@/services/offline/drafts';
+
+import { PinyinHint } from '../../components/PinyinHint';
 import {
   PracticeChoices,
   PracticeInput,
 } from '../../components/PracticeAnswers';
-import { ReadingPracticeQuestion } from '../../types';
-import { ms, vs, useTheme } from '@/theme';
+import { PracticeBookmarkButton } from '../../components/PracticeBookmarkButton';
+import { usePracticeDialogs, usePracticeExit } from '../../components/practiceControls';
+import { PracticeHeader } from '../../components/PracticeHeader';
+import { PracticeScreen, PracticeStatus } from '../../components/PracticeScreen';
 import {
-  SubmitConfirmModal,
-  QuestionGridModal,
-} from '@/screens/Education/components';
+  practiceContent,
+  PracticeFooter,
+  PracticeHint,
+  PracticeImageHint,
+  PracticePanel,
+  PracticeQuestionRow,
+} from '../../components/PracticeUI';
+import { ReadingPracticeQuestion } from '../../types';
 import { ReadingPracticeImage } from './ReadingPracticeImage';
 
 interface Props {
   hskLevel: number;
   practiceSetId: number;
   onBack: () => void;
-  onSubmit?: (result: { score: number, correctCount: number, totalCount: number, answers: Record<string, string>, questions: ReadingPracticeQuestion[], durationInSeconds: number }) => void;
+  onSubmit?: (result: ReadingSubmission) => void;
 }
 
 interface ReadingInstructionGroup {
@@ -337,58 +336,22 @@ const ReadingQuestionCard = React.memo(function ReadingQuestionCard({
     </PracticePanel>
   );
 });
-import { educationApi } from '@/services/education/api';
-import { OfflineUnavailableError } from '@/services/offline/transport';
 import { transformQuestionToReading } from '@/services/education/transformers';
 
 const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: Props) => {
   const { colors } = useTheme();
-  const [questions, setQuestions] = useState<ReadingPracticeQuestion[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [sourceVersion, setSourceVersion] = useState('');
-  const draftKey = `reading:${practiceSetId}`;
+  const {
+    answers, bookmarks, currentIndex, draftKey, handleSelectOption, handleToggleBookmark,
+    isLoading, questions, setCurrentIndex,
+  } = usePracticeSet('READING', hskLevel, practiceSetId, transformQuestionToReading);
+
   const sections = useMemo(() => buildReadingSections(questions), [questions]);
   const { height: windowHeight } = useWindowDimensions();
   const maxPinnedImageHeight = Math.min(vs(220), windowHeight * 0.28);
 
-  useEffect(() => {
-    let cancelled = false;
-    const fetchQuestions = async () => {
-      try {
-        setIsLoading(true);
-        const set = await educationApi.openPracticeSet(practiceSetId);
-        if (set.skill !== 'READING' || set.hskLevel !== hskLevel) {
-          throw new Error('The selected set is not a reading set for this HSK level.');
-        }
-        const mappedQuestions = [...(set.practiceSetQuestions ?? [])]
-          .sort((left, right) => left.order - right.order)
-          .filter(link => link.question)
-          .map(({ question }, idx) => transformQuestionToReading(question, idx + 1));
-        if (!cancelled) {
-          const version = JSON.stringify([set.updatedAt, mappedQuestions.map(question => question.id)]);
-          const draft = readLearningDraft(draftKey, version);
-          setSourceVersion(version); setQuestions(mappedQuestions); setAnswers(draft.answers || {}); setBookmarks(draft.bookmarks || {}); setCurrentIndex(Math.min(mappedQuestions.length - 1, draft.currentIndex || 0));
-        }
-      } catch (err) {
-        if (!cancelled) { setQuestions([]);
-          AppAlert.error('Không thể tải bài luyện', err instanceof OfflineUnavailableError
-            ? err.message
-            : 'Vui lòng kiểm tra kết nối và mở lại bài luyện.'); }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-    fetchQuestions();
-    return () => { cancelled = true; };
-  }, [hskLevel, practiceSetId]);
-
   const studyTimer = useStudyTimer(!isLoading && questions.length > 0, 'practice_reading');
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [bookmarks, setBookmarks] = useState<Record<string, boolean>>({});
-  const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const [showGridModal, setShowGridModal] = useState(false);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  useLearningDraft(draftKey, !isLoading && questions.length > 0, { answers, bookmarks, currentIndex, sourceVersion });
+  const { closeDialog, gridDialog, openGrid, openSubmit, submitDialog } =
+    usePracticeDialogs();
   const sectionListRef = useRef<SectionList<ReadingPracticeQuestion, ReadingQuestionSection>>(null);
   const pendingScroll = useRef<{ sectionIndex: number; itemIndex: number } | null>(null);
   const scrollRetryCount = useRef(0);
@@ -408,21 +371,8 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
   }).current;
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
 
-  const handleSelectOption = useCallback((questionId: string, optionId: string) => {
-    setAnswers(prev => {
-      const next = { ...prev };
-      if (optionId.trim()) next[questionId] = optionId;
-      else delete next[questionId];
-      return next;
-    });
-  }, []);
-
-  const handleToggleBookmark = useCallback((questionId: string) => {
-    setBookmarks(prev => ({ ...prev, [questionId]: !prev[questionId] }));
-  }, []);
-
   const handleConfirmSubmit = () => {
-    setShowSubmitModal(false);
+    closeDialog();
     let correct = 0;
     const gradableQuestions = questions.filter(q => !q.requiresManualReview);
     gradableQuestions.forEach(q => {
@@ -437,7 +387,6 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
   };
 
   const handleGridPress = useCallback((index: number) => {
-    setShowGridModal(false);
     const sectionIndex = sections.findIndex(section => index >= section.startIndex && index < section.startIndex + section.data.length);
     if (sectionIndex < 0) return;
     if (scrollRetryTimer.current) clearTimeout(scrollRetryTimer.current);
@@ -448,22 +397,7 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
     sectionListRef.current?.scrollToLocation({ ...location, animated: true, viewPosition: 0 });
   }, [sections]);
 
-  const handleExitPress = useCallback(() => {
-    AppAlert.confirm(
-      'Thoát bài luyện tập',
-      'Bạn có chắc chắn muốn thoát? Kết quả hiện tại sẽ không được lưu.',
-      [
-        { text: 'Hủy', style: 'cancel' },
-        { text: 'Thoát', style: 'destructive', onPress: onBack },
-      ]
-    );
-  }, [onBack]);
-
-  useScreenBackHandler(() => {
-    if (isLoading || questions.length === 0) onBack();
-    else handleExitPress();
-    return true;
-  });
+  const handleExit = usePracticeExit(onBack, !isLoading && questions.length > 0);
 
   const answeredCount = questions.filter((question) =>
     answers[question.id]?.trim(),
@@ -491,76 +425,20 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
     [questions, answers, bookmarks, currentIndex],
   );
 
-  if (isLoading) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        onTouchStart={studyTimer.markActivity}
-        onTouchMove={studyTimer.markActivity}
-        style={{
-          flex: 1,
-          backgroundColor: colors.white,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Text style={{ fontSize: 16, color: colors.inkMuted }}>
-          Đang tải dữ liệu...
-        </Text>
-      </SafeAreaView>
-    );
-  }
-
-  if (questions.length === 0) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        onTouchStart={studyTimer.markActivity}
-        onTouchMove={studyTimer.markActivity}
-        style={{
-          flex: 1,
-          backgroundColor: colors.white,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Text
-          style={{ fontSize: 16, color: colors.inkMuted, marginBottom: vs(16) }}
-        >
-          Không có câu hỏi nào.
-        </Text>
-        <TouchableOpacity
-          onPress={onBack}
-          style={{
-            padding: ms(12),
-            backgroundColor: colors.primaryAction,
-            borderRadius: ms(8),
-          }}
-        >
-          <Text style={{ color: colors.white, fontWeight: 'bold' }}>
-            Quay lại
-          </Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
+  if (isLoading || questions.length === 0) {
+    return <PracticeStatus loading={isLoading} onBack={onBack} />;
   }
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      onTouchStart={studyTimer.markActivity}
-      onTouchMove={studyTimer.markActivity}
-      style={{ flex: 1, backgroundColor: colors.white }}
-    >
+    <PracticeScreen markActivity={studyTimer.markActivity}>
       <PracticeHeader
-        progressBar={
-          <PracticeProgress completed={answeredCount} total={totalCount} />
-        }
+        completed={answeredCount}
+        total={totalCount}
         title="Luyện tập kỹ năng đọc"
         subtitle={`${answeredCount}/${totalCount} ${countUnit} đã làm`}
-        onBack={handleExitPress}
-        onOpenGrid={() => setShowGridModal(true)}
-        onSubmit={() => setShowSubmitModal(true)}
+        onBack={handleExit}
+        onOpenGrid={openGrid}
+        onSubmit={openSubmit}
         submitLabel={submitLabel}
       />
 
@@ -623,7 +501,7 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
             completed={answeredCount}
             total={totalCount}
             unit={countUnit}
-            onSubmit={() => setShowSubmitModal(true)}
+            onSubmit={openSubmit}
             submitLabel={submitLabel}
           />
         }
@@ -631,8 +509,7 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
 
       {/* Submit Confirm Modal */}
       <SubmitConfirmModal
-        visible={showSubmitModal}
-        onClose={() => setShowSubmitModal(false)}
+        {...submitDialog}
         onConfirm={handleConfirmSubmit}
         title={
           isManualOnly
@@ -650,13 +527,12 @@ const ReadingPracticeSession = ({ hskLevel, practiceSetId, onBack, onSubmit }: P
 
       {/* Grid Modal */}
       <QuestionGridModal
-        visible={showGridModal}
-        onClose={() => setShowGridModal(false)}
+        {...gridDialog}
         items={gridItems}
         title={hasGuidedPractice ? 'Danh sách bài luyện' : undefined}
         onSelectItem={(_item, idx) => handleGridPress(idx)}
       />
-    </SafeAreaView>
+    </PracticeScreen>
   );
 };
 

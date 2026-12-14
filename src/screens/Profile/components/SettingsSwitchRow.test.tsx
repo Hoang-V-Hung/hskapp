@@ -4,8 +4,7 @@ import { createMMKV } from 'react-native-mmkv';
 
 import { ThemeProvider } from '@/theme';
 
-import { DisplaySettingsCard } from './DisplaySettingsCard';
-import { PrivacySettingsCard } from './PrivacySettingsCard';
+import { SettingsSwitchCard } from './SettingsSwitchCard';
 
 test('settings labels can wrap in the remaining space while reserving room for both switches', () => {
   const setAnonymousActivity = jest.fn();
@@ -16,11 +15,16 @@ test('settings labels can wrap in the remaining space while reserving room for b
   ];
   render(
     <ThemeProvider storage={createMMKV()}>
-      <PrivacySettingsCard
-        anonymousActivity
-        setAnonymousActivity={setAnonymousActivity}
+      <SettingsSwitchCard
+        onValueChange={setAnonymousActivity}
+        setting="privacy"
+        value
       />
-      <DisplaySettingsCard setShowPinyin={setShowPinyin} showPinyin />
+      <SettingsSwitchCard
+        onValueChange={setShowPinyin}
+        setting="display"
+        value
+      />
     </ThemeProvider>,
   );
   for (const label of labels) {

@@ -13,6 +13,8 @@ import Svg, { Path } from 'react-native-svg';
 import { Paths } from '@/navigation/paths';
 import type { RootScreenProps } from '@/navigation/types';
 import { useTheme } from '@/theme';
+import currentLevelIllustration from '@/theme/assets/images/survey_1.png';
+import targetLevelIllustration from '@/theme/assets/images/survey_2.png';
 
 import { Logo } from '@/components/atoms';
 import { SafeScreen } from '@/components/templates';
@@ -29,10 +31,25 @@ import {
   setPendingSurvey,
 } from '@/services/storage';
 
+import { DailyTimeQuestion } from './components/DailyTimeQuestion';
 import { SurveyPaginator } from './components/SurveyPaginator';
-import { SurveyStep1 } from './components/SurveyStep1';
-import { SurveyStep2 } from './components/SurveyStep2';
-import { SurveyStep3 } from './components/SurveyStep3';
+import { levels, SurveyQuestion } from './components/SurveyQuestion';
+
+const levelQuestions = [
+  {
+    compactTitle: true,
+    extra: 'Người mới bắt đầu',
+    field: 'currentLevel',
+    image: currentLevelIllustration,
+    title: 'Trình độ HSK hiện tại của bạn là gì?',
+  },
+  {
+    field: 'targetLevel',
+    image: targetLevelIllustration,
+    title: 'Bạn mong muốn đạt trình độ\nHSK nào?',
+  },
+] as const;
+const totalSteps = levelQuestions.length + 1;
 
 const sizes = {
   artworkRatio: 0.78,
@@ -117,7 +134,7 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
     const nextAnswers = { ...answers, [key]: value };
     setAnswers(nextAnswers);
 
-    if (step < 3) {
+    if (step < totalSteps) {
       setStep(step + 1);
     } else {
       finishSurvey(nextAnswers);
@@ -140,6 +157,7 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
   if (!isAuthenticated() || userId == undefined) return undefined;
 
   const pending = studyGoalsMutation.isPending;
+  const levelQuestion = levelQuestions.at(step - 1);
   const shared = {
     disabled: pending,
     frameWidth,
@@ -229,26 +247,19 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
             </View>
           </View>
           <View style={{ flexGrow: 1.2, minHeight: 16 }} />
-          {step === 1 && (
-            <SurveyStep1
+          {levelQuestion ? (
+            <SurveyQuestion
               {...shared}
+              {...levelQuestion}
+              key={levelQuestion.field}
               onNext={(value) => {
-                handleNext('currentLevel', value);
+                handleNext(levelQuestion.field, value);
               }}
-              selected={answers.currentLevel}
+              options={levels}
+              selected={answers[levelQuestion.field]}
             />
-          )}
-          {step === 2 && (
-            <SurveyStep2
-              {...shared}
-              onNext={(value) => {
-                handleNext('targetLevel', value);
-              }}
-              selected={answers.targetLevel}
-            />
-          )}
-          {step === 3 && (
-            <SurveyStep3
+          ) : (
+            <DailyTimeQuestion
               {...shared}
               onNext={(value) => {
                 handleNext('dailyTime', value);
@@ -257,7 +268,7 @@ export default function Survey({ navigation }: RootScreenProps<Paths.Survey>) {
             />
           )}
           <View style={{ flexGrow: 1.6, minHeight: 22 }} />
-          <SurveyPaginator currentStep={step} totalSteps={3} />
+          <SurveyPaginator currentStep={step} totalSteps={totalSteps} />
         </View>
       </ScrollView>
     </SafeScreen>

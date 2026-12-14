@@ -1,57 +1,63 @@
 // @refresh reset
-import { PinyinHint } from '../../components/PinyinHint';
-import IconButton from '@/components/atoms/IconButton';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+import type {
+  VoiceRecorderEvent,
+  VoiceRecorderHandle,
+} from '@/services/audio/VoiceRecorder';
+import type { PronunciationAssessment } from '@/services/education/pronunciation';
+
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
+  AppState,
+  PermissionsAndroid,
+  Platform,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { useStudyTimer } from '@/hooks/useStudyTimer';
+import { hs, ms, useControlSizes, useTheme, vs } from '@/theme';
+
+import IconButton from '@/components/atoms/IconButton';
+import {
+  QuestionGridModal,
+  SubmitConfirmModal,
+} from '@/screens/Education/components';
+
+import { useAudioPlayback } from '@/services/audio/AudioProvider';
+import { VoiceRecorder } from '@/services/audio/VoiceRecorder';
+import { MAX_VOICE_RECORDING_MS } from '@/services/audio/voiceRecordingDocument';
+import { educationApi } from '@/services/education/api';
+import { assessPronunciation } from '@/services/education/pronunciation';
+import { transformQuestionToSpeaking } from '@/services/education/transformers';
+import { AppAlert } from '@/services/feedback/appAlert';
+
+import { PinyinHint } from '../../components/PinyinHint';
+import { usePracticeDialogs, usePracticeExit } from '../../components/practiceControls';
+import { PracticeHeader } from '../../components/PracticeHeader';
+import { PracticeScreen, PracticeStatus } from '../../components/PracticeScreen';
+import {
+  PracticeAction,
   practiceContent,
   PracticeHint,
-  PracticeProgress,
   PracticeNumber,
   PracticePanel,
 } from '../../components/PracticeUI';
-import { PracticeHeader } from '../../components/PracticeHeader';
-import React, {
-  useState,
-  useEffect,
-  useRef,
-  useMemo,
-  useCallback,
-} from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Platform,
-  PermissionsAndroid,
-  ScrollView,
-  AppState,
-} from 'react-native';
-import { AppAlert } from '@/services/feedback/appAlert';
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
-import Svg, { Path } from 'react-native-svg';
-import { educationApi } from '@/services/education/api';
-import { transformQuestionToSpeaking } from '@/services/education/transformers';
 import {
   SpeakingPracticeQuestion,
   SpeakingPracticeResult,
   SpeakingReview,
 } from '../../types';
-import { ms, hs, vs, useControlSizes, useTheme } from '@/theme';
-import {
-  SubmitConfirmModal,
-  QuestionGridModal,
-} from '@/screens/Education/components';
-import { useStudyTimer } from '@/hooks/useStudyTimer';
-import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
-import { useAudioPlayback } from '@/services/audio/AudioProvider';
-import { VoiceRecorder } from '@/services/audio/VoiceRecorder';
-import type {
-  VoiceRecorderEvent,
-  VoiceRecorderHandle,
-} from '@/services/audio/VoiceRecorder';
-import { MAX_VOICE_RECORDING_MS } from '@/services/audio/voiceRecordingDocument';
-import { assessPronunciation } from '@/services/education/pronunciation';
-import type { PronunciationAssessment } from '@/services/education/pronunciation';
 import { SpeakingAssessmentFeedback } from './SpeakingAssessmentFeedback';
 
 interface Props {
@@ -71,8 +77,8 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
   const [currentIndex, setCurrentIndex] = useState(0);
   const [recordState, setRecordState] = useState<RecordState>('idle');
   const [recordTime, setRecordTime] = useState(0);
-  const [showGridModal, setShowGridModal] = useState(false);
-  const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const { closeDialog, gridDialog, openGrid, openSubmit, submitDialog } =
+    usePracticeDialogs();
 
   const [recordings, setRecordings] = useState<Record<string, Recording>>({});
   const assessmentRequests = useRef(new Map<string, AbortController>());
@@ -166,22 +172,7 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
     }
   };
 
-  const handleExit = () => {
-    AppAlert.confirm(
-      'Thoát luyện tập',
-      'Bạn có chắc muốn thoát? Kết quả hiện tại sẽ không được lưu.',
-      [
-        { text: 'Hủy', style: 'cancel' },
-        { text: 'Thoát', style: 'destructive', onPress: onBack },
-      ]
-    );
-  };
-
-  useScreenBackHandler(() => {
-    if (isLoading || questions.length === 0) onBack();
-    else handleExit();
-    return true;
-  });
+  const handleExit = usePracticeExit(onBack, !isLoading && questions.length > 0, 'speaking');
 
   const requestMicrophonePermission = async () => {
     if (Platform.OS === 'android') {
@@ -268,13 +259,13 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
       selectQuestion(currentIndex + 1);
     } else {
       // Auto open submit modal when clicking next on the last question
-      setShowSubmitModal(true);
+      openSubmit();
     }
   };
 
   const handleConfirmSubmit = () => {
     if (isCapturing || isGrading) return;
-    setShowSubmitModal(false);
+    closeDialog();
     recorder.current?.cancel();
     const scores = Object.values(recordings).flatMap((recording) =>
       recording.assessment ? [recording.assessment.score] : [],
@@ -329,80 +320,20 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
     isCurrent: index === currentIndex,
   })), [questions, recordings, currentIndex]);
 
-  if (isLoading) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        onTouchStart={studyTimer.markActivity}
-        onTouchMove={studyTimer.markActivity}
-        style={{
-          flex: 1,
-          backgroundColor: colors.white,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Text style={{ fontSize: ms(16), color: colors.inkMuted }}>
-          Đang tải dữ liệu...
-        </Text>
-      </SafeAreaView>
-    );
-  }
-
-  if (questions.length === 0 || !currentQ) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        onTouchStart={studyTimer.markActivity}
-        onTouchMove={studyTimer.markActivity}
-        style={{
-          flex: 1,
-          backgroundColor: colors.white,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Text
-          style={{
-            fontSize: ms(16),
-            color: colors.inkMuted,
-            marginBottom: vs(16),
-          }}
-        >
-          Không có câu hỏi nào.
-        </Text>
-        <TouchableOpacity
-          onPress={onBack}
-          style={{
-            padding: ms(12),
-            backgroundColor: colors.primaryAction,
-            borderRadius: ms(8),
-          }}
-        >
-          <Text style={{ color: colors.white, fontWeight: 'bold' }}>
-            Quay lại
-          </Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
+  if (isLoading || !currentQ) {
+    return <PracticeStatus loading={isLoading} onBack={onBack} />;
   }
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      onTouchStart={studyTimer.markActivity}
-      onTouchMove={studyTimer.markActivity}
-      style={{ flex: 1, backgroundColor: colors.white }}
-    >
+    <PracticeScreen markActivity={studyTimer.markActivity}>
       <PracticeHeader
-        progressBar={
-          <PracticeProgress completed={answeredCount} total={totalCount} />
-        }
+        completed={answeredCount}
+        total={totalCount}
         title="Luyện tập kỹ năng nói"
         subtitle={`${answeredCount}/${totalCount} câu đã ghi âm`}
         onBack={handleExit}
-        onOpenGrid={() => setShowGridModal(true)}
-        onSubmit={() => setShowSubmitModal(true)}
+        onOpenGrid={openGrid}
+        onSubmit={openSubmit}
         submitLabel="Hoàn thành"
         disabled={isCapturing || isGrading}
       />
@@ -504,61 +435,22 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
               {currentQ.meaning}
             </Text>
 
-            {/* State: IDLE */}
-            {recordState === 'idle' && (
-              <View style={{ alignItems: 'center', marginTop: vs(16) }}>
+            {(recordState === 'idle' || recordState === 'recording') && (
+              <View style={{alignItems:'center',marginTop:vs(16)}}>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  accessibilityLabel="Bắt đầu ghi âm"
-                  onPress={startRecording}
+                  accessibilityLabel={recordState === 'idle' ? 'Bắt đầu ghi âm' : 'Dừng ghi âm'}
+                  onPress={recordState === 'idle' ? startRecording : stopRecording}
                   style={{
-                    width: controlSizes.recordButton,
-                    height: controlSizes.recordButton,
-                    borderRadius: controlSizes.recordButton / 2,
-                    backgroundColor: colors.primary,
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    marginBottom: vs(12),
-                  }}
-                >
-                  <Svg
-                    height={controlSizes.icon}
-                    viewBox="0 0 24 24"
-                    width={controlSizes.icon}
-                  >
-                    <Path
-                      d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"
-                      fill="none"
-                      stroke={colors.white}
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Svg>
-                </TouchableOpacity>
-                <Text style={{ fontSize: ms(14), color: colors.inkMuted }}>
-                  Nhấn để ghi âm
-                </Text>
-              </View>
-            )}
-
-            {/* State: RECORDING */}
-            {recordState === 'recording' && (
-              <View style={{ alignItems: 'center', marginTop: vs(16) }}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Dừng ghi âm"
-                  onPress={stopRecording}
-                  style={{
-                    width: controlSizes.recordButton,
-                    height: controlSizes.recordButton,
-                    borderRadius: controlSizes.recordButton / 2,
-                    backgroundColor: colors.red500,
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    marginBottom: vs(12),
-                  }}
-                >
+                    width:controlSizes.recordButton,
+                    height:controlSizes.recordButton,
+                    borderRadius:controlSizes.recordButton/2,
+                    backgroundColor:recordState === 'idle' ? colors.primary : colors.red500,
+                    justifyContent:'center',
+                    alignItems:'center',
+                    marginBottom:vs(12),
+                  }}>
+                  {recordState === 'idle' ? <StudyIcon name="mic" size={controlSizes.icon} color={colors.white}/> : (
                   <View
                     style={{
                       width: ms(16),
@@ -567,7 +459,11 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
                       borderRadius: ms(4),
                     }}
                   />
+                  )}
                 </TouchableOpacity>
+                {recordState === 'idle' ? (
+                  <Text style={{fontSize:ms(14),color:colors.inkMuted}}>Nhấn để ghi âm</Text>
+                ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <View
                     style={{
@@ -583,6 +479,7 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
                     {MAX_VOICE_RECORDING_MS / 1000}s – bấm để dừng
                   </Text>
                 </View>
+                )}
               </View>
             )}
 
@@ -702,81 +599,10 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
                     marginTop: vs(8),
                   }}
                 >
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    onPress={handleRetry}
-                    style={{
-                      flex: 1,
-                      borderWidth: 1,
-                      borderColor: colors.fieldBorder,
-                      borderRadius: ms(8),
-                      paddingVertical: vs(12),
-                      alignItems: 'center',
-                      flexDirection: 'row',
-                      justifyContent: 'center',
-                      gap: hs(6),
-                    }}
-                  >
-                    <Svg height={ms(16)} viewBox="0 0 24 24" width={ms(16)}>
-                      <Path
-                        d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"
-                        fill="none"
-                        stroke={colors.inkMuted}
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </Svg>
-                    <Text
-                      style={{
-                        color: colors.inkNavy,
-                        fontSize: ms(15),
-                        fontWeight: '700',
-                      }}
-                    >
-                      Đọc lại
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    disabled={currentIndex === totalCount - 1 && isGrading}
-                    accessibilityRole="button"
-                    onPress={handleNext}
-                    style={{
-                      flex: 1,
-                      backgroundColor: colors.primaryAction,
-                      borderRadius: ms(8),
-                      paddingVertical: vs(12),
-                      alignItems: 'center',
-                      flexDirection: 'row',
-                      justifyContent: 'center',
-                      gap: hs(6),
-                      opacity:
-                        currentIndex === totalCount - 1 && isGrading ? 0.5 : 1,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: colors.white,
-                        fontSize: ms(16),
-                        fontWeight: '700',
-                      }}
-                    >
-                      {currentIndex < totalCount - 1
-                        ? 'Tiếp theo'
-                        : 'Hoàn thành'}
-                    </Text>
-                    <Svg height={ms(16)} viewBox="0 0 24 24" width={ms(16)}>
-                      <Path
-                        d="M5 12h14M12 5l7 7-7 7"
-                        fill="none"
-                        stroke={colors.white}
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </Svg>
-                  </TouchableOpacity>
+                  <PracticeAction icon="repeat" label="Đọc lại" onPress={handleRetry} variant="outline" />
+                  <PracticeAction disabled={currentIndex === totalCount - 1 && isGrading}
+                     icon="arrow" label={currentIndex < totalCount - 1 ? 'Tiếp theo' : 'Hoàn thành'}
+                     onPress={handleNext} />
                 </View>
               </View>
             )}
@@ -786,8 +612,7 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
 
       {/* Submit Confirm Modal */}
       <SubmitConfirmModal
-        visible={showSubmitModal}
-        onClose={() => setShowSubmitModal(false)}
+        {...submitDialog}
         onConfirm={handleConfirmSubmit}
         title="Hoàn thành bài luyện nói?"
         confirmButtonText="Hoàn thành"
@@ -797,16 +622,14 @@ export const SpeakingPracticeView = ({ hskLevel, topic, onBack, onSubmit }: Prop
 
       {/* Grid Modal */}
       <QuestionGridModal
-        visible={showGridModal}
-        onClose={() => setShowGridModal(false)}
+        {...gridDialog}
         title="Danh sách câu luyện nói"
         items={gridItems}
         onSelectItem={(_item, index) => {
-          setShowGridModal(false);
           selectQuestion(index);
         }}
       />
       <VoiceRecorder ref={recorder} onEvent={handleRecorderEvent} />
-    </SafeAreaView>
+    </PracticeScreen>
   );
 };

@@ -1,4 +1,4 @@
-import type { WritingPracticeWord } from './WritingPracticeView';
+import type { WritingPracticeWord } from './useWritingWords';
 
 import { useState } from 'react';
 import { Text } from 'react-native';
@@ -10,13 +10,16 @@ import {
   PracticeWordReview,
   ReviewFilters,
 } from '../components/PracticeResultCard';
-type Props = {
+export type WritingSubmission = {
   readonly answeredCount: number;
-  readonly onBackToSetup: () => void;
-  readonly onRetake: () => void;
+  readonly durationInSeconds: number;
   readonly statuses: Record<string, string>;
   readonly totalCount: number;
   readonly words: WritingPracticeWord[];
+};
+type Props = Omit<WritingSubmission, 'durationInSeconds'> & {
+  readonly onBackToSetup: () => void;
+  readonly onRetake: () => void;
 };
 export function WritingPracticeResultView({
   answeredCount,

@@ -1,90 +1,106 @@
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
-import Svg, { Path, Polygon, Polyline, Line } from 'react-native-svg';
+import { Text, TouchableOpacity, View } from 'react-native';
+import Svg, { Line, Path, Polygon, Polyline } from 'react-native-svg';
+
 import { useTheme } from '@/theme';
 
 interface FlashCardProps {
   character: string;
-  translation: string;
   currentIndex: number;
-  totalCards: number;
-  onNext?: () => void;
-  onPrev?: () => void;
-  onPlayAudio?: () => void;
   onExpand?: () => void;
+  onNext?: () => void;
+  onPlayAudio?: () => void;
+  onPrev?: () => void;
+  totalCards: number;
+  translation: string;
 }
 
 const ExpandIcon = ({ color }: { color: string }) => (
-  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+  <Svg
+    fill="none"
+    height={24}
+    stroke={color}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={2}
+    viewBox="0 0 24 24"
+    width={24}
+  >
     <Polyline points="15 3 21 3 21 9" />
     <Polyline points="9 21 3 21 3 15" />
-    <Line x1="21" y1="3" x2="14" y2="10" />
-    <Line x1="3" y1="21" x2="10" y2="14" />
+    <Line x1="21" x2="14" y1="3" y2="10" />
+    <Line x1="3" x2="10" y1="21" y2="14" />
     <Polyline points="21 15 21 21 15 21" />
     <Polyline points="3 9 3 3 9 3" />
-    <Line x1="21" y1="21" x2="14" y2="14" />
-    <Line x1="3" y1="3" x2="10" y2="10" />
+    <Line x1="21" x2="14" y1="21" y2="14" />
+    <Line x1="3" x2="10" y1="3" y2="10" />
   </Svg>
 );
 
 const SpeakerIcon = ({ color }: { color: string }) => (
-  <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+  <Svg
+    fill="none"
+    height={28}
+    stroke={color}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={2}
+    viewBox="0 0 24 24"
+    width={28}
+  >
     <Polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
     <Path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
   </Svg>
 );
 
-const ChevronLeftIcon = ({ color }: { color: string }) => (
-  <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-    <Polyline points="15 18 9 12 15 6" />
-  </Svg>
-);
-
-const ChevronRightIcon = ({ color }: { color: string }) => (
-  <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-    <Polyline points="9 18 15 12 9 6" />
-  </Svg>
-);
-
 const FlashCard = ({
   character,
-  translation,
   currentIndex,
-  totalCards,
-  onNext,
-  onPrev,
-  onPlayAudio,
   onExpand,
+  onNext,
+  onPlayAudio,
+  onPrev,
+  totalCards,
+  translation,
 }: FlashCardProps) => {
-  const { colors, layout, fonts } = useTheme();
+  const { colors, fonts, layout } = useTheme();
 
   return (
     <View
       style={[
         {
-          width: '100%', // Responsive width
-          maxWidth: 500, // Max width for tablets
-          minHeight: 450,
           backgroundColor: '#FFFFFF',
+          borderColor: colors.gray200,
           borderRadius: 16,
           borderWidth: 1,
-          borderColor: colors.gray200,
+          elevation: 2,
+          maxWidth: 500, // Max width for tablets
+          minHeight: 450,
           padding: 24,
           shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
+          shadowOffset: { height: 2, width: 0 },
           shadowOpacity: 0.1,
           shadowRadius: 4,
-          elevation: 2,
+          width: '100%', // Responsive width
         },
       ]}
     >
       {/* Header */}
-      <View style={[layout.row, layout.justifyBetween, layout.itemsCenter, { marginBottom: 60 }]}>
+      <View
+        style={[
+          layout.row,
+          layout.justifyBetween,
+          layout.itemsCenter,
+          { marginBottom: 60 },
+        ]}
+      >
         <TouchableOpacity onPress={onExpand} style={{ padding: 8 }}>
           <ExpandIcon color="#33c9fc" />
         </TouchableOpacity>
 
-        <Text style={[fonts.weight_400, { fontSize: 20, color: colors.gray800 }]}>
+        <Text
+          style={[fonts.weight_400, { color: colors.gray800, fontSize: 20 }]}
+        >
           {currentIndex}/{totalCards}
         </Text>
 
@@ -94,13 +110,18 @@ const FlashCard = ({
       </View>
 
       {/* Body */}
-      <View style={[layout.itemsCenter, { marginBottom: 80, flex: 1, justifyContent: 'center' }]}>
+      <View
+        style={[
+          layout.itemsCenter,
+          { flex: 1, justifyContent: 'center', marginBottom: 80 },
+        ]}
+      >
         <Text
           style={[
             fonts.bold,
             {
-              fontSize: 100,
               color: '#333333',
+              fontSize: 100,
               marginBottom: 24,
             },
           ]}
@@ -111,8 +132,8 @@ const FlashCard = ({
           style={[
             fonts.weight_400,
             {
-              fontSize: 32,
               color: '#555555',
+              fontSize: 32,
             },
           ]}
         >
@@ -120,43 +141,42 @@ const FlashCard = ({
         </Text>
       </View>
 
-      {/* Footer Buttons */}
-      <View style={[layout.row, layout.justifyBetween]}>
-        <TouchableOpacity
-          onPress={onPrev}
-          style={[
-            layout.flex_1,
-            layout.itemsCenter,
-            layout.justifyCenter,
-            {
-              borderWidth: 1,
-              borderColor: colors.gray200,
-              borderRadius: 8,
-              paddingVertical: 12,
-              marginRight: 8,
-            },
-          ]}
-        >
-          <ChevronLeftIcon color="#33c9fc" />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={onNext}
-          style={[
-            layout.flex_1,
-            layout.itemsCenter,
-            layout.justifyCenter,
-            {
-              borderWidth: 1,
-              borderColor: colors.gray200,
-              borderRadius: 8,
-              paddingVertical: 12,
-              marginLeft: 8,
-            },
-          ]}
-        >
-          <ChevronRightIcon color="#33c9fc" />
-        </TouchableOpacity>
+      <View style={[layout.row, { gap: 16 }]}>
+        {[
+          { label: 'Thẻ trước', onPress: onPrev, points: '15 18 9 12 15 6' },
+          { label: 'Thẻ tiếp', onPress: onNext, points: '9 18 15 12 9 6' },
+        ].map(({ label, onPress, points }) => (
+          <TouchableOpacity
+            accessibilityLabel={label}
+            accessibilityRole="button"
+            key={label}
+            onPress={onPress}
+            style={[
+              layout.flex_1,
+              layout.itemsCenter,
+              layout.justifyCenter,
+              {
+                borderColor: colors.gray200,
+                borderRadius: 8,
+                borderWidth: 1,
+                paddingVertical: 12,
+              },
+            ]}
+          >
+            <Svg
+              fill="none"
+              height={32}
+              stroke="#33c9fc"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={3}
+              viewBox="0 0 24 24"
+              width={32}
+            >
+              <Polyline points={points} />
+            </Svg>
+          </TouchableOpacity>
+        ))}
       </View>
     </View>
   );

@@ -3,14 +3,90 @@ import type { ReactNode } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import { useTheme } from '@/theme';
+import { ms, useTheme, vs } from '@/theme';
 
-import { StudyIcon } from '@/components/atoms/StudyIcon';
+import { StudyIcon, type StudyIconName } from '@/components/atoms/StudyIcon';
 
 type ProgressProps = {
   readonly completed: number;
   readonly total: number;
 };
+
+const compactButton = { font: 14, icon: 20, padding: 9, radius: 10 };
+const regularButton = { font: 16, icon: 16, padding: 12, radius: 8 };
+
+type ActionProps = {
+  readonly disabled?: boolean;
+  readonly icon?: StudyIconName;
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly variant?: 'accent' | 'light' | 'outline' | 'primary';
+};
+
+export function PracticeAction({
+  disabled = false,
+  icon = undefined,
+  label,
+  onPress,
+  variant = 'primary',
+}: ActionProps) {
+  const { backgrounds, colors, fonts, layout } = useTheme();
+  const primary = variant === 'primary';
+  const outlined = variant === 'outline';
+  const compact = !primary && !outlined;
+  const accent = variant === 'accent';
+  const textColor = primary
+    ? colors.onPrimary
+    : accent
+      ? colors.blueAccent
+      : compact && icon
+        ? colors.inkMuted
+        : colors.inkNavy;
+  const sizes = compact ? compactButton : regularButton;
+  const graphic = icon ? (
+    <StudyIcon
+      color={outlined ? colors.inkMuted : textColor}
+      name={icon}
+      size={ms(sizes.icon)}
+    />
+  ) : undefined;
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={[
+        layout.flex_1,
+        layout.row,
+        layout.itemsCenter,
+        layout.justifyCenter,
+        {
+          borderRadius: compact ? sizes.radius : ms(sizes.radius),
+          gap: 6,
+          minHeight: 44,
+          paddingHorizontal: 4,
+          paddingVertical: compact ? sizes.padding : vs(sizes.padding),
+        },
+        primary && backgrounds.primaryAction,
+        outlined && { borderColor: colors.fieldBorder, borderWidth: 1 },
+        compact && (accent ? backgrounds.blueTint : backgrounds.primaryLight),
+        disabled && { opacity: 0.5 },
+      ]}
+    >
+      {!primary && graphic}
+      <Text
+        style={[
+          fonts.alignCenter,
+          compact && icon ? fonts.weight_600 : fonts.weight_700,
+          { color: textColor, flexShrink: 1, fontSize: ms(sizes.font) },
+        ]}
+      >
+        {label}
+      </Text>
+      {primary ? graphic : undefined}
+    </TouchableOpacity>
+  );
+}
 
 export function PracticePanel({
   children,

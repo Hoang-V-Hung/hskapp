@@ -20,21 +20,12 @@ export function SettingsPanel({
   icon,
   title,
 }: Props) {
-  const { backgrounds, colors, fonts, layout } = useTheme();
+  const { backgrounds, components, fonts, layout } = useTheme();
   return (
     <View
       style={[
-        backgrounds.white,
-        {
-          borderColor: colors.panelBorder,
-          borderRadius: 15,
-          borderWidth: 1,
-          elevation: 2,
-          shadowColor: colors.primaryAction,
-          shadowOffset: { height: 3, width: 0 },
-          shadowOpacity: 0.055,
-          shadowRadius: 7,
-        },
+        components.sectionPanel,
+        { borderRadius: 15, shadowOpacity: 0.055 },
       ]}
     >
       <View

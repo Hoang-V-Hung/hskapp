@@ -1,14 +1,10 @@
 import React from 'react';
-import {
-  Modal,
-  View,
-  Text,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  ScrollView,
-} from 'react-native';
-import { ms, hs, vs, useTheme } from '@/theme';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+
+import { hs, ms, useTheme, vs } from '@/theme';
+
 import PopupCloseIcon from '@/components/atoms/PopupCloseIcon';
+import { DialogFrame } from '@/components/molecules/DialogFrame';
 
 export interface QuestionGridItem {
   id: string | number;
@@ -59,13 +55,29 @@ export const QuestionGridModal: React.FC<QuestionGridModalProps> = ({
     onSelectItem(item, index);
   };
 
+  const legend = isReviewMode
+    ? [
+        { label: 'Đúng', color: colors.success },
+        { label: 'Sai', color: colors.red500 },
+        { label: 'Chưa trả lời', color: 'transparent', dashed: true },
+      ]
+    : [
+        { label: 'Đã trả lời', color: colors.dialogAction },
+        { label: 'Chưa trả lời', color: colors.gray50 },
+        { label: 'Đang học', color: colors.accentLightBlue, outlined: true },
+        { label: 'Đã đánh dấu', color: colors.warningText },
+      ];
+  const groups = sections?.length
+    ? sections
+    : [{ title: '', items: items ?? [] }];
+
   const renderGridItem = (item: QuestionGridItem, index: number) => {
     const label = item.index !== undefined ? item.index : index + 1;
     let bgColor: string = colors.gray50;
     let textColor: string = colors.dialogText;
     let borderColor: string = 'transparent';
     let borderWidth = 0;
-    let borderStyle = 'solid';
+    let borderStyle: 'dashed' | 'solid' = 'solid';
 
     if (isReviewMode) {
       if (item.requiresManualReview) {
@@ -104,7 +116,7 @@ export const QuestionGridModal: React.FC<QuestionGridModalProps> = ({
           backgroundColor: bgColor,
           borderColor,
           borderWidth,
-          borderStyle: borderStyle as any,
+          borderStyle,
           justifyContent: 'center',
           alignItems: 'center',
         }}
@@ -132,216 +144,143 @@ export const QuestionGridModal: React.FC<QuestionGridModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View
+    <DialogFrame
+      animationType="slide"
+      onClose={onClose}
+      shadeOpacity={0.5}
+      panelStyle={{ width: '90%', borderRadius: ms(12), padding: ms(16) }}
+      visible={visible}
+    >
+      {/* Header */}
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'center',
+          alignItems: 'center',
+          marginBottom: vs(16),
+        }}
+      >
+        <Text
           style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.5)',
-            justifyContent: 'center',
-            alignItems: 'center',
+            fontSize: ms(20),
+            fontWeight: '800',
+            color: colors.dialogText,
           }}
         >
-          <TouchableWithoutFeedback>
-            <View
-              style={{
-                width: '90%',
-                maxHeight: '80%',
-                backgroundColor: colors.dialogBackground,
-                borderRadius: ms(12),
-                padding: ms(16),
-              }}
-            >
-              {/* Header */}
-              <View
+          {title}
+        </Text>
+        <TouchableOpacity
+          onPress={onClose}
+          hitSlop={{ top: 20, bottom: 20, left: 20, right: 20 }}
+          style={{
+            position: 'absolute',
+            right: 0,
+            padding: ms(10),
+            zIndex: 10,
+          }}
+        >
+          <PopupCloseIcon />
+        </TouchableOpacity>
+      </View>
+
+      {/* Grid content */}
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {subtitle && (
+          <Text
+            style={{
+              fontSize: ms(16),
+              fontWeight: '700',
+              color: colors.dialogText,
+              marginBottom: vs(12),
+            }}
+          >
+            {subtitle}
+          </Text>
+        )}
+
+        {groups.map((sec, index) => (
+          <View key={sec.key || sec.title || index}>
+            {sec.title ? (
+              <Text
                 style={{
-                  flexDirection: 'row',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  marginBottom: vs(16),
+                  fontSize: ms(16),
+                  fontWeight: '700',
+                  color: colors.primaryAction,
+                  marginBottom: vs(12),
+                  borderLeftWidth: 3,
+                  borderLeftColor: colors.dialogAction,
+                  paddingLeft: hs(8),
                 }}
               >
-                <Text style={{ fontSize: ms(20), fontWeight: '800', color: colors.dialogText }}>
-                  {title}
-                </Text>
-                <TouchableOpacity
-                  onPress={onClose}
-                  hitSlop={{ top: 20, bottom: 20, left: 20, right: 20 }}
-                  style={{ position: 'absolute', right: 0, padding: ms(10), zIndex: 10 }}
-                >
-                  <PopupCloseIcon />
-                </TouchableOpacity>
-              </View>
-
-              {/* Grid content */}
-              <ScrollView showsVerticalScrollIndicator={false}>
-                {subtitle && (
-                  <Text
-                    style={{
-                      fontSize: ms(16),
-                      fontWeight: '700',
-                      color: colors.dialogText,
-                      marginBottom: vs(12),
-                    }}
-                  >
-                    {subtitle}
-                  </Text>
-                )}
-
-                {sections && sections.length > 0 ? (
-                  sections.map((sec, secIdx) => (
-                    <View key={sec.key || sec.title || secIdx}>
-                      <Text
-                        style={{
-                          fontSize: ms(16),
-                          fontWeight: '700',
-                          color: colors.primaryAction,
-                          marginBottom: vs(12),
-                          borderLeftWidth: 3,
-                          borderLeftColor: colors.dialogAction,
-                          paddingLeft: hs(8),
-                        }}
-                      >
-                        {sec.title}
-                      </Text>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          flexWrap: 'wrap',
-                          gap: ms(12),
-                          marginBottom: vs(24),
-                        }}
-                      >
-                        {sec.items.map((item, idx) => renderGridItem(item, idx))}
-                      </View>
-                    </View>
-                  ))
-                ) : items ? (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      gap: ms(12),
-                      marginBottom: vs(24),
-                    }}
-                  >
-                    {items.map((item, idx) => renderGridItem(item, idx))}
-                  </View>
-                ) : null}
-              </ScrollView>
-
-              {/* Legend */}
-              {showLegend && (
-                isReviewMode ? (
-                  <View style={{ marginTop: vs(16), gap: vs(8) }}>
-                    {(items ?? sections?.flatMap(section => section.items) ?? []).some(item => item.requiresManualReview) && (
-                      <Text style={{ fontSize: ms(14), color: colors.dialogText }}>Ô xám: tự đối chiếu, không tính vào điểm tự động</Text>
-                    )}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: hs(8) }}>
-                      <View
-                        style={{
-                          width: ms(10),
-                          height: ms(10),
-                          borderRadius: ms(5),
-                          backgroundColor: colors.success,
-                        }}
-                      />
-                      <Text style={{ fontSize: ms(14), color: colors.dialogText, fontWeight: '500' }}>
-                        Đúng
-                      </Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: hs(8) }}>
-                      <View
-                        style={{
-                          width: ms(10),
-                          height: ms(10),
-                          borderRadius: ms(5),
-                          backgroundColor: colors.red500,
-                        }}
-                      />
-                      <Text style={{ fontSize: ms(14), color: colors.dialogText, fontWeight: '500' }}>
-                        Sai
-                      </Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: hs(8) }}>
-                      <View
-                        style={{
-                          width: ms(12),
-                          height: ms(12),
-                          borderRadius: ms(2),
-                          borderWidth: 1,
-                          borderColor: colors.gray200,
-                          borderStyle: 'dashed',
-                        }}
-                      />
-                      <Text style={{ fontSize: ms(14), color: colors.dialogText, fontWeight: '500' }}>
-                        Chưa trả lời
-                      </Text>
-                    </View>
-                  </View>
-                ) : (
-                  <View style={{ marginTop: vs(16), gap: vs(8) }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: hs(8) }}>
-                      <View
-                        style={{
-                          width: ms(10),
-                          height: ms(10),
-                          borderRadius: ms(5),
-                          backgroundColor: colors.dialogAction,
-                        }}
-                      />
-                      <Text style={{ fontSize: ms(14), color: colors.primaryAction, fontWeight: '600' }}>
-                        Đã trả lời
-                      </Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: hs(8) }}>
-                      <View
-                        style={{
-                          width: ms(10),
-                          height: ms(10),
-                          borderRadius: ms(5),
-                          backgroundColor: colors.gray50,
-                        }}
-                      />
-                      <Text style={{ fontSize: ms(14), color: colors.primaryAction, fontWeight: '600' }}>
-                        Chưa trả lời
-                      </Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: hs(8) }}>
-                      <View
-                        style={{
-                          width: ms(10),
-                          height: ms(10),
-                          borderRadius: ms(5),
-                          backgroundColor: colors.accentLightBlue,
-                          borderWidth: 1,
-                          borderColor: colors.dialogAction,
-                        }}
-                      />
-                      <Text style={{ fontSize: ms(14), color: colors.primaryAction, fontWeight: '600' }}>
-                        Đang học
-                      </Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: hs(8) }}>
-                      <View
-                        style={{
-                          width: ms(10),
-                          height: ms(10),
-                          borderRadius: ms(5),
-                          backgroundColor: colors.warningText,
-                        }}
-                      />
-                      <Text style={{ fontSize: ms(14), color: colors.primaryAction, fontWeight: '600' }}>
-                        Đã đánh dấu
-                      </Text>
-                    </View>
-                  </View>
-                )
-              )}
+                {sec.title}
+              </Text>
+            ) : undefined}
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: ms(12),
+                marginBottom: vs(24),
+              }}
+            >
+              {sec.items.map((item, index) => renderGridItem(item, index))}
             </View>
-          </TouchableWithoutFeedback>
+          </View>
+        ))}
+      </ScrollView>
+
+      {showLegend && (
+        <View style={{ marginTop: vs(16), gap: vs(8) }}>
+          {isReviewMode &&
+          groups.some((group) =>
+            group.items.some((item) => item.requiresManualReview),
+          ) ? (
+            <Text style={{ fontSize: ms(14), color: colors.dialogText }}>
+              Ô xám: tự đối chiếu, không tính vào điểm tự động
+            </Text>
+          ) : undefined}
+          {legend.map((entry) => (
+            <View
+              key={entry.label}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: hs(8) }}
+            >
+              <View
+                style={[
+                  {
+                    width: ms(10),
+                    height: ms(10),
+                    borderRadius: ms(5),
+                    backgroundColor: entry.color,
+                  },
+                  'dashed' in entry && {
+                    width: ms(12),
+                    height: ms(12),
+                    borderRadius: ms(2),
+                    borderWidth: 1,
+                    borderColor: colors.gray200,
+                    borderStyle: 'dashed',
+                  },
+                  'outlined' in entry && {
+                    borderWidth: 1,
+                    borderColor: colors.dialogAction,
+                  },
+                ]}
+              />
+              <Text
+                style={{
+                  fontSize: ms(14),
+                  color: isReviewMode
+                    ? colors.dialogText
+                    : colors.primaryAction,
+                  fontWeight: isReviewMode ? '500' : '600',
+                }}
+              >
+                {entry.label}
+              </Text>
+            </View>
+          ))}
         </View>
-      </TouchableWithoutFeedback>
-    </Modal>
+      )}
+    </DialogFrame>
   );
 };

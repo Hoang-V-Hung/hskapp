@@ -1,3 +1,4 @@
+import { profileName } from '@/services/auth/displayName';
 // @refresh reset
 import { useIsFocused } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -72,7 +73,8 @@ export function GameContent({
     setScreen({ key: currentKey, view: 'main' });
   }
 
-  const { data: profile } = useProfile();
+  const profileQuery = useProfile();
+  const profile = profileQuery.data;
   const leaderboard = useExperienceLeaderboard();
   const leaderboardData = leaderboard.data;
   const gameLeaderboardList = leaderboardData?.leaderboard ?? [];
@@ -186,12 +188,14 @@ export function GameContent({
         onExit={handleReturnToLobby}
         onForfeit={confirmLeaveBattle}
         onPlayAgain={handleSearch}
+        profile={profile}
         state={state}
       />
     ) : (
       <GameMatchingView
         onCancel={handleReturnToLobby}
         onReady={handleReady}
+        profileQuery={profileQuery}
         state={state}
       />
     );
@@ -205,9 +209,7 @@ export function GameContent({
     );
   const player = {
     level: userLevel,
-    name:
-      [profile?.fullName, profile?.username].find((name) => name?.trim()) ??
-      'Người chơi',
+    name: profileName(profile, 'Người chơi'),
     photoUrl: profile?.photo?.path,
     totalExp: userTotalXp,
   };

@@ -7,9 +7,10 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
 
+import { LeaderboardRow } from '@/components/molecules/LeaderboardRow';
+
 import { GameArt } from './GameArt';
 import { BackAction, GameNotice, GameScreen, PlayerCard } from './GameUI';
-import { LeaderboardRow } from './LeaderboardRow';
 import { Podium } from './Podium';
 
 const previewSize = 7;

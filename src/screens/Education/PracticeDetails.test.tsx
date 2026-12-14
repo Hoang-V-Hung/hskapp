@@ -235,6 +235,11 @@ test('reading counts manual answers separately from graded choices, with review 
     '你好',
   );
   expect(screen.getByText('2/2 mục đã làm')).toBeTruthy();
+  const field = screen.getByLabelText('Câu trả lời cho các mục trong hình');
+  fireEvent.changeText(field, '  ');
+  expect(screen.getByText('1/2 mục đã làm')).toBeTruthy();
+  expect(screen.getByLabelText('Bỏ đánh dấu câu 1')).toBeTruthy();
+  fireEvent.changeText(field, '你好');
   finish();
   expect(mockClear).toHaveBeenCalledWith('reading:5');
   screen.unmount();

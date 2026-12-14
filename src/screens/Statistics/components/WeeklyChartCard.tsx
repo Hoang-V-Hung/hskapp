@@ -4,11 +4,20 @@ import { Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-import { MetricPair, StatHeading, StatPanel } from './StatisticsUI';
-import { formatStudySeconds, fromHours } from './studyTime';
+import SectionCard from '@/components/molecules/SectionCard';
 
-const weekdays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-const weekLength = weekdays.length;
+import {
+  formatStudySeconds,
+  fromHours,
+  studyDateKey,
+  studyWeekSeconds,
+  weekDayIndex,
+  weekDays,
+} from '@/services/analytics/studyTime';
+
+import { MetricPair } from './StatisticsUI';
+
+const weekLength = weekDays.length;
 const bar = { empty: 6, max: 42, min: 11 };
 type Props = {
   readonly data: DashboardStatsResponse | undefined;
@@ -17,9 +26,7 @@ type Props = {
 
 export function WeeklyChartCard({ data, dataStatus }: Props) {
   const { colors, fonts, layout } = useTheme();
-  const week =
-    data?.chart7DaysSeconds ??
-    (data?.chart7Days ?? []).map((hours) => fromHours(hours));
+  const week = studyWeekSeconds(data);
   const daily =
     week.length === weekLength
       ? week
@@ -28,22 +35,19 @@ export function WeeklyChartCard({ data, dataStatus }: Props) {
   const average = data?.weekAverageSeconds ?? fromHours(data?.averagePerDay);
   const days = data?.weekDaysStudied ?? data?.totalDaysStudied ?? 0;
   const streak = data?.weekLongestStreak ?? data?.longestStreak ?? 0;
-  const todayIndex = data?.studyDate
-    ? new Date(`${data.studyDate}T00:00:00Z`).getUTCDay()
-    : new Date().getDay();
+  const todayIndex = weekDayIndex(data?.studyDate ?? studyDateKey());
   const columns = daily.map((seconds, index) => {
     const date = data?.chart7Dates?.[index];
-    const weekday = date
-      ? new Date(`${date}T00:00:00Z`).getUTCDay()
-      : undefined;
-    const label = weekdays[weekday ?? (todayIndex + index + 1) % weekLength];
+    const label =
+      weekDays[
+        date ? weekDayIndex(date) : (todayIndex + index + 1) % weekLength
+      ];
     const height =
       seconds > 0 ? Math.max(bar.min, (bar.max * seconds) / peak) : bar.empty;
     return { height, isToday: index === weekLength - 1, label, seconds };
   });
   return (
-    <StatPanel>
-      <StatHeading icon="week" title="7 ngày gần nhất" />
+    <SectionCard icon="week" title="7 ngày gần nhất">
       <View style={{ gap: 8 }}>
         <View style={[layout.row, layout.itemsEnd, { minHeight: 65 }]}>
           {columns.map(({ height, isToday, label, seconds }) => (
@@ -107,6 +111,6 @@ export function WeeklyChartCard({ data, dataStatus }: Props) {
           ]}
         />
       </View>
-    </StatPanel>
+    </SectionCard>
   );
 }

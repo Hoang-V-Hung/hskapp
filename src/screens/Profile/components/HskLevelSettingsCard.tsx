@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
-  Pressable,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -12,6 +10,7 @@ import {
 import { useTheme } from '@/theme';
 
 import { StudyIcon } from '@/components/atoms/StudyIcon';
+import { DialogFrame } from '@/components/molecules/DialogFrame';
 
 import { SettingsPanel } from './SettingsPanel';
 
@@ -93,237 +92,215 @@ export function HskLevelSettingsCard({
         </View>
       </SettingsPanel>
       {step !== 'closed' && (
-        <Modal animationType="fade" onRequestClose={close} transparent visible>
-          <View
-            style={[
-              layout.flex_1,
-              layout.itemsCenter,
-              layout.justifyCenter,
-              backgrounds.popupShade,
-            ]}
-          >
-            <Pressable
-              accessible={false}
-              onPress={close}
-              style={[layout.absolute, layout.fullWidth, layout.fullHeight]}
-            />
-            <View
-              accessibilityViewIsModal
-              style={[
-                backgrounds.white,
-                {
-                  borderRadius: 17,
-                  maxHeight: '88%',
-                  maxWidth: 365,
-                  overflow: 'hidden',
-                  width: '82%',
-                },
-              ]}
-            >
-              <ScrollView
-                bounces={false}
-                contentContainerStyle={{ padding: 16 }}
-              >
-                {step === 'picker' ? (
-                  <>
-                    <View
-                      style={[
-                        layout.row,
-                        layout.itemsCenter,
-                        { gap: 12, marginBottom: 10, paddingLeft: 3 },
-                      ]}
-                    >
-                      <StudyIcon
-                        color={colors.primary}
-                        name="graduation"
-                        size={30}
-                      />
-                      <Text
-                        accessibilityRole="header"
-                        style={[
-                          layout.flex_1,
-                          fonts.inkNavy,
-                          fonts.weight_800,
-                          { fontSize: 19 },
-                        ]}
-                      >
-                        Chọn trình độ
-                      </Text>
+        <DialogFrame
+          onClose={close}
+          panelStyle={[
+            backgrounds.white,
+            {
+              borderRadius: 17,
+              maxHeight: '88%',
+              maxWidth: 365,
+              overflow: 'hidden',
+              width: '82%',
+            },
+          ]}
+          visible
+        >
+          <ScrollView bounces={false} contentContainerStyle={{ padding: 16 }}>
+            {step === 'picker' ? (
+              <>
+                <View
+                  style={[
+                    layout.row,
+                    layout.itemsCenter,
+                    { gap: 12, marginBottom: 10, paddingLeft: 3 },
+                  ]}
+                >
+                  <StudyIcon
+                    color={colors.primary}
+                    name="graduation"
+                    size={30}
+                  />
+                  <Text
+                    accessibilityRole="header"
+                    style={[
+                      layout.flex_1,
+                      fonts.inkNavy,
+                      fonts.weight_800,
+                      { fontSize: 19 },
+                    ]}
+                  >
+                    Chọn trình độ
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityLabel="Đóng"
+                    accessibilityRole="button"
+                    hitSlop={6}
+                    onPress={close}
+                    style={[
+                      layout.itemsCenter,
+                      layout.justifyCenter,
+                      { height: 34, width: 34 },
+                    ]}
+                  >
+                    <StudyIcon color={colors.inkNavy} name="close" size={21} />
+                  </TouchableOpacity>
+                </View>
+                <View accessibilityRole="radiogroup">
+                  {levels.map((level) => {
+                    const active = currentLevel === level;
+                    return (
                       <TouchableOpacity
-                        accessibilityLabel="Đóng"
-                        accessibilityRole="button"
-                        hitSlop={6}
-                        onPress={close}
+                        accessibilityLabel={`HSK ${level}`}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: active }}
+                        key={level}
+                        onPress={() => {
+                          setStep(active ? 'closed' : level);
+                        }}
                         style={[
+                          layout.row,
                           layout.itemsCenter,
-                          layout.justifyCenter,
-                          { height: 34, width: 34 },
-                        ]}
-                      >
-                        <StudyIcon
-                          color={colors.inkNavy}
-                          name="close"
-                          size={21}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                    <View accessibilityRole="radiogroup">
-                      {levels.map((level) => {
-                        const active = currentLevel === level;
-                        return (
-                          <TouchableOpacity
-                            accessibilityLabel={`HSK ${level}`}
-                            accessibilityRole="radio"
-                            accessibilityState={{ checked: active }}
-                            key={level}
-                            onPress={() => {
-                              setStep(active ? 'closed' : level);
-                            }}
-                            style={[
-                              layout.row,
-                              layout.itemsCenter,
-                              layout.justifyBetween,
-                              {
-                                minHeight: 44,
-                                paddingHorizontal: 15,
-                                paddingVertical: 7,
-                              },
-                              level !== levels.length &&
-                                !active &&
-                                level + 1 !== currentLevel && {
-                                  borderBottomWidth: 1,
-                                  borderColor: colors.panelBorder,
-                                },
-                              active && [
-                                backgrounds.blueTint,
-                                { borderRadius: 12 },
-                              ],
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                fonts.inkNavy,
-                                { fontSize: 16 },
-                                active && fonts.weight_700,
-                              ]}
-                            >
-                              HSK {level}
-                            </Text>
-                            <View
-                              style={[
-                                layout.itemsCenter,
-                                layout.justifyCenter,
-                                {
-                                  borderColor: colors.outline,
-                                  borderRadius: 11,
-                                  borderWidth: 1.5,
-                                  height: 21,
-                                  width: 21,
-                                },
-                                active && [
-                                  backgrounds.primary,
-                                  { borderColor: colors.primary },
-                                ],
-                              ]}
-                            >
-                              {active ? (
-                                <StudyIcon
-                                  color={colors.white}
-                                  name="check"
-                                  size={16}
-                                />
-                              ) : undefined}
-                            </View>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </>
-                ) : (
-                  <View style={layout.itemsCenter}>
-                    <View
-                      style={[
-                        layout.itemsCenter,
-                        layout.justifyCenter,
-                        backgrounds.blueTint,
-                        { borderRadius: 36, height: 72, width: 72 },
-                      ]}
-                    >
-                      <StudyIcon name="levelChange" size={51} />
-                      <View style={layout.absolute}>
-                        <StudyIcon name="graduation" size={23} />
-                      </View>
-                    </View>
-                    <Text
-                      accessibilityRole="header"
-                      style={[
-                        fonts.alignCenter,
-                        fonts.inkNavy,
-                        fonts.weight_800,
-                        {
-                          fontSize: 20,
-                          lineHeight: 25,
-                          marginBottom: 20,
-                          marginTop: 12,
-                        },
-                      ]}
-                    >
-                      Chuyển trình độ của bạn sang HSK {step}?
-                    </Text>
-                    <View style={[layout.fullWidth, layout.row, { gap: 12 }]}>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        onPress={close}
-                        style={[
-                          layout.flex_1,
-                          layout.itemsCenter,
-                          layout.justifyCenter,
+                          layout.justifyBetween,
                           {
-                            borderColor: colors.fieldBorder,
-                            borderRadius: 12,
-                            borderWidth: 1,
                             minHeight: 44,
+                            paddingHorizontal: 15,
+                            paddingVertical: 7,
                           },
+                          level !== levels.length &&
+                            !active &&
+                            level + 1 !== currentLevel && {
+                              borderBottomWidth: 1,
+                              borderColor: colors.panelBorder,
+                            },
+                          active && [
+                            backgrounds.blueTint,
+                            { borderRadius: 12 },
+                          ],
                         ]}
                       >
                         <Text
                           style={[
-                            fonts.primaryAction,
-                            fonts.weight_700,
-                            fonts.size_16,
+                            fonts.inkNavy,
+                            { fontSize: 16 },
+                            active && fonts.weight_700,
                           ]}
                         >
-                          Hủy
+                          HSK {level}
                         </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        disabled={isSaving}
-                        onPress={() => {
-                          close();
-                          onLevelChange(step);
-                        }}
-                        style={[
-                          layout.flex_1,
-                          layout.itemsCenter,
-                          layout.justifyCenter,
-                          backgrounds.primaryAction,
-                          { borderRadius: 12, minHeight: 44 },
-                        ]}
-                      >
-                        <Text
-                          style={[fonts.white, fonts.weight_700, fonts.size_16]}
+                        <View
+                          style={[
+                            layout.itemsCenter,
+                            layout.justifyCenter,
+                            {
+                              borderColor: colors.outline,
+                              borderRadius: 11,
+                              borderWidth: 1.5,
+                              height: 21,
+                              width: 21,
+                            },
+                            active && [
+                              backgrounds.primary,
+                              { borderColor: colors.primary },
+                            ],
+                          ]}
                         >
-                          Xác nhận
-                        </Text>
+                          {active ? (
+                            <StudyIcon
+                              color={colors.white}
+                              name="check"
+                              size={16}
+                            />
+                          ) : undefined}
+                        </View>
                       </TouchableOpacity>
-                    </View>
+                    );
+                  })}
+                </View>
+              </>
+            ) : (
+              <View style={layout.itemsCenter}>
+                <View
+                  style={[
+                    layout.itemsCenter,
+                    layout.justifyCenter,
+                    backgrounds.blueTint,
+                    { borderRadius: 36, height: 72, width: 72 },
+                  ]}
+                >
+                  <StudyIcon name="levelChange" size={51} />
+                  <View style={layout.absolute}>
+                    <StudyIcon name="graduation" size={23} />
                   </View>
-                )}
-              </ScrollView>
-            </View>
-          </View>
-        </Modal>
+                </View>
+                <Text
+                  accessibilityRole="header"
+                  style={[
+                    fonts.alignCenter,
+                    fonts.inkNavy,
+                    fonts.weight_800,
+                    {
+                      fontSize: 20,
+                      lineHeight: 25,
+                      marginBottom: 20,
+                      marginTop: 12,
+                    },
+                  ]}
+                >
+                  Chuyển trình độ của bạn sang HSK {step}?
+                </Text>
+                <View style={[layout.fullWidth, layout.row, { gap: 12 }]}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={close}
+                    style={[
+                      layout.flex_1,
+                      layout.itemsCenter,
+                      layout.justifyCenter,
+                      {
+                        borderColor: colors.fieldBorder,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        minHeight: 44,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        fonts.primaryAction,
+                        fonts.weight_700,
+                        fonts.size_16,
+                      ]}
+                    >
+                      Hủy
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={isSaving}
+                    onPress={() => {
+                      close();
+                      onLevelChange(step);
+                    }}
+                    style={[
+                      layout.flex_1,
+                      layout.itemsCenter,
+                      layout.justifyCenter,
+                      backgrounds.primaryAction,
+                      { borderRadius: 12, minHeight: 44 },
+                    ]}
+                  >
+                    <Text
+                      style={[fonts.white, fonts.weight_700, fonts.size_16]}
+                    >
+                      Xác nhận
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </ScrollView>
+        </DialogFrame>
       )}
     </>
   );

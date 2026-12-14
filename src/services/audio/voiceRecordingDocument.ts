@@ -21,12 +21,15 @@ function releaseSession(session) {
   stopTracks(session.stream);
   if (currentSession === session) currentSession = null;
 }
-function failSession(session, error) {
+function discardSession(session) {
   session.discarded = true;
   releaseSession(session);
   if (session.recorder && session.recorder.state !== 'inactive') {
     try { session.recorder.stop(); } catch (_) {}
   }
+}
+function failSession(session, error) {
+  discardSession(session);
   var denied = error && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError');
   notify({ type: 'error', operation: 'recording', questionId: session.questionId,
     message: denied ? 'Chưa được cấp quyền micro. Vui lòng cho phép ghi âm trong cài đặt.' : 'Không thể ghi âm. Vui lòng kiểm tra micro và thử lại.' });
@@ -44,11 +47,7 @@ function cancelRecording() {
   var session = currentSession;
   pausePlayback();
   if (!session) return;
-  session.discarded = true;
-  releaseSession(session);
-  if (session.recorder && session.recorder.state !== 'inactive') {
-    try { session.recorder.stop(); } catch (_) {}
-  }
+  discardSession(session);
   notify({ type: 'cancelled', questionId: session.questionId });
 }
 function startRecording(questionId) {

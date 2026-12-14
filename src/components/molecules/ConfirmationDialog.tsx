@@ -1,37 +1,39 @@
 import type { ReactNode } from 'react';
+
 import { useEffect, useRef } from 'react';
 import {
   Keyboard,
-  Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
-  View,
   useWindowDimensions,
+  View,
 } from 'react-native';
-import { ms, useControlSizes, useTheme } from '@/theme';
+
 import { useReducedMotion } from '@/navigation/useReducedMotion';
+import { ms, useControlSizes, useTheme } from '@/theme';
+
+import { DialogFrame } from '@/components/molecules/DialogFrame';
 
 interface Props {
-  visible: boolean;
-  title: string;
-  message?: string;
+  buttons: { onPress: () => void; secondary?: boolean; text: string }[];
   children?: ReactNode;
+  message?: string;
   onClose?: () => void;
-  buttons: { text: string; onPress: () => void; secondary?: boolean }[];
+  title: string;
+  visible: boolean;
 }
 
 export default function ConfirmationDialog({
-  visible,
-  title,
-  message,
-  children,
-  onClose,
   buttons,
+  children,
+  message,
+  onClose,
+  title,
+  visible,
 }: Props) {
   const { colors } = useTheme();
-  const { height, width, fontScale } = useWindowDimensions();
+  const { fontScale, height, width } = useWindowDimensions();
   const sizes = useControlSizes();
   const reducedMotion = useReducedMotion();
   const pressed = useRef(false);
@@ -52,124 +54,100 @@ export default function ConfirmationDialog({
     callback();
   };
   return (
-    <Modal
-      visible={visible}
-      transparent
+    <DialogFrame
       animationType={reducedMotion ? 'none' : 'fade'}
-      onRequestClose={() => act(onClose)}
+      onClose={() => {
+        act(onClose);
+      }}
+      overlayStyle={{ paddingHorizontal: '7.5%', paddingVertical: 48 }}
+      panelStyle={{
+        borderRadius: ms(16),
+        maxHeight: Math.max(160, height - 96),
+        maxWidth: 420,
+        padding: ms(24),
+        width: '100%',
+      }}
+      shadeOpacity={0.4}
+      testID="app-alert"
+      visible={visible}
     >
-      <View style={styles.overlay}>
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: colors.mediaBackground, opacity: 0.4 },
-          ]}
-        />
-        <Pressable
-          accessible={false}
-          style={StyleSheet.absoluteFill}
-          onPress={() => act(onClose)}
-          testID="app-alert-backdrop"
-        />
-        <View
-          accessibilityViewIsModal
-          testID="app-alert-dialog"
+      <ScrollView bounces={false} style={{ flexShrink: 1 }}>
+        <Text
+          accessibilityRole="header"
           style={{
-            backgroundColor: colors.dialogBackground,
-            borderRadius: ms(16),
-            maxHeight: Math.max(160, height - 96),
-            maxWidth: 420,
-            padding: ms(24),
-            width: '100%',
+            color: colors.dialogText,
+            fontSize: ms(18),
+            fontWeight: '700',
+            lineHeight: ms(26),
+            textAlign: 'center',
           }}
         >
-          <ScrollView bounces={false} style={{ flexShrink: 1 }}>
-            <Text
-              accessibilityRole="header"
-              style={{
-                color: colors.dialogText,
-                fontSize: ms(18),
-                lineHeight: ms(26),
-                fontWeight: '700',
-                textAlign: 'center',
+          {title}
+        </Text>
+        {!!message && (
+          <Text
+            style={{
+              color: colors.dialogText,
+              fontSize: ms(14),
+              lineHeight: ms(22),
+              marginTop: ms(14),
+              textAlign: 'center',
+            }}
+          >
+            {message}
+          </Text>
+        )}
+        {children}
+        <View
+          style={{
+            flexDirection: stacked ? 'column' : 'row',
+            gap: ms(16),
+            marginTop: ms(24),
+          }}
+        >
+          {buttons.map((button, index) => (
+            <Pressable
+              accessibilityRole="button"
+              key={index}
+              onPress={() => {
+                act(button.onPress);
               }}
+              style={({ pressed: down }) => ({
+                alignItems: 'center',
+                backgroundColor: button.secondary
+                  ? colors.dialogBackground
+                  : colors.primaryAction,
+                borderColor: button.secondary
+                  ? colors.dialogBorder
+                  : colors.primaryAction,
+                borderRadius: ms(12),
+                borderWidth: 1,
+                flex: stacked ? undefined : 1,
+                justifyContent: 'center',
+                minHeight: sizes.touchTarget,
+                opacity: down ? 0.75 : 1,
+                paddingHorizontal: ms(10),
+                paddingVertical: ms(12),
+              })}
+              testID={`app-alert-button-${index}`}
             >
-              {title}
-            </Text>
-            {!!message && (
               <Text
                 style={{
-                  color: colors.dialogText,
+                  color: button.secondary
+                    ? colors.dialogText
+                    : colors.onPrimary,
                   fontSize: ms(14),
-                  lineHeight: ms(22),
-                  marginTop: ms(14),
+                  fontWeight: '700',
+                  lineHeight: ms(20),
                   textAlign: 'center',
                 }}
               >
-                {message}
+                {button.text}
               </Text>
-            )}
-            {children}
-            <View
-              style={{
-                flexDirection: stacked ? 'column' : 'row',
-                gap: ms(16),
-                marginTop: ms(24),
-              }}
-            >
-              {buttons.map((button, index) => (
-                <Pressable
-                  key={index}
-                  accessibilityRole="button"
-                  onPress={() => act(button.onPress)}
-                  testID={`app-alert-button-${index}`}
-                  style={({ pressed: down }) => ({
-                    alignItems: 'center',
-                    backgroundColor: button.secondary
-                      ? colors.dialogBackground
-                      : colors.primaryAction,
-                    borderColor: button.secondary
-                      ? colors.dialogBorder
-                      : colors.primaryAction,
-                    borderWidth: 1,
-                    borderRadius: ms(12),
-                    flex: stacked ? undefined : 1,
-                    justifyContent: 'center',
-                    minHeight: sizes.touchTarget,
-                    opacity: down ? 0.75 : 1,
-                    paddingHorizontal: ms(10),
-                    paddingVertical: ms(12),
-                  })}
-                >
-                  <Text
-                    style={{
-                      color: button.secondary
-                        ? colors.dialogText
-                        : colors.onPrimary,
-                      fontSize: ms(14),
-                      lineHeight: ms(20),
-                      fontWeight: '700',
-                      textAlign: 'center',
-                    }}
-                  >
-                    {button.text}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </ScrollView>
+            </Pressable>
+          ))}
         </View>
-      </View>
-    </Modal>
+      </ScrollView>
+    </DialogFrame>
   );
 }
-
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: '7.5%',
-    paddingVertical: 48,
-  },
-});

@@ -1,43 +1,47 @@
+import type { User } from '@/services/auth/types';
+
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 
 import { useProfilePreference } from '@/hooks/useProfilePreference';
 import { useTheme } from '@/theme';
 
-import { UserAvatar } from '@/components/atoms';
+import { LeaderboardRow } from '@/components/molecules/LeaderboardRow';
+import SectionCard from '@/components/molecules/SectionCard';
 
-import { useProfile } from '@/services/auth';
 import {
   getTotalExperience,
   useExperienceLeaderboard,
 } from '@/services/leaderboard';
 
-import { HomeSection } from '../HomeSection';
-
 type HomeLeaderboardCardProps = {
   readonly onSeeAll: () => void;
+  readonly profile: undefined | User;
 };
 
 const visibleRanks = 3;
 
-export function HomeLeaderboardCard({ onSeeAll }: HomeLeaderboardCardProps) {
+export function HomeLeaderboardCard({
+  onSeeAll,
+  profile,
+}: HomeLeaderboardCardProps) {
   const { backgrounds, colors, fonts, layout } = useTheme();
-  const { data: profile } = useProfile();
   const { data, isError, isLoading, refetch } = useExperienceLeaderboard();
   const [anonymous] = useProfilePreference(profile?.id, 'anonymousActivity');
+  const anonymousUserId = anonymous ? profile?.id : undefined;
   const entries = data?.leaderboard ?? [];
   const top = entries.slice(0, visibleRanks);
   const current = entries.find((row) => row.id === profile?.id);
   const rank = current?.rank ?? data?.myRank;
   const partial = data && !data.hasAuthoritativeRanks && !data.isComplete;
-  const rankColors = [colors.amber, colors.violet, colors.rankBronze];
   const showOwnRank =
     profile &&
     top.length > 0 &&
     !top.some((row) => row.id === profile.id) &&
     rank != undefined;
   return (
-    <HomeSection
+    <SectionCard
       actionLabel="Xem tất cả bảng xếp hạng"
+      dense
       icon="trophy"
       onPress={onSeeAll}
       title={partial ? 'EXP trong danh sách đã tải' : 'Bảng xếp hạng'}
@@ -65,81 +69,13 @@ export function HomeLeaderboardCard({ onSeeAll }: HomeLeaderboardCardProps) {
         </TouchableOpacity>
       )}
       {top.map((entry, index) => (
-        <View
+        <LeaderboardRow
+          anonymous={entry.id === anonymousUserId}
+          first={index === 0}
+          item={entry}
           key={entry.id}
-          style={[
-            layout.row,
-            layout.itemsCenter,
-            { gap: 12, paddingHorizontal: 3 },
-          ]}
-        >
-          <View
-            style={[
-              layout.itemsCenter,
-              layout.justifyCenter,
-              {
-                backgroundColor:
-                  entry.rank == undefined
-                    ? colors.tabInactive
-                    : rankColors[index],
-                borderRadius: 13,
-                height: 25,
-                minWidth: 25,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                entry.rank == undefined || index === 1
-                  ? fonts.white
-                  : fonts.inkNavy,
-                fonts.weight_800,
-                { fontSize: 13 },
-              ]}
-            >
-              {entry.rank ?? '—'}
-            </Text>
-          </View>
-          <View
-            style={[
-              layout.row,
-              layout.itemsCenter,
-              layout.flex_1,
-              {
-                borderColor: colors.panelBorder,
-                borderTopWidth: index === 0 ? 0 : 1,
-                gap: 12,
-                minHeight: 46,
-              },
-            ]}
-          >
-            <UserAvatar
-              photoUrl={
-                anonymous && entry.id === profile?.id
-                  ? undefined
-                  : entry.photo?.path
-              }
-              size={34}
-            />
-            <View style={layout.flex_1}>
-              <Text
-                numberOfLines={1}
-                style={[fonts.ink, fonts.weight_700, { fontSize: 15 }]}
-              >
-                {anonymous && entry.id === profile?.id
-                  ? 'Ẩn danh'
-                  : ([entry.fullName, entry.email].find(Boolean) ??
-                    `Học viên #${entry.id}`)}
-              </Text>
-              <Text style={[fonts.inkMuted, { fontSize: 12 }]}>
-                HSK {entry.currentHskLevel ?? '—'}
-              </Text>
-            </View>
-            <Text style={[fonts.inkMuted, fonts.weight_700, { fontSize: 15 }]}>
-              {entry.totalExp.toLocaleString('vi-VN')} EXP
-            </Text>
-          </View>
-        </View>
+          podiumIndex={index}
+        />
       ))}
       {showOwnRank ? (
         <View
@@ -163,7 +99,7 @@ export function HomeLeaderboardCard({ onSeeAll }: HomeLeaderboardCardProps) {
           </Text>
         </View>
       ) : undefined}
-    </HomeSection>
+    </SectionCard>
   );
 }
 export default HomeLeaderboardCard;

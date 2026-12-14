@@ -1,54 +1,59 @@
 // @refresh reset
-import {
-  readLearningDraft,
-  clearLearningDraft,
-  useLearningDraft,
-  remainingExamSeconds,
-} from '@/services/offline/drafts';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  practiceContent,
-  PracticeHint,
-  PracticeProgress,
-  PracticeFooter,
-} from '../../components/PracticeUI';
-import { StudyIcon } from '@/components/atoms/StudyIcon';
-import { PracticeHeader } from '../../components/PracticeHeader';
-import {
-  SharedAudioHeader,
-  SharedAudioEnd,
-} from '../../components/SharedAudioHeader';
-import {
-  buildSharedAudioRows,
-  audioStickyHeaderIndices,
-} from '../../components/sharedAudioRows';
+import { useQuestionResponses } from '../../components/useQuestionResponses';
 import type { SharedAudioRow } from '../../components/sharedAudioRows';
-import { useAudioListScroll } from '../../components/useAudioListScroll';
-import { useStudyTimer } from '@/hooks/useStudyTimer';
-import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Text,
-  View,
+  AppState,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
-  Keyboard,
-  AppState,
+  Text,
+  View,
 } from 'react-native';
-import { AppAlert } from '@/services/feedback/appAlert';
+
+import { useStudyTimer } from '@/hooks/useStudyTimer';
+import { ms, useTheme } from '@/theme';
+
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+import {
+  QuestionGridModal,
+  QuestionGridSection,
+  SubmitConfirmModal,
+} from '@/screens/Education/components';
+
 import {
   hasExamAnswer,
   hasExamAnswerKey,
   isExamAnswerCorrect,
 } from '@/services/exams/answers';
-import { HskExamQuestionCard } from './HskExamQuestionCard';
-import { ms, useTheme } from '@/theme';
+import { AppAlert } from '@/services/feedback/appAlert';
 import {
-  SubmitConfirmModal,
-  QuestionGridModal,
-  QuestionGridSection,
-} from '@/screens/Education/components';
+  clearLearningDraft,
+  readLearningDraft,
+  remainingExamSeconds,
+  useLearningDraft,
+} from '@/services/offline/drafts';
+
+import { usePracticeDialogs, usePracticeExit } from '../../components/practiceControls';
+import { PracticeHeader } from '../../components/PracticeHeader';
+import { PracticeScreen, PracticeStatus } from '../../components/PracticeScreen';
+import {
+  practiceContent,
+  PracticeFooter,
+  PracticeHint,
+} from '../../components/PracticeUI';
+import {
+  SharedAudioEnd,
+  SharedAudioHeader,
+} from '../../components/SharedAudioHeader';
+import {
+  audioStickyHeaderIndices,
+  buildSharedAudioRows,
+} from '../../components/sharedAudioRows';
+import { useAudioListScroll } from '../../components/useAudioListScroll';
+import { HskExamQuestionCard } from './HskExamQuestionCard';
 
 interface Props {
   examId: string;
@@ -117,14 +122,16 @@ const ExamTimer = ({
   );
 };
 
-import { ActivityIndicator } from 'react-native';
-import { examsApi, ExamResponseMismatchError } from '@/services/exams/api';
+import { ExamResponseMismatchError, examsApi } from '@/services/exams/api';
 import { transformBackendExamToApp } from '@/services/exams/transformers';
 import { OfflineUnavailableError } from '@/services/offline/transport';
-import { HskExam, ExamQuestion } from '../../types';
+
+import { ExamQuestion, HskExam } from '../../types';
 
 export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isReviewMode, reviewAnswers, reviewQuestions }: Props) => {
   const { colors } = useTheme();
+  const { answers, bookmarks, handleSelectOption, handleToggleBookmark, restoreResponses } =
+    useQuestionResponses(reviewAnswers, isReviewMode);
   const draftKey = `exam:${examId}`;
   const deadline = React.useRef(readLearningDraft(draftKey).deadline || Date.now() + durationMin * 60000).current;
   const submitted = React.useRef(false);
@@ -156,8 +163,7 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
         const hasGradedReview = reviewQuestions?.length && reviewQuestions.every(question => question.requiresManualReview || hasExamAnswerKey(question));
         setFullExam(isReviewMode && hasGradedReview ? { ...examApp, questions: reviewQuestions } : examApp);
         const draft = isReviewMode ? {} : readLearningDraft(draftKey);
-        setAnswers(reviewAnswers || draft.answers || {});
-        setBookmarks(draft.bookmarks || {});
+        restoreResponses({ ...draft, answers: reviewAnswers ?? draft.answers });
       } catch (err) {
         if (!cancelled) { setFullExam(null); AppAlert.error('Không thể tải đề thi', err instanceof ExamResponseMismatchError || err instanceof OfflineUnavailableError ? err.message : 'Vui lòng kiểm tra kết nối.', [{ text: 'OK', onPress: () => onBackRef.current() }]); }
       } finally {
@@ -166,7 +172,7 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
     };
     fetchExam();
     return () => { cancelled = true; };
-  }, [examId, isReviewMode, reviewQuestions, reviewAnswers]);
+  }, [draftKey, examId, isReviewMode, reviewQuestions, reviewAnswers, restoreResponses]);
 
   const studyTimer = useStudyTimer(!isLoading && !isReviewMode && (fullExam?.questions?.length ?? 0) > 0, 'hsk_exam');
   const questions = useMemo(() => fullExam?.questions || [], [fullExam]);
@@ -174,12 +180,10 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
   const stickyHeaders = useMemo(() => audioStickyHeaderIndices(questionRows, 1), [questionRows]);
   const { listRef: flatListRef, scrollToQuestion, rememberHeaderHeight, onScrollToIndexFailed } = useAudioListScroll(questionRows);
 
-  const [answers, setAnswers] = useState<Record<string, string>>(reviewAnswers || {});
-  const [bookmarks, setBookmarks] = useState<Record<string, boolean>>({});
   
   useLearningDraft(draftKey, !isLoading && !isReviewMode && questions.length > 0, { answers, bookmarks, deadline });
-  const [showGridModal, setShowGridModal] = useState(false);
-  const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const { closeDialog, gridDialog, openGrid, openSubmit, submitDialog } =
+    usePracticeDialogs();
   const [currentQuestionId, setCurrentQuestionId] = useState<string | null>(null);
   
 
@@ -191,17 +195,8 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
   }).current;
   const viewabilityConfig = React.useRef({ itemVisiblePercentThreshold: 50 }).current;
 
-  const handleSelectOption = useCallback((questionId: string, optionId: string) => {
-    if (isReviewMode) return;
-    setAnswers(prev => ({ ...prev, [questionId]: optionId }));
-  }, [isReviewMode]);
-
-  const handleToggleBookmark = useCallback((questionId: string) => {
-    setBookmarks(prev => ({ ...prev, [questionId]: !prev[questionId] }));
-  }, []);
-
   const handleConfirmSubmit = () => {
-    setShowSubmitModal(false);
+    closeDialog();
     if (!onSubmit || !questions.length || submitted.current) return;
     const gradedQuestions = questions.filter(question => !question.requiresManualReview && hasExamAnswerKey(question));
     
@@ -245,7 +240,6 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
     const dataIndex = questionRows.findIndex(row => row.kind === 'question' && row.question.id === qId);
     const row = questionRows[dataIndex];
     scrollToQuestion(dataIndex, row?.kind === 'question' ? row.sharedAudioHeaderId : undefined);
-    setShowGridModal(false);
   };
 
   const answeredCount = questions.filter((q) =>
@@ -296,26 +290,7 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
     ].filter(section => section.items.length > 0);
   }, [questions, answers, bookmarks, currentQuestionId, isReviewMode]);
 
-  const handleExitPress = () => {
-    if (isReviewMode) {
-      onBack();
-      return;
-    }
-    AppAlert.confirm(
-      'Thoát bài thi HSK',
-      'Bạn có chắc chắn muốn thoát? Kết quả làm bài hiện tại sẽ không được lưu.',
-      [
-        { text: 'Hủy', style: 'cancel' },
-        { text: 'Thoát', style: 'destructive', onPress: onBack },
-      ]
-    );
-  };
-
-  useScreenBackHandler(() => {
-    if (isLoading || questions.length === 0) onBack();
-    else handleExitPress();
-    return true;
-  });
+  const handleExit = usePracticeExit(onBack, !isLoading && questions.length > 0 && !isReviewMode, 'exam');
 
   const renderItem = useCallback(
     ({ item }: { item: SharedAudioRow<ExamQuestion> }) => {
@@ -352,50 +327,30 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
   );
 
   if (isLoading) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        onTouchStart={studyTimer.markActivity}
-        onTouchMove={studyTimer.markActivity}
-        style={{
-          flex: 1,
-          backgroundColor: colors.white,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <ActivityIndicator size="large" color={colors.primaryAction} />
-      </SafeAreaView>
-    );
+    return <PracticeStatus loading={isLoading} onBack={onBack} variant="exam" />;
   }
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      onTouchStart={studyTimer.markActivity}
-      onTouchMove={studyTimer.markActivity}
-      style={{ flex: 1, backgroundColor: colors.white }}
-    >
+    <PracticeScreen markActivity={studyTimer.markActivity}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <PracticeHeader
-          progressBar={
-            <PracticeProgress completed={answeredCount} total={totalCount} />
-          }
+          completed={answeredCount}
+          total={totalCount}
           title={
             isReviewMode
               ? `Xem lại đề HSK ${examLevel}`
               : `Đề thi HSK ${examLevel}`
           }
           subtitle={`${answeredCount}/${totalCount} câu đã làm`}
-          onBack={handleExitPress}
+          onBack={handleExit}
           onOpenGrid={() => {
             Keyboard.dismiss();
-            setShowGridModal(true);
+            openGrid();
           }}
-          onSubmit={isReviewMode ? onBack : () => setShowSubmitModal(true)}
+          onSubmit={isReviewMode ? onBack : openSubmit}
           submitLabel={isReviewMode ? 'Về kết quả' : 'Nộp bài'}
           timer={
             !isReviewMode ? (
@@ -437,7 +392,7 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
                   ? `Đúng ${reviewGraded.filter((q) => isExamAnswerCorrect(q, answers[q.id])).length}/${reviewGraded.length} câu chấm tự động.`
                   : undefined
               }
-              onSubmit={isReviewMode ? onBack : () => setShowSubmitModal(true)}
+              onSubmit={isReviewMode ? onBack : openSubmit}
               submitLabel={isReviewMode ? 'Về kết quả' : 'Nộp bài'}
             />
           }
@@ -445,8 +400,7 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
 
         {/* Grid Modal */}
         <QuestionGridModal
-          visible={showGridModal}
-          onClose={() => setShowGridModal(false)}
+          {...gridDialog}
           subtitle="Câu hỏi"
           sections={gridSections}
           isReviewMode={isReviewMode}
@@ -455,12 +409,11 @@ export const HskExamTestView = ({ examId, durationMin, onBack, onSubmit, isRevie
 
         {/* Submit Confirm Modal */}
         <SubmitConfirmModal
-          visible={showSubmitModal}
-          onClose={() => setShowSubmitModal(false)}
+          {...submitDialog}
           onConfirm={handleConfirmSubmit}
           remainingCount={remainingCount}
         />
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </PracticeScreen>
   );
 };

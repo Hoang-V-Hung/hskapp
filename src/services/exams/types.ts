@@ -1,4 +1,6 @@
-import { BackendQuestion, PaginatedResponse } from '../education/types';
+import type { ListQuery, PaginatedResponse } from '../pagination';
+
+import { BackendQuestion } from '../education/types';
 
 export interface BackendExamSectionQuestion {
   sectionId: number;
@@ -39,11 +41,6 @@ export interface BackendExam {
   updatedAt?: string;
 }
 
-export interface ExamQueryParams {
-  page?: number;
-  limit?: number;
-  hskLevel?: number;
-  search?: string;
-}
+export type ExamQueryParams = ListQuery;
 
 export type PaginatedExams = PaginatedResponse<BackendExam>;

@@ -1,47 +1,43 @@
 // @refresh reset
-import { PinyinHint } from '../../components/PinyinHint';
+import type { WritingSubmission } from './WritingPracticeResultView';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+
+import { useStudyTimer } from '@/hooks/useStudyTimer';
+import { hs, ms, useTheme, vs } from '@/theme';
+
+import { StudyIcon } from '@/components/atoms/StudyIcon';
 import {
-  readLearningDraft,
+  QuestionGridModal,
+  SubmitConfirmModal,
+} from '@/screens/Education/components';
+
+import { recordVocabularyProgress } from '@/services/analytics/recording';
+import { AppAlert } from '@/services/feedback/appAlert';
+import {
   clearLearningDraft,
+  readLearningDraft,
   useLearningDraft,
 } from '@/services/offline/drafts';
-import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { PinyinHint } from '../../components/PinyinHint';
+import { usePracticeDialogs, usePracticeExit } from '../../components/practiceControls';
+import { PracticeHeader } from '../../components/PracticeHeader';
+import { PracticeScreen, PracticeStatus } from '../../components/PracticeScreen';
 import {
+  PracticeAction,
   practiceContent,
   PracticeHint,
-  PracticeProgress,
   PracticeNumber,
   PracticePanel,
 } from '../../components/PracticeUI';
-import { StudyIcon } from '@/components/atoms/StudyIcon';
-import { PracticeHeader } from '../../components/PracticeHeader';
-import { useStudyTimer } from '@/hooks/useStudyTimer';
-import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
-import React, { useCallback, useState, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
-import { AppAlert } from '@/services/feedback/appAlert';
-import Svg, { Path } from 'react-native-svg';
-import { WebView } from 'react-native-webview';
-import { ms, hs, vs, useTheme } from '@/theme';
-import {
-  SubmitConfirmModal,
-  QuestionGridModal,
-} from '@/screens/Education/components';
-import { vocabularyApi } from '@/services/vocabulary';
-import { recordVocabularyProgress } from '@/services/analytics/recording';
-
-export interface WritingPracticeWord {
-  id: string;
-  character: string;
-  pinyin: string;
-  meaning: string;
-}
-import { PRELOADED_CHAR_DATA } from './writingCharData';
-import { orderWritingWords } from './flashcardSession';
+import { useWritingWords, type WritingPracticeWord } from './useWritingWords';
 import {
   getWritingCharacters,
   getWritingGridLayout,
 } from './writingCharacters';
+import { PRELOADED_CHAR_DATA } from './writingCharData';
 import { WRITING_WEBVIEW_SOURCE } from './writingDocument';
 
 interface Props {
@@ -49,51 +45,23 @@ interface Props {
   topic: string;
   wordOrder?: string[];
   onBack: () => void;
-  onSubmit: (result: any) => void;
+  onSubmit: (result: WritingSubmission) => void;
 }
 
 export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubmit }: Props) => {
   const { colors } = useTheme();
-  const [words, setWords] = useState<WritingPracticeWord[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    const fetchWords = async () => {
-      try {
-        setIsLoading(true);
-        const vocabularies = await vocabularyApi.getAllForPractice({ hskLevel, topic });
-        if (cancelled) return;
-        const fetchedWords: WritingPracticeWord[] = vocabularies.map(v => ({
-          id: v.id.toString(),
-          character: v.hanzi,
-          pinyin: v.pinyin,
-          meaning: v.meaning,
-        }));
-        const ordered = orderWritingWords(fetchedWords, wordOrder);
-        const draft = readLearningDraft(`writing:${hskLevel}:${topic}`);
-        const validIds = new Set(ordered.map(word => word.id));
-        setWords(ordered);
-        setCurrentIndex(Math.max(0, Math.min(ordered.length - 1, draft.currentIndex || 0)));
-        setStatuses(Object.fromEntries(Object.entries(draft.statuses || {}).filter(([id]) => validIds.has(id))));
-      } catch (err) {
-        if (!cancelled) {
-          setWords([]);
-          AppAlert.error('Không thể tải từ vựng', 'Vui lòng kiểm tra kết nối và mở lại bài luyện.');
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-    fetchWords();
-    return () => { cancelled = true; };
-  }, [hskLevel, topic, wordOrder]);
-
   const draftKey = `writing:${hskLevel}:${topic}`;
   const [currentIndex, setCurrentIndex] = useState(() => readLearningDraft(draftKey).currentIndex || 0);
-  const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const [showGridModal, setShowGridModal] = useState(false);
+  const { closeDialog, gridDialog, openGrid, openSubmit, submitDialog } =
+    usePracticeDialogs();
   const [statuses, setStatuses] = useState<Record<string, 'done' | 'skipped'>>(() => readLearningDraft(draftKey).statuses || {});
+  const restoreDraft = useCallback((ordered: WritingPracticeWord[]) => {
+    const draft = readLearningDraft(draftKey);
+    const validIds = new Set(ordered.map(word => word.id));
+    setCurrentIndex(Math.max(0, Math.min(ordered.length - 1, draft.currentIndex || 0)));
+    setStatuses(Object.fromEntries(Object.entries(draft.statuses || {}).filter(([id]) => validIds.has(id))));
+  }, [draftKey]);
+  const {words, isLoading} = useWritingWords(hskLevel, topic, restoreDraft, wordOrder);
   useLearningDraft(draftKey, !isLoading && words.length > 0, { statuses, currentIndex });
   const [isDrawing, setIsDrawing] = useState(false);
   const [writingWidth, setWritingWidth] = useState(0);
@@ -168,7 +136,7 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
           if (currentIndex < words.length - 1) {
             setCurrentIndex(index => index + 1);
           } else {
-            setShowSubmitModal(true);
+            openSubmit();
           }
         }, 1000);
       } else if (message.type === 'wordReset') {
@@ -207,97 +175,27 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
   };
 
   const handleConfirmSubmit = () => {
-    setShowSubmitModal(false);
+    closeDialog();
     onSubmit({ totalCount, answeredCount, statuses, words, durationInSeconds: studyTimer.takeSeconds() });
     clearLearningDraft(draftKey);
   };
 
-  const handleExitPress = () => {
-    AppAlert.confirm('Thoát bài luyện tập', 'Bạn có chắc chắn muốn thoát?', [
-      { text: 'Hủy', style: 'cancel' },
-      { text: 'Thoát', style: 'destructive', onPress: onBack },
-    ]);
-  };
-  useScreenBackHandler(() => {
-    if (isLoading || !currentWord) onBack();
-    else handleExitPress();
-    return true;
-  });
+  const handleExit = usePracticeExit(onBack, !isLoading && !!currentWord, 'writing');
 
-  if (isLoading) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        onTouchStart={studyTimer.markActivity}
-        onTouchMove={studyTimer.markActivity}
-        style={{
-          flex: 1,
-          backgroundColor: colors.white,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Text style={{ fontSize: ms(16), color: colors.inkMuted }}>
-          Đang tải dữ liệu...
-        </Text>
-      </SafeAreaView>
-    );
-  }
-
-  if (!currentWord) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        onTouchStart={studyTimer.markActivity}
-        onTouchMove={studyTimer.markActivity}
-        style={{
-          flex: 1,
-          backgroundColor: colors.white,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Text
-          style={{
-            fontSize: ms(16),
-            color: colors.inkMuted,
-            marginBottom: vs(16),
-          }}
-        >
-          Không có từ vựng nào trong chủ đề này.
-        </Text>
-        <TouchableOpacity
-          onPress={onBack}
-          style={{
-            padding: ms(12),
-            backgroundColor: colors.primaryAction,
-            borderRadius: ms(8),
-          }}
-        >
-          <Text style={{ color: colors.white, fontWeight: 'bold' }}>
-            Quay lại
-          </Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
+  if (isLoading || !currentWord) {
+    return <PracticeStatus loading={isLoading} onBack={onBack} emptyMessage="Không có từ vựng nào trong chủ đề này." />;
   }
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      onTouchStart={studyTimer.markActivity}
-      onTouchMove={studyTimer.markActivity}
-      style={{ flex: 1, backgroundColor: colors.white }}
-    >
+    <PracticeScreen markActivity={studyTimer.markActivity}>
       <PracticeHeader
-        progressBar={
-          <PracticeProgress completed={answeredCount} total={totalCount} />
-        }
+        completed={answeredCount}
+        total={totalCount}
         title="Luyện tập kỹ năng viết"
         subtitle={`${answeredCount}/${totalCount} từ đã viết`}
-        onBack={handleExitPress}
-        onOpenGrid={() => setShowGridModal(true)}
-        onSubmit={() => setShowSubmitModal(true)}
+        onBack={handleExit}
+        onOpenGrid={openGrid}
+        onSubmit={openSubmit}
         submitLabel="Hoàn thành"
       />
 
@@ -395,77 +293,8 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
               marginTop: 4,
             }}
           >
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={handleClear}
-              style={{
-                flex: 1,
-                minHeight: 44,
-                gap: 6,
-                flexDirection: 'row',
-                justifyContent: 'center',
-                alignItems: 'center',
-                paddingHorizontal: 4,
-                borderRadius: 10,
-                backgroundColor: colors.primaryLight,
-              }}
-            >
-              <Svg height={ms(20)} viewBox="0 0 24 24" width={ms(20)}>
-                <Path
-                  d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"
-                  fill="none"
-                  stroke={colors.inkMuted}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
-              <Text
-                style={{
-                  fontSize: ms(14),
-                  color: colors.inkMuted,
-                  fontWeight: '600',
-                }}
-              >
-                Xoá nét
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={handleAnimate}
-              style={{
-                flex: 1,
-                minHeight: 44,
-                gap: 6,
-                flexDirection: 'row',
-                justifyContent: 'center',
-                alignItems: 'center',
-                paddingHorizontal: 4,
-                borderRadius: 10,
-                backgroundColor: colors.blueTint,
-              }}
-            >
-              <Svg height={ms(20)} viewBox="0 0 24 24" width={ms(20)}>
-                <Path
-                  d="M5 3l14 9-14 9V3z"
-                  fill="none"
-                  stroke={colors.blueAccent}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
-              <Text
-                style={{
-                  fontSize: ms(14),
-                  color: colors.blueAccent,
-                  fontWeight: '600',
-                }}
-              >
-                Hướng dẫn
-              </Text>
-            </TouchableOpacity>
+            <PracticeAction icon="trash" label="Xoá nét" onPress={handleClear} variant="light" />
+            <PracticeAction icon="play" label="Hướng dẫn" onPress={handleAnimate} variant="accent" />
           </View>
         </PracticePanel>
       </ScrollView>
@@ -474,6 +303,7 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
       <View
         style={{
           flexDirection: 'row',
+          gap: hs(16),
           paddingHorizontal: hs(16),
           paddingVertical: vs(10),
           borderTopWidth: 1,
@@ -481,73 +311,24 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
           backgroundColor: colors.white,
         }}
       >
-        <TouchableOpacity
-          accessibilityRole="button"
-          onPress={handlePrev}
-          disabled={currentIndex === 0}
-          style={{
-            flex: 1,
-            paddingVertical: vs(12),
-            alignItems: 'center',
-            borderRadius: ms(8),
-            borderWidth: 1,
-            borderColor: colors.fieldBorder,
-            marginRight: hs(8),
-            opacity: currentIndex === 0 ? 0.7 : 1,
-          }}
-        >
-          <Text
-            style={{
-              color: colors.inkMuted,
-              fontSize: ms(16),
-              fontWeight: '700',
-            }}
-          >
-            Từ trước
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          accessibilityRole="button"
-          onPress={
-            currentIndex === words.length - 1
-              ? () => setShowSubmitModal(true)
-              : handleNext
-          }
-          style={{
-            flex: 1,
-            paddingVertical: vs(12),
-            alignItems: 'center',
-            borderRadius: ms(8),
-            backgroundColor: colors.primaryAction,
-            marginLeft: hs(8),
-          }}
-        >
-          <Text
-            style={{ color: colors.white, fontSize: ms(16), fontWeight: '700' }}
-          >
-            {currentIndex === words.length - 1 ? 'Hoàn thành' : 'Từ tiếp'}
-          </Text>
-        </TouchableOpacity>
+        <PracticeAction disabled={currentIndex === 0} label="Từ trước" onPress={handlePrev} variant="outline" />
+        <PracticeAction label={currentIndex === words.length - 1 ? 'Hoàn thành' : 'Từ tiếp'}
+          onPress={currentIndex === words.length - 1 ? openSubmit : handleNext} />
       </View>
 
-      {/* Grid Modal */}
       <QuestionGridModal
-        visible={showGridModal}
-        onClose={() => setShowGridModal(false)}
+        {...gridDialog}
         title="Danh sách từ vựng"
         items={gridItems}
         showLegend={false}
         onSelectItem={(_item, idx) => {
-          setShowGridModal(false);
           setCurrentIndex(idx);
         }}
       />
 
       {/* Submit Modal */}
       <SubmitConfirmModal
-        visible={showSubmitModal}
-        onClose={() => setShowSubmitModal(false)}
+        {...submitDialog}
         onConfirm={handleConfirmSubmit}
         title="Hoàn thành bài luyện viết?"
         confirmButtonText="Hoàn thành"
@@ -569,6 +350,6 @@ export const WritingPracticeView = ({ hskLevel, topic, wordOrder, onBack, onSubm
           </Text>
         }
       />
-    </SafeAreaView>
+    </PracticeScreen>
   );
 };

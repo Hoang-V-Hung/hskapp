@@ -30,25 +30,30 @@ const generateComponentStyles = ({
       height: 250,
       width: 250,
     },
-    homePanel: {
+    sectionPanel: {
       ...backgrounds.white,
       borderColor: colors.panelBorder,
       borderRadius: 16,
       borderWidth: 1,
       elevation: 2,
-      padding: 9,
       shadowColor: colors.primaryAction,
       shadowOffset: { height: 3, width: 0 },
       shadowOpacity: 0.07,
       shadowRadius: 7,
     },
-    homeTitle: {
+    sectionTitle: {
       ...fonts.inkNavy,
       ...fonts.weight_800,
       fontSize: 17,
       includeFontPadding: false,
       letterSpacing: -0.35,
       lineHeight: 22,
+    },
+    statisticsPanel: {
+      elevation: 1,
+      shadowOffset: { height: 2, width: 0 },
+      shadowOpacity: 0.045,
+      shadowRadius: 5,
     },
     surveyAction: {
       ...fonts.size_16,

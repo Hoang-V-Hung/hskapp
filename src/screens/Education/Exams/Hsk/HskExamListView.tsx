@@ -259,25 +259,6 @@ function ExamList({
     ];
   }, [fullList]);
 
-  if (isLoading && !purchase) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        style={{ backgroundColor: colors.studyPaper, flex: 1 }}
-      >
-        <LearningBackHeader
-          onBack={onBack}
-          title={`HSK ${hskLevel} · Đề thi thử`}
-        />
-        <View
-          style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}
-        >
-          <ActivityIndicator color={colors.studyBlue} size="large" />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
@@ -288,53 +269,61 @@ function ExamList({
         title={`HSK ${hskLevel} · Đề thi thử`}
       />
 
-      <FlatList
-        contentContainerStyle={{ paddingBottom: 20, paddingHorizontal: 12 }}
-        data={rows}
-        keyExtractor={({ item }) => item.id}
-        ListEmptyComponent={
-          isLoading ? undefined : (
-            <View
-              style={{ alignItems: 'center', gap: 12, paddingVertical: 44 }}
-            >
-              <Text style={{ color: colors.inkMuted }}>
-                Chưa có đề thi để hiển thị.
-              </Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={refreshList}
-                style={{ padding: 12 }}
+      {isLoading && !purchase ? (
+        <View
+          style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}
+        >
+          <ActivityIndicator color={colors.studyBlue} size="large" />
+        </View>
+      ) : (
+        <FlatList
+          contentContainerStyle={{ paddingBottom: 20, paddingHorizontal: 12 }}
+          data={rows}
+          keyExtractor={({ item }) => item.id}
+          ListEmptyComponent={
+            isLoading ? undefined : (
+              <View
+                style={{ alignItems: 'center', gap: 12, paddingVertical: 44 }}
               >
-                <Text style={{ color: colors.studyBlue, fontWeight: '700' }}>
-                  Tải lại
+                <Text style={{ color: colors.inkMuted }}>
+                  Chưa có đề thi để hiển thị.
                 </Text>
-              </TouchableOpacity>
-            </View>
-          )
-        }
-        onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.5}
-        onRefresh={refreshList}
-        refreshing={refreshing}
-        renderItem={({ item: { featured, heading, item, ordinal } }) => (
-          <>
-            {heading ? <SectionTitle title={heading} /> : undefined}
-            <HskExamCard
-              featured={featured}
-              item={item}
-              onHistoryPress={() => onViewResult?.(item.id)}
-              onPress={() => {
-                handlePressExam(item);
-              }}
-              order={orders.get(Number(item.id))}
-              ordinal={ordinal}
-              result={examResults?.[item.id]}
-            />
-          </>
-        )}
-        showsVerticalScrollIndicator={false}
-        style={{ alignSelf: 'center', flex: 1, maxWidth: 560, width: '100%' }}
-      />
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={refreshList}
+                  style={{ padding: 12 }}
+                >
+                  <Text style={{ color: colors.studyBlue, fontWeight: '700' }}>
+                    Tải lại
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )
+          }
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.5}
+          onRefresh={refreshList}
+          refreshing={refreshing}
+          renderItem={({ item: { featured, heading, item, ordinal } }) => (
+            <>
+              {heading ? <SectionTitle title={heading} /> : undefined}
+              <HskExamCard
+                featured={featured}
+                item={item}
+                onHistoryPress={() => onViewResult?.(item.id)}
+                onPress={() => {
+                  handlePressExam(item);
+                }}
+                order={orders.get(Number(item.id))}
+                ordinal={ordinal}
+                result={examResults?.[item.id]}
+              />
+            </>
+          )}
+          showsVerticalScrollIndicator={false}
+          style={{ alignSelf: 'center', flex: 1, maxWidth: 560, width: '100%' }}
+        />
+      )}
 
       {purchase ? (
         <ExamPurchaseModal

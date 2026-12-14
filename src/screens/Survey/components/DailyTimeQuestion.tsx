@@ -10,7 +10,7 @@ import { SurveyQuestion } from './SurveyQuestion';
 
 const initialMinutes = 15;
 const minutesPerHour = 60;
-export function SurveyStep3({ onNext, ...props }: SurveyStepProps) {
+export function DailyTimeQuestion({ onNext, ...props }: SurveyStepProps) {
   const { colors } = useTheme();
   const [showOtherPicker, setShowOtherPicker] = useState(false);
   const [date, setDate] = useState(() => {

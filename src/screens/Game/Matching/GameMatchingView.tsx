@@ -1,3 +1,5 @@
+import type { useProfile } from '@/services/auth/useAuth';
+
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -6,7 +8,7 @@ import { useTheme } from '@/theme';
 
 import { Button } from '@/components/atoms';
 
-import { useProfile } from '@/services/auth/useAuth';
+import { profileName } from '@/services/auth/displayName';
 import { AppAlert } from '@/services/feedback/appAlert';
 import { type PkMatchingState } from '@/services/game/pkMatchmaking';
 
@@ -21,17 +23,18 @@ import { MatchingVsBadge } from './MatchingVsBadge';
 type GameMatchingViewProps = {
   readonly onCancel: () => void;
   readonly onReady: () => Promise<void>;
+  readonly profileQuery: Pick<ReturnType<typeof useProfile>, 'data' | 'error'>;
   readonly state: PkMatchingState;
 };
 
 export function GameMatchingView({
   onCancel,
   onReady,
+  profileQuery,
   state,
 }: GameMatchingViewProps) {
   const { colors, fonts, layout } = useTheme();
   const { compact } = useStudyLayout();
-  const profileQuery = useProfile();
   const profile = profileQuery.data;
   const [readyBusy, setReadyBusy] = useState(false);
   const level = state.hskLevel ?? profile?.currentHskLevel ?? 1;
@@ -117,11 +120,7 @@ export function GameMatchingView({
           photoUrl={profile?.photo?.path}
           statusText={playerStatus}
           tone={failed ? 'error' : myReady ? 'matched' : 'pending'}
-          userName={
-            [profile?.fullName, profile?.username].find((name) =>
-              name?.trim(),
-            ) ?? 'Bạn'
-          }
+          userName={profileName(profile, 'Bạn')}
         />
         <MatchingVsBadge active={searching} />
         <MatchingOpponentCard

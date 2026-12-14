@@ -33,19 +33,19 @@ function Icon({
   readonly color: string;
   readonly type: InputIconType;
 }) {
-  switch (type) {
-    case 'lock': {
-      return (
-        <Svg
-          fill="none"
-          height={24}
-          stroke={color}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.5}
-          viewBox="0 0 24 24"
-          width={24}
-        >
+  return (
+    <Svg
+      fill="none"
+      height={24}
+      stroke={color}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.5}
+      viewBox="0 0 24 24"
+      width={24}
+    >
+      {type === 'lock' && (
+        <>
           <Rect
             height={11}
             rx={2}
@@ -54,47 +54,22 @@ function Icon({
             width={18}
           />
           <Path d="M7 11V7a5 5 0 0 1 10 0v4" />
-        </Svg>
-      );
-    }
-    case 'mail': {
-      return (
-        <Svg
-          fill="none"
-          height={24}
-          stroke={color}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.5}
-          viewBox="0 0 24 24"
-          width={24}
-        >
+        </>
+      )}
+      {type === 'mail' && (
+        <>
           <Rect height={16} rx={2} transform="translate(2 4)" width={20} />
           <Path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-        </Svg>
-      );
-    }
-    case 'user': {
-      return (
-        <Svg
-          fill="none"
-          height={24}
-          stroke={color}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.5}
-          viewBox="0 0 24 24"
-          width={24}
-        >
+        </>
+      )}
+      {type === 'user' && (
+        <>
           <Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
           <Circle cx={12} cy={7} r={4} />
-        </Svg>
-      );
-    }
-    default: {
-      return undefined;
-    }
-  }
+        </>
+      )}
+    </Svg>
+  );
 }
 
 const sizes = {

@@ -1,26 +1,30 @@
+import type { FlashcardRating } from './flashcardSession';
+
 import React, { useReducer, useRef, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
-import { AppAlert } from '@/services/feedback/appAlert';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+
+import { useStudyTimer } from '@/hooks/useStudyTimer';
+import { useTheme } from '@/theme';
+
+import { ScreenHeader } from '@/components/molecules';
+
+import { recordVocabularyProgress } from '@/services/analytics/recording';
+
+import { PracticeScreen, PracticeStatus } from '../../components/PracticeScreen';
 import {
+  PracticeAction,
   practiceContent,
+  PracticeNumber,
   PracticePanel,
   PracticeProgress,
-  PracticeNumber,
 } from '../../components/PracticeUI';
-import type { WritingPracticeWord } from './WritingPracticeView';
-import { ScreenHeader } from '@/components/molecules';
-import { ms, vs, useTheme } from '@/theme';
-import { vocabularyApi } from '@/services/vocabulary';
-import { useStudyTimer } from '@/hooks/useStudyTimer';
-import { recordVocabularyProgress } from '@/services/analytics/recording';
 import {
   createFlashcardSession,
   flashcardSessionReducer,
   getFlashcardWordIds,
   getWritingWordOrder,
 } from './flashcardSession';
-import type { FlashcardRating } from './flashcardSession';
+import { useWritingWords, type WritingPracticeWord } from './useWritingWords';
 
 interface Props {
   hskLevel: number;
@@ -36,43 +40,18 @@ export const WritingPracticeFlashcardView = ({
   onFinishFlashcards,
 }: Props) => {
   const { backgrounds, colors, fonts, layout } = useTheme();
-  const [words, setWords] = useState<WritingPracticeWord[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [session, dispatch] = useReducer(flashcardSessionReducer, [], createFlashcardSession);
   const [showMeaning, setShowMeaning] = useState(false);
   const finished = useRef(false);
   const lastRating = useRef<string | null>(null);
 
-  React.useEffect(() => {
-    let cancelled = false;
-    const fetchWords = async () => {
-      try {
-        setIsLoading(true);
-        const vocabularies = await vocabularyApi.getAllForPractice({ hskLevel, topic });
-        if (cancelled) return;
-        const fetchedWords: WritingPracticeWord[] = vocabularies.map(v => ({
-          id: v.id.toString(),
-          character: v.hanzi,
-          pinyin: v.pinyin,
-          meaning: v.meaning,
-        }));
-        setWords(fetchedWords);
-        dispatch({ type: 'reset', wordIds: fetchedWords.map(word => word.id) });
-        finished.current = false;
-        lastRating.current = null;
-        setShowMeaning(false);
-      } catch (err) {
-        if (!cancelled) {
-          setWords([]);
-          AppAlert.error('Không thể tải từ vựng', 'Vui lòng kiểm tra kết nối và mở lại bài luyện.');
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-    fetchWords();
-    return () => { cancelled = true; };
-  }, [hskLevel, topic]);
+  const resetSession = React.useCallback((items: WritingPracticeWord[]) => {
+    dispatch({ type: 'reset', wordIds: items.map(word => word.id) });
+    finished.current = false;
+    lastRating.current = null;
+    setShowMeaning(false);
+  }, []);
+  const {words, isLoading} = useWritingWords(hskLevel, topic, resetSession);
 
   const cardIds = getFlashcardWordIds(session);
   const word = words.find(item => item.id === cardIds[session.index]);
@@ -115,83 +94,12 @@ export const WritingPracticeFlashcardView = ({
     : Object.keys(
         session.phase === 'review' ? session.reviewRatings : session.ratings,
       ).length;
-  const button = [
-    layout.flex_1,
-    layout.itemsCenter,
-    layout.justifyCenter,
-    { minHeight: 46, padding: 9, borderRadius: 10 },
-  ];
-  const outline = [
-    ...button,
-    backgrounds.white,
-    { borderColor: colors.fieldBorder, borderWidth: 1 },
-  ];
-
-  if (isLoading) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        onTouchStart={studyTimer.markActivity}
-        onTouchMove={studyTimer.markActivity}
-        style={{
-          flex: 1,
-          backgroundColor: colors.white,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Text style={{ fontSize: ms(16), color: colors.inkMuted }}>
-          Đang tải dữ liệu...
-        </Text>
-      </SafeAreaView>
-    );
-  }
-
-  if (!word) {
-    return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        onTouchStart={studyTimer.markActivity}
-        onTouchMove={studyTimer.markActivity}
-        style={{
-          flex: 1,
-          backgroundColor: colors.white,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Text
-          style={{
-            fontSize: ms(16),
-            color: colors.inkMuted,
-            marginBottom: vs(16),
-          }}
-        >
-          Không có từ vựng nào.
-        </Text>
-        <TouchableOpacity
-          onPress={onBack}
-          style={{
-            padding: ms(12),
-            backgroundColor: colors.primaryAction,
-            borderRadius: ms(8),
-          }}
-        >
-          <Text style={{ color: colors.white, fontWeight: 'bold' }}>
-            Quay lại
-          </Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
+  if (isLoading || !word) {
+    return <PracticeStatus loading={isLoading} onBack={onBack} emptyMessage="Không có từ vựng nào." />;
   }
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      onTouchStart={studyTimer.markActivity}
-      onTouchMove={studyTimer.markActivity}
-      style={{ flex: 1, backgroundColor: colors.white }}
-    >
+    <PracticeScreen markActivity={studyTimer.markActivity}>
       <ScreenHeader
         title={
           isComplete
@@ -284,44 +192,13 @@ export const WritingPracticeFlashcardView = ({
           </TouchableOpacity>
           {!isComplete && (
             <View style={[layout.row, { gap: 12 }]}>
-              <TouchableOpacity
-                accessibilityRole="button"
-                disabled={session.index === 0}
-                onPress={handlePrev}
-                style={[
-                  ...button,
-                  backgrounds.primaryLight,
-                  session.index === 0 && { opacity: 0.5 },
-                ]}
-              >
-                <Text style={[fonts.inkNavy, fonts.weight_700]}>Từ trước</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                disabled={isLastCard}
-                onPress={handleNext}
-                style={[
-                  ...button,
-                  backgrounds.primaryLight,
-                  isLastCard && { opacity: 0.5 },
-                ]}
-              >
-                <Text style={[fonts.inkNavy, fonts.weight_700]}>Từ tiếp</Text>
-              </TouchableOpacity>
+              <PracticeAction disabled={session.index === 0} label="Từ trước" onPress={handlePrev} variant="light" />
+              <PracticeAction disabled={isLastCard} label="Từ tiếp" onPress={handleNext} variant="light" />
             </View>
           )}
         </PracticePanel>
-        <View
-          style={[
-            layout.row,
-            { gap: 12 },
-            !meaningVisible && { opacity: 0.55 },
-          ]}
-        >
-          <TouchableOpacity
-            accessibilityRole="button"
-            disabled={!meaningVisible}
-            style={outline}
+        <View style={[layout.row, { gap: 12 }]}>
+          <PracticeAction disabled={!meaningVisible} label={isComplete ? 'Ôn lại' : 'Chưa nhớ'} variant="outline"
             onPress={() => {
               if (!isComplete) {
                 rateWord('unknown');
@@ -331,25 +208,11 @@ export const WritingPracticeFlashcardView = ({
               dispatch({ type: 'reset', wordIds: session.wordIds });
               setShowMeaning(false);
             }}
-          >
-            <Text style={[fonts.inkNavy, fonts.weight_700, fonts.size_16]}>
-              {isComplete ? 'Ôn lại' : 'Chưa nhớ'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            disabled={!meaningVisible}
-            style={[...button, backgrounds.primaryAction]}
-            onPress={
-              isComplete ? finishFlashcards : () => rateWord('remembered')
-            }
-          >
-            <Text style={[fonts.white, fonts.weight_700, fonts.size_16]}>
-              {isComplete ? 'Tập viết ngay' : 'Đã nhớ'}
-            </Text>
-          </TouchableOpacity>
+          />
+          <PracticeAction disabled={!meaningVisible} label={isComplete ? 'Tập viết ngay' : 'Đã nhớ'}
+             onPress={isComplete ? finishFlashcards : () => rateWord('remembered')} />
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </PracticeScreen>
   );
 };

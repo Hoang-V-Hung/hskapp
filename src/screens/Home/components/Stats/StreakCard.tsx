@@ -11,29 +11,25 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
 
-import { useCheckIn, useDashboardStats } from '@/services/analytics';
-import { useProfile } from '@/services/auth';
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+
+import { useCheckIn, type useDashboardStats } from '@/services/analytics';
+import {
+  studyDateKey,
+  studyWeekSeconds,
+  todayStudySeconds,
+  weekDayIndex,
+  weekDays,
+} from '@/services/analytics/studyTime';
 import { AppAlert } from '@/services/feedback/appAlert';
 import { useStreakLeaderboard } from '@/services/leaderboard';
 import { getLastCheckInDate } from '@/services/storage';
-
-import { HomeIcon } from '../HomeIcon';
 
 const unauthorized = 401;
 const dayCheckInterval = 30_000;
 const daySize = 24;
 const connectorGap = 3;
 const connectorHeight = 3;
-const secondsPerHour = 3600;
-const studyDateFormatter = new Intl.DateTimeFormat('en-CA', {
-  day: '2-digit',
-  month: '2-digit',
-  timeZone: 'Asia/Ho_Chi_Minh',
-  year: 'numeric',
-});
-
-const studyDateKey = (date = new Date()) => studyDateFormatter.format(date);
-
 const getCheckInError = async (error: unknown): Promise<string> => {
   const response = (error as { response?: Response } | null)?.response;
   if (response?.status === unauthorized) {
@@ -65,28 +61,22 @@ const getCheckInError = async (error: unknown): Promise<string> => {
 };
 
 type StreakCardProps = {
-  readonly days?: { active: boolean; label: string }[];
-  readonly onCheckIn?: () => void;
+  readonly dashboard: Pick<
+    ReturnType<typeof useDashboardStats>,
+    'data' | 'dataUpdatedAt' | 'refetch'
+  >;
   readonly onRecord: () => void;
-  readonly recordCount?: number | string;
-  readonly streakCount?: number | string;
+  readonly userId: number | undefined;
 };
 
-export function StreakCard({
-  days: propertyDays = undefined,
-  onCheckIn: propertyOnCheckIn = undefined,
-  onRecord,
-  recordCount: propertyRecordCount = undefined,
-  streakCount: propertyStreakCount = undefined,
-}: StreakCardProps) {
+export function StreakCard({ dashboard, onRecord, userId }: StreakCardProps) {
   const { backgrounds, colors, components, fonts, layout } = useTheme();
-  const { data: profile } = useProfile();
   const { data: leaderboardData } = useStreakLeaderboard();
   const {
     data: dashboardData,
     dataUpdatedAt: dashboardUpdatedAt,
     refetch: refetchDashboard,
-  } = useDashboardStats();
+  } = dashboard;
   const busy = useRef(false);
   const [localDate, setLocalDate] = useState(() => studyDateKey());
   const snapshotIsCurrent =
@@ -121,68 +111,44 @@ export function StreakCard({
 
   // Tìm thông tin của user hiện tại từ leaderboard và dashboard
   const currentUserItem = leaderboardData?.leaderboard?.find(
-    (item) => item.id === profile?.id,
+    (item) => item.id === userId,
   );
 
-  const currentStreak =
-    propertyStreakCount === undefined
-      ? (currentUserItem?.currentStreak ?? 0)
-      : Number(propertyStreakCount) || 0;
-
+  const currentStreak = currentUserItem?.currentStreak ?? 0;
   const longestStreak =
-    propertyRecordCount ??
-    currentUserItem?.longestStreak ??
-    dashboardData?.longestStreak ??
-    0;
+    currentUserItem?.longestStreak ?? dashboardData?.longestStreak ?? 0;
 
   // Learning maintains the streak; only the server check-in flag confirms the bonus.
   const hasCurrentCheckInStatus =
     snapshotIsCurrent && typeof dashboardData?.checkedInToday === 'boolean';
   const isCheckedInToday = hasCurrentCheckInStatus
     ? dashboardData.checkedInToday
-    : !!profile?.id && getLastCheckInDate(profile.id) === localDate;
+    : !!userId && getLastCheckInDate(userId) === localDate;
   const isTodayStudied =
     isCheckedInToday ||
     currentUserItem?.lastStudyDate === todayKey ||
-    (snapshotIsCurrent &&
-      (dashboardData?.timeTodaySeconds ??
-        (dashboardData?.timeToday ?? 0) * secondsPerHour) > 0);
+    (snapshotIsCurrent && todayStudySeconds(dashboardData) > 0);
 
-  // Tính toán 7 ngày trong tuần hiện tại (T2 -> CN)
-  const currentDayOfWeek = new Date(`${todayKey}T00:00:00Z`).getUTCDay(); // 0: CN, 1: T2, ..., 6: T7
-  const currentWeekDayIndex = currentDayOfWeek === 0 ? 6 : currentDayOfWeek - 1; // 0: T2, ..., 6: CN
-
-  const weekDayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-  const computedDays =
-    propertyDays ??
-    weekDayLabels.map((label, index) => {
-      let active = false;
-      if (index === currentWeekDayIndex) {
-        active = isTodayStudied;
-      } else if (index < currentWeekDayIndex) {
-        const daysAgo = currentWeekDayIndex - index;
-        if (daysAgo < currentStreak + (isTodayStudied ? 0 : 1)) {
-          active = true;
-        }
-        if (!active && dashboardData?.chart7Days) {
-          const chartIndex = 6 - daysAgo;
-          if (
-            chartIndex >= 0 &&
-            (dashboardData.chart7Days[chartIndex] ?? 0) > 0
-          ) {
-            active = true;
-          }
-        }
+  const currentWeekDayIndex = weekDayIndex(todayKey);
+  const recentSeconds = studyWeekSeconds(dashboardData);
+  const computedDays = weekDays.map((label, index) => {
+    let active = false;
+    if (index === currentWeekDayIndex) {
+      active = isTodayStudied;
+    } else if (index < currentWeekDayIndex) {
+      const daysAgo = currentWeekDayIndex - index;
+      if (daysAgo < currentStreak + (isTodayStudied ? 0 : 1)) {
+        active = true;
       }
-      return { active, label };
-    });
+      if (!active) {
+        const chartIndex = weekDays.length - 1 - daysAgo;
+        active = (recentSeconds[chartIndex] ?? 0) > 0;
+      }
+    }
+    return { active, label };
+  });
 
   const handleCheckIn = () => {
-    if (propertyOnCheckIn) {
-      propertyOnCheckIn();
-      return;
-    }
-
     if (busy.current || checkInMutation.isPending) return;
     // The server decides eligibility, including a new day while this screen was cached.
     busy.current = true;
@@ -211,7 +177,7 @@ export function StreakCard({
   const actionInk = isCheckedInToday ? colors.success : colors.primaryAction;
 
   return (
-    <View style={components.homePanel}>
+    <View style={[components.sectionPanel, { padding: 9 }]}>
       <View
         pointerEvents="none"
         style={[
@@ -277,7 +243,7 @@ export function StreakCard({
           </Svg>
         </View>
         <View style={[layout.flex_1, { paddingTop: 6 }]}>
-          <Text accessibilityRole="header" style={components.homeTitle}>
+          <Text accessibilityRole="header" style={components.sectionTitle}>
             Streak của bạn
           </Text>
           <Text
@@ -360,7 +326,7 @@ export function StreakCard({
               ]}
             >
               {active ? (
-                <HomeIcon color={colors.white} name="check" size={19} />
+                <StudyIcon color={colors.white} name="check" size={19} />
               ) : undefined}
             </View>
           </View>
@@ -391,7 +357,7 @@ export function StreakCard({
           },
         ]}
       >
-        <HomeIcon color={actionInk} name="calendar" size={21} />
+        <StudyIcon color={actionInk} name="calendar" size={21} />
         <Text
           style={[
             layout.flex_1,
@@ -404,7 +370,7 @@ export function StreakCard({
         {checkInMutation.isPending ? (
           <ActivityIndicator color={actionInk} size="small" />
         ) : isCheckedInToday ? (
-          <HomeIcon color={actionInk} name="check" size={20} />
+          <StudyIcon color={actionInk} name="check" size={20} />
         ) : undefined}
       </TouchableOpacity>
       <TouchableOpacity
@@ -424,7 +390,7 @@ export function StreakCard({
           },
         ]}
       >
-        <HomeIcon color={colors.amber} name="trophy" size={21} />
+        <StudyIcon color={colors.amber} name="trophy" size={21} />
         <Text
           style={[
             fonts.inkMuted,

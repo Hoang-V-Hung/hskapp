@@ -121,6 +121,8 @@ test('shows account data and opens the corresponding profile, statistics and ran
   showHome();
   expect(screen.getByText('Chào Mai!')).toBeTruthy();
   expect(screen.getByText('37 từ')).toBeTruthy();
+  expect(screen.getByLabelText('Đã học, 37 từ')).toBeTruthy();
+  expect(screen.getByLabelText('Cần ôn, 2 từ')).toBeTruthy();
   expect(screen.getByText('123 EXP')).toBeTruthy();
   expect(screen.queryByText(/Hạng của bạn/)).toBeNull();
   fireEvent.press(screen.getByLabelText('Mở hồ sơ của Mai'));

@@ -1,3 +1,4 @@
+import type {ListQuery} from '../pagination';
 export type BackendQuestionSkill = 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING';
 
 export interface RecommendedLessonTarget {
@@ -83,19 +84,4 @@ export interface PracticeQuestionEntry {
   fallbackAudioUrl?: string | null;
 }
 
-export interface PracticeSetQueryParams {
-  page?: number;
-  limit?: number;
-  skill?: BackendQuestionSkill;
-  hskLevel?: number;
-  topic?: string;
-  search?: string;
-}
-
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
+export type PracticeSetQueryParams = ListQuery & { skill?: BackendQuestionSkill; topic?: string; };

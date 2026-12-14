@@ -1,3 +1,5 @@
+import type { ChangePasswordDto } from '@/services/auth/types';
+
 import React, { useRef, useState } from 'react';
 import {
   Keyboard,
@@ -8,13 +10,15 @@ import {
   Text,
   View,
 } from 'react-native';
+
+import { useAuthForm } from '@/hooks/useAuthForm';
+import { hs, ms, useTheme, vs } from '@/theme';
+
 import { Button } from '@/components/atoms';
-import { InputField } from '@/components/molecules';
-import { hs, ms, vs, useTheme } from '@/theme';
-import type { ChangePasswordDto } from '@/services/auth/types';
 import InputError from '@/components/atoms/InputError';
-import { getFormErrors } from '@/services/auth/formErrors';
-import type { FormErrors } from '@/services/auth/formErrors';
+import { InputField } from '@/components/molecules';
+
+import { getFormErrors, validateNewPassword } from '@/services/auth/formErrors';
 
 interface ChangePasswordModalProps {
   isSaving: boolean;
@@ -22,12 +26,14 @@ interface ChangePasswordModalProps {
   onSubmit: (dto: ChangePasswordDto) => Promise<void>;
 }
 
-export function ChangePasswordModal({ isSaving, onClose, onSubmit }: ChangePasswordModalProps) {
+export function ChangePasswordModal({
+  isSaving,
+  onClose,
+  onSubmit,
+}: ChangePasswordModalProps) {
   const { colors } = useTheme();
-  const [oldPassword, setOldPassword] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [errors, setErrors] = useState<FormErrors>({});
+  const { errors, field, reset, setErrors, values } = useAuthForm();
+  const { confirmPassword, oldPassword, password } = values;
   const [submitting, setSubmitting] = useState(false);
   const busy = useRef(false);
   const pending = isSaving || submitting;
@@ -40,11 +46,14 @@ export function ChangePasswordModal({ isSaving, onClose, onSubmit }: ChangePassw
 
   const handleSubmit = async () => {
     if (busy.current || isSaving) return;
-    const nextErrors: FormErrors = {
-      oldPassword: !oldPassword ? 'Vui lòng nhập mật khẩu hiện tại.' : undefined,
-      password: !password ? 'Vui lòng nhập mật khẩu mới.' : password.length < 6 ? 'Mật khẩu mới phải có ít nhất 6 ký tự.' : password !== password.trim() ? 'Mật khẩu mới không được bắt đầu hoặc kết thúc bằng khoảng trắng.' : password === oldPassword ? 'Mật khẩu mới phải khác mật khẩu hiện tại.' : undefined,
-      confirmPassword: !confirmation ? 'Vui lòng xác nhận mật khẩu mới.' : password !== confirmation ? 'Mật khẩu xác nhận không khớp.' : undefined,
-    };
+    const nextErrors = validateNewPassword(password, confirmPassword, 'change');
+    if (!oldPassword)
+      nextErrors.oldPassword = 'Vui lòng nhập mật khẩu hiện tại.';
+    if (!nextErrors.password && password !== password.trim())
+      nextErrors.password =
+        'Mật khẩu mới không được bắt đầu hoặc kết thúc bằng khoảng trắng.';
+    else if (!nextErrors.password && password === oldPassword)
+      nextErrors.password = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) return;
 
@@ -53,11 +62,14 @@ export function ChangePasswordModal({ isSaving, onClose, onSubmit }: ChangePassw
     Keyboard.dismiss();
     try {
       await onSubmit({ oldPassword, password });
-      setOldPassword('');
-      setPassword('');
-      setConfirmation('');
+      reset();
     } catch (error) {
-      setErrors(await getFormErrors(error, 'Không thể đổi mật khẩu. Vui lòng kiểm tra kết nối và thử lại.'));
+      setErrors(
+        await getFormErrors(
+          error,
+          'Không thể đổi mật khẩu. Vui lòng kiểm tra kết nối và thử lại.',
+        ),
+      );
     } finally {
       busy.current = false;
       setSubmitting(false);
@@ -65,81 +77,136 @@ export function ChangePasswordModal({ isSaving, onClose, onSubmit }: ChangePassw
   };
 
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={handleClose}>
+    <Modal
+      animationType="fade"
+      onRequestClose={handleClose}
+      transparent
+      visible
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }}
+        style={{ backgroundColor: 'rgba(0,0,0,0.4)', flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: hs(24), paddingVertical: vs(24) }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'center',
+            paddingHorizontal: hs(24),
+            paddingVertical: vs(24),
+          }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View accessibilityViewIsModal style={{ backgroundColor: colors.dialogBackground, borderRadius: ms(16), padding: ms(20) }}>
-            <Text accessibilityRole="header" style={{ color: colors.dialogText, fontSize: ms(20), fontWeight: '700', marginBottom: vs(8) }}>
+          <View
+            accessibilityViewIsModal
+            style={{
+              backgroundColor: colors.dialogBackground,
+              borderRadius: ms(16),
+              padding: ms(20),
+            }}
+          >
+            <Text
+              accessibilityRole="header"
+              style={{
+                color: colors.dialogText,
+                fontSize: ms(20),
+                fontWeight: '700',
+                marginBottom: vs(8),
+              }}
+            >
               Đổi mật khẩu
             </Text>
-            <Text style={{ color: colors.dialogText, fontSize: ms(14), lineHeight: ms(20), marginBottom: vs(20) }}>
+            <Text
+              style={{
+                color: colors.dialogText,
+                fontSize: ms(14),
+                lineHeight: ms(20),
+                marginBottom: vs(20),
+              }}
+            >
               Nhập mật khẩu hiện tại và mật khẩu mới cho tài khoản của bạn.
             </Text>
-            <View style={{ marginBottom: vs(16) }}>
-              <Text style={{ color: colors.dialogText, fontSize: ms(14), fontWeight: '600', marginBottom: vs(6) }}>Mật khẩu hiện tại</Text>
-              <InputField
-                textColor={colors.dialogText}
-                accessibilityLabel="Mật khẩu hiện tại"
-                autoCapitalize="none"
-                autoComplete="current-password"
-                autoCorrect={false}
-                editable={!pending}
-                error={errors.oldPassword}
-                onChangeText={value => { setOldPassword(value); setErrors(current => ({ ...current, oldPassword: undefined, form: undefined })); }}
-                secureTextEntry
-                style={{ height: 48, borderColor: colors.dialogBorder }}
-                textContentType="password"
-                value={oldPassword}
-              />
-            </View>
-            <View style={{ marginBottom: vs(16) }}>
-              <Text style={{ color: colors.dialogText, fontSize: ms(14), fontWeight: '600', marginBottom: vs(6) }}>Mật khẩu mới</Text>
-              <InputField
-                textColor={colors.dialogText}
-                accessibilityLabel="Mật khẩu mới"
-                autoCapitalize="none"
-                autoComplete="new-password"
-                autoCorrect={false}
-                editable={!pending}
-                error={errors.password}
-                onChangeText={value => { setPassword(value); setErrors(current => ({ ...current, password: undefined, confirmPassword: undefined, form: undefined })); }}
-                secureTextEntry
-                style={{ height: 48, borderColor: colors.dialogBorder }}
-                textContentType="newPassword"
-                value={password}
-              />
-              <Text style={{ color: colors.dialogText, fontSize: ms(12), marginTop: vs(6) }}>Tối thiểu 6 ký tự.</Text>
-            </View>
-            <View style={{ marginBottom: vs(20) }}>
-              <Text style={{ color: colors.dialogText, fontSize: ms(14), fontWeight: '600', marginBottom: vs(6) }}>Xác nhận mật khẩu mới</Text>
-              <InputField
-                textColor={colors.dialogText}
-                accessibilityLabel="Xác nhận mật khẩu mới"
-                autoCapitalize="none"
-                autoComplete="new-password"
-                autoCorrect={false}
-                editable={!pending}
-                error={errors.confirmPassword}
-                onChangeText={value => { setConfirmation(value); setErrors(current => ({ ...current, confirmPassword: undefined, form: undefined })); }}
-                onSubmitEditing={handleSubmit}
-                returnKeyType="done"
-                secureTextEntry
-                style={{ height: 48, borderColor: colors.dialogBorder }}
-                textContentType="newPassword"
-                value={confirmation}
-              />
-            </View>
+            {(
+              [
+                ['oldPassword', 'Mật khẩu hiện tại'],
+                ['password', 'Mật khẩu mới'],
+                ['confirmPassword', 'Xác nhận mật khẩu mới'],
+              ] as const
+            ).map(([name, label]) => (
+              <View
+                key={name}
+                style={{
+                  marginBottom: vs(name === 'confirmPassword' ? 20 : 16),
+                }}
+              >
+                <Text
+                  style={{
+                    color: colors.dialogText,
+                    fontSize: ms(14),
+                    fontWeight: '600',
+                    marginBottom: vs(6),
+                  }}
+                >
+                  {label}
+                </Text>
+                <InputField
+                  {...field(name)}
+                  accessibilityLabel={label}
+                  autoCapitalize="none"
+                  autoComplete={
+                    name === 'oldPassword' ? 'current-password' : 'new-password'
+                  }
+                  autoCorrect={false}
+                  editable={!pending}
+                  onSubmitEditing={
+                    name === 'confirmPassword' ? handleSubmit : undefined
+                  }
+                  returnKeyType={
+                    name === 'confirmPassword' ? 'done' : undefined
+                  }
+                  secureTextEntry
+                  style={{ borderColor: colors.dialogBorder, height: 48 }}
+                  textColor={colors.dialogText}
+                  textContentType={
+                    name === 'oldPassword' ? 'password' : 'newPassword'
+                  }
+                />
+                {name === 'password' && (
+                  <Text
+                    style={{
+                      color: colors.dialogText,
+                      fontSize: ms(12),
+                      marginTop: vs(6),
+                    }}
+                  >
+                    Tối thiểu 6 ký tự.
+                  </Text>
+                )}
+              </View>
+            ))}
             <InputError message={errors.form} />
             <View style={{ flexDirection: 'row', gap: hs(10) }}>
-              <Button accessibilityRole="button" disabled={pending} onPress={handleClose} title="Hủy" variant="outline" textColor={colors.dialogText} style={{ flex: 1, borderRadius: ms(12), borderColor: colors.dialogBorder }} />
-              <Button accessibilityLabel="Lưu mật khẩu mới" accessibilityRole="button" loading={pending} onPress={handleSubmit} title="Lưu mật khẩu" style={{ flex: 1, borderRadius: ms(12) }} />
+              <Button
+                accessibilityRole="button"
+                disabled={pending}
+                onPress={handleClose}
+                style={{
+                  borderColor: colors.dialogBorder,
+                  borderRadius: ms(12),
+                  flex: 1,
+                }}
+                textColor={colors.dialogText}
+                title="Hủy"
+                variant="outline"
+              />
+              <Button
+                accessibilityLabel="Lưu mật khẩu mới"
+                accessibilityRole="button"
+                loading={pending}
+                onPress={handleSubmit}
+                style={{ borderRadius: ms(12), flex: 1 }}
+                title="Lưu mật khẩu"
+              />
             </View>
           </View>
         </ScrollView>

@@ -1,36 +1,66 @@
+import { TabScrollView } from '@/components/templates/TabScrollView';
 // @refresh reset
-import React, { useEffect, useRef, useState } from 'react';
-import { recordLearningResult, practiceContext, savedResults } from '@/services/offline/sync';
-import type { LearnScreenParams } from '@/navigation/types';
+import type { ListeningSubmission } from './Skills/Listening/ListeningPracticeResultView';
+import type { ReadingSubmission } from './Skills/Reading/ReadingPracticeResultView';
+import type { WritingSubmission } from './Skills/Writing/WritingPracticeResultView';
+import type {
+  EducationViewMode,
+  ExamResult,
+  SkillType,
+  SpeakingPracticeResult,
+} from './types';
+import type { RecommendedLessonTarget } from '@/services/education/types';
+import type { ScrollView } from 'react-native';
+
 import { useScrollToTop } from '@react-navigation/native';
-import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
-import { ScrollView } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import type { LearnScreenParams } from '@/navigation/types';
+import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 import { useTheme } from '@/theme';
+
+import { RECOMMENDED_SKILLS } from '@/services/education/recommendedLessons';
+import { toAppSkill } from '@/services/education/transformers';
+import {
+  practiceContext,
+  recordLearningResult,
+  savedResults,
+} from '@/services/offline/sync';
+
 import { EducationHeader } from './components/EducationHeader';
 import { EducationSegment } from './components/EducationSegment';
-import { SkillPracticeView } from './Skills/components/SkillPracticeView';
 import { HskLevelGridView } from './Exams/components/HskLevelGridView';
 import { HskExamListView } from './Exams/Hsk/HskExamListView';
-import { HskExamTestView } from './Exams/Hsk/HskExamTestView';
 import { HskExamResultView } from './Exams/Hsk/HskExamResultView';
-import { ListeningPracticeSetupView } from './Skills/Listening/ListeningPracticeSetupView';
-import { ListeningPracticeView } from './Skills/Listening/ListeningPracticeView';
+import { HskExamTestView } from './Exams/Hsk/HskExamTestView';
+import { PracticeSetup } from './Skills/components/PracticeSetup';
+import { SkillPracticeView } from './Skills/components/SkillPracticeView';
 import { ListeningPracticeResultView } from './Skills/Listening/ListeningPracticeResultView';
-import { SpeakingPracticeSetupView } from './Skills/Speaking/SpeakingPracticeSetupView';
-import { SpeakingPracticeView } from './Skills/Speaking/SpeakingPracticeView';
-import { SpeakingPracticeResultView } from './Skills/Speaking/SpeakingPracticeResultView';
-import { ReadingPracticeSetupView } from './Skills/Reading/ReadingPracticeSetupView';
-import { ReadingPracticeView } from './Skills/Reading/ReadingPracticeView';
+import { ListeningPracticeView } from './Skills/Listening/ListeningPracticeView';
 import { ReadingPracticeResultView } from './Skills/Reading/ReadingPracticeResultView';
-import { WritingPracticeSetupView } from './Skills/Writing/WritingPracticeSetupView';
+import { ReadingPracticeView } from './Skills/Reading/ReadingPracticeView';
+import { SpeakingPracticeResultView } from './Skills/Speaking/SpeakingPracticeResultView';
+import { SpeakingPracticeView } from './Skills/Speaking/SpeakingPracticeView';
 import { WritingPracticeFlashcardView } from './Skills/Writing/WritingPracticeFlashcardView';
-import { WritingPracticeView } from './Skills/Writing/WritingPracticeView';
 import { WritingPracticeResultView } from './Skills/Writing/WritingPracticeResultView';
-// import { generateWritingWords } from './Skills/Writing/writingMockData';
-import type { SkillType, EducationViewMode, ExamResult, SpeakingPracticeResult } from './types';
+import { WritingPracticeView } from './Skills/Writing/WritingPracticeView';
 
-export function EducationContent({ route }: any) {
+type PracticeResult =
+  | { kind: 'listening_practice'; result: ListeningSubmission }
+  | { kind: 'reading_practice'; result: ReadingSubmission }
+  | {
+      kind: 'speaking_practice';
+      result: SpeakingPracticeResult;
+      review: SpeakingPracticeResult['review'];
+    }
+  | { kind: 'writing_practice'; result: WritingSubmission };
+
+export function EducationContent({
+  route = undefined,
+}: {
+  readonly route?: { params?: LearnScreenParams };
+}) {
   const [viewMode, setViewMode] = useState<EducationViewMode>('main');
   const { backgrounds, layout } = useTheme();
   const [activeTab, setActiveTab] = useState(0);
@@ -38,45 +68,27 @@ export function EducationContent({ route }: any) {
   const [selectedHsk, setSelectedHsk] = useState<number>(1);
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
   const [examDuration, setExamDuration] = useState<number>(30);
-  const [examResults, setExamResults] = useState<Record<string, ExamResult>>(() => savedResults() as Record<string, ExamResult>);
-  const [speakingResult, setSpeakingResult] = useState<SpeakingPracticeResult | null>(null);
+  const [examResults, setExamResults] = useState<Record<string, ExamResult>>(
+    () => savedResults() as Record<string, ExamResult>,
+  );
+  const [practiceResult, setPracticeResult] = useState<PracticeResult>();
 
   const [practiceHsk, setPracticeHsk] = useState<number>(1);
   const [practiceTopic, setPracticeTopic] = useState<string>('');
-  const [readingPracticeSetId, setReadingPracticeSetId] = useState<number>(0);
-  const [listeningPracticeSetId, setListeningPracticeSetId] = useState<number>(0);
+  const [practiceSetId, setPracticeSetId] = useState(0);
   const [writingWordOrder, setWritingWordOrder] = useState<string[]>([]);
   const mainScroll = useRef<ScrollView>(null);
   useScrollToTop(mainScroll);
 
-  const recommendation = route?.params as LearnScreenParams | undefined;
-  const recommendationKey = recommendation ? JSON.stringify([
-    recommendation.timestamp ?? 0,
-    recommendation.targetView,
-    recommendation.recommendedLesson?.skill,
-    recommendation.recommendedLesson?.hskLevel,
-    recommendation.recommendedLesson?.topic,
-    recommendation.recommendedLesson?.practiceSetId,
-  ]) : undefined;
-  const handledRecommendation = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!recommendation || handledRecommendation.current === recommendationKey) return;
-    if (recommendation.targetView !== 'skills' && !recommendation.recommendedLesson) return;
-    handledRecommendation.current = recommendationKey;
-    setActiveTab(0);
-    const lesson = recommendation.recommendedLesson;
-    if (!lesson) {
-      setViewMode('main');
-      return;
-    }
-    const skills: Record<string, SkillType> = {
-      LISTENING: 'NGHE', SPEAKING: 'NOI', READING: 'DOC', WRITING: 'VIET',
-    };
+  const startLesson = React.useCallback((lesson: RecommendedLessonTarget) => {
     if (
-      !skills[lesson.skill] || !Number.isInteger(lesson.hskLevel) ||
-      lesson.hskLevel < 1 || lesson.hskLevel > 9
-    ) return;
-    setSelectedSkill(skills[lesson.skill]);
+      !RECOMMENDED_SKILLS.includes(lesson.skill) ||
+      !Number.isInteger(lesson.hskLevel) ||
+      lesson.hskLevel < 1 ||
+      lesson.hskLevel > 9
+    )
+      return;
+    setSelectedSkill(toAppSkill(lesson.skill));
     setPracticeHsk(lesson.hskLevel);
     setPracticeTopic(lesson.topic);
     if (lesson.skill === 'WRITING' && lesson.topic) {
@@ -85,13 +97,42 @@ export function EducationContent({ route }: any) {
     } else if (lesson.skill === 'SPEAKING' && lesson.topic) {
       setViewMode('skillPractice');
     } else if (lesson.practiceSetId && lesson.practiceSetId > 0) {
-      setReadingPracticeSetId(lesson.practiceSetId);
-      setListeningPracticeSetId(lesson.practiceSetId);
+      setPracticeSetId(lesson.practiceSetId);
       setViewMode('skillPractice');
     } else {
       setViewMode('skillSetup');
     }
-  }, [recommendation, recommendationKey]);
+  }, []);
+
+  const recommendation = route?.params;
+  const recommendationKey = recommendation
+    ? JSON.stringify([
+        recommendation.timestamp ?? 0,
+        recommendation.targetView,
+        recommendation.recommendedLesson?.skill,
+        recommendation.recommendedLesson?.hskLevel,
+        recommendation.recommendedLesson?.topic,
+        recommendation.recommendedLesson?.practiceSetId,
+      ])
+    : undefined;
+  const handledRecommendation = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!recommendation || handledRecommendation.current === recommendationKey)
+      return;
+    if (
+      recommendation.targetView !== 'skills' &&
+      !recommendation.recommendedLesson
+    )
+      return;
+    handledRecommendation.current = recommendationKey;
+    setActiveTab(0);
+    const lesson = recommendation.recommendedLesson;
+    if (!lesson) {
+      setViewMode('main');
+      return;
+    }
+    startLesson(lesson);
+  }, [recommendation, recommendationKey, startLesson]);
 
   const handleSelectHskLevel = (level: number) => {
     setSelectedHsk(level);
@@ -114,14 +155,30 @@ export function EducationContent({ route }: any) {
   };
 
   const handleSubmitExam = (result: ExamResult) => {
-    const localAttemptId = recordLearningResult(result.examId, { ...result }, { kind: 'exam', sourceId: Number(result.examId), title: `Đề HSK ${selectedHsk}` });
-    setExamResults(prev => ({ ...prev, [result.examId]: { ...result, localAttemptId } }));
+    const localAttemptId = recordLearningResult(
+      result.examId,
+      { ...result },
+      {
+        kind: 'exam',
+        sourceId: Number(result.examId),
+        title: `Đề HSK ${selectedHsk}`,
+      },
+    );
+    setExamResults((prev) => ({
+      ...prev,
+      [result.examId]: { ...result, localAttemptId },
+    }));
     setViewMode('examResult');
   };
 
   const handleReviewExam = () => {
-    const confirmed = savedResults()[activeExamId || ''] as ExamResult | undefined;
-    if (activeExamId && confirmed) setExamResults(previous => ({ ...previous, [activeExamId]: confirmed }));
+    const confirmed = savedResults()[activeExamId || ''] as
+      ExamResult | undefined;
+    if (activeExamId && confirmed)
+      setExamResults((previous) => ({
+        ...previous,
+        [activeExamId]: confirmed,
+      }));
     setViewMode('examReview');
   };
 
@@ -136,81 +193,74 @@ export function EducationContent({ route }: any) {
 
   useScreenBackHandler(() => {
     if (viewMode === 'examResult') handleBackFromTest();
-    else if (viewMode === 'examList' || viewMode === 'skillSetup') setViewMode('main');
-    else if (viewMode === 'skillFlashcard' || viewMode === 'skillPracticeResult') setViewMode('skillSetup');
+    else if (viewMode === 'examList' || viewMode === 'skillSetup')
+      setViewMode('main');
+    else if (
+      viewMode === 'skillFlashcard' ||
+      viewMode === 'skillPracticeResult'
+    )
+      setViewMode('skillSetup');
     else return false;
     return true;
   }, !['main', 'examTest', 'examReview', 'skillPractice'].includes(viewMode));
 
   if (viewMode === 'examResult' && activeExamId) {
-    return <HskExamResultView hskLevel={selectedHsk} result={examResults[activeExamId]} onBack={handleBackFromTest} onReview={handleReviewExam} onRetake={handleRetakeExam} />;
+    return (
+      <HskExamResultView
+        hskLevel={selectedHsk}
+        result={examResults[activeExamId]}
+        onBack={handleBackFromTest}
+        onReview={handleReviewExam}
+        onRetake={handleRetakeExam}
+      />
+    );
   }
 
   if (viewMode === 'examReview' && activeExamId) {
-    return <HskExamTestView examId={activeExamId} durationMin={examDuration} onBack={() => setViewMode('examResult')} isReviewMode={true} reviewAnswers={examResults[activeExamId]?.answers} reviewQuestions={examResults[activeExamId]?.questions} />;
+    return (
+      <HskExamTestView
+        examId={activeExamId}
+        durationMin={examDuration}
+        onBack={() => setViewMode('examResult')}
+        isReviewMode={true}
+        reviewAnswers={examResults[activeExamId]?.answers}
+        reviewQuestions={examResults[activeExamId]?.questions}
+      />
+    );
   }
 
   if (viewMode === 'examTest' && activeExamId) {
-    return <HskExamTestView examId={activeExamId} durationMin={examDuration} onBack={handleBackFromTest} onSubmit={handleSubmitExam} />;
+    return (
+      <HskExamTestView
+        examId={activeExamId}
+        durationMin={examDuration}
+        onBack={handleBackFromTest}
+        onSubmit={handleSubmitExam}
+      />
+    );
   }
 
   if (viewMode === 'examList') {
-    return <HskExamListView hskLevel={selectedHsk} onBack={handleBackFromExamList} onSelectExam={handleStartExamTest} examResults={examResults} onViewResult={handleViewResult} />;
+    return (
+      <HskExamListView
+        hskLevel={selectedHsk}
+        onBack={handleBackFromExamList}
+        onSelectExam={handleStartExamTest}
+        examResults={examResults}
+        onViewResult={handleViewResult}
+      />
+    );
   }
 
   if (viewMode === 'skillSetup') {
-    if (selectedSkill === 'NOI') {
-      return (
-        <SpeakingPracticeSetupView
-          hskLevel={practiceHsk}
-          onSelectHsk={setPracticeHsk}
-          onBack={() => setViewMode('main')}
-          onStartPractice={(hskLevel, topic) => {
-            setPracticeHsk(hskLevel);
-            setPracticeTopic(topic);
-            setViewMode('skillPractice'); 
-          }}
-        />
-      );
-    }
-
-    if (selectedSkill === 'DOC') {
-      return (
-        <ReadingPracticeSetupView
-          onBack={() => setViewMode('main')}
-          onStartPractice={(hskLevel, practiceSetId) => {
-            setPracticeHsk(hskLevel);
-            setReadingPracticeSetId(practiceSetId);
-            setViewMode('skillPractice');
-          }}
-        />
-      );
-    }
-    
-    if (selectedSkill === 'VIET') {
-      return (
-        <WritingPracticeSetupView
-          hskLevel={practiceHsk}
-          onSelectHsk={setPracticeHsk}
-          onBack={() => setViewMode('main')}
-          onStart={(hskLevel, topic) => {
-            setPracticeHsk(hskLevel);
-            setPracticeTopic(topic);
-            setWritingWordOrder([]);
-            setViewMode('skillFlashcard');
-          }}
-        />
-      );
-    }
-    
     return (
-      <ListeningPracticeSetupView 
-        onBack={() => setViewMode('main')} 
-        onStartPractice={(hskLevel, practiceSetId) => {
-          setPracticeHsk(hskLevel);
-          setListeningPracticeSetId(practiceSetId);
-          setViewMode('skillPractice');
-        }} 
+      <PracticeSetup
+        key={selectedSkill}
+        hskLevel={practiceHsk}
+        onBack={() => setViewMode('main')}
+        onSelectHsk={setPracticeHsk}
+        onStart={startLesson}
+        skill={selectedSkill}
       />
     );
   }
@@ -230,132 +280,123 @@ export function EducationContent({ route }: any) {
   }
 
   if (viewMode === 'skillPractice') {
-    if (selectedSkill === 'NOI') {
-      return (
-        <SpeakingPracticeView
-          key={`${practiceHsk}:${practiceTopic}`}
-          hskLevel={practiceHsk}
-          topic={practiceTopic}
-          onBack={() => setViewMode('skillSetup')}
-          onSubmit={(result, review) => {
-            recordLearningResult('speaking_practice', { ...result }, { title: `Luyện nói HSK ${practiceHsk}` });
-            setSpeakingResult({ ...result, review });
-            setViewMode('skillPracticeResult');
-          }}
-        />
-      );
+    const finish = (submission: PracticeResult) => {
+      const { kind, result } = submission;
+      if (kind === 'speaking_practice') {
+        recordLearningResult(
+          kind,
+          { ...result },
+          {
+            title: `Luyện nói HSK ${practiceHsk}`,
+          },
+        );
+      } else {
+        const context =
+          kind === 'writing_practice'
+            ? { title: `Luyện viết HSK ${practiceHsk}` }
+            : practiceContext(practiceSetId);
+        recordLearningResult(kind, result, context);
+      }
+      setPracticeResult(submission);
+      setViewMode('skillPracticeResult');
+    };
+    const common = {
+      hskLevel: practiceHsk,
+      onBack: () => setViewMode('skillSetup'),
+    };
+    switch (selectedSkill) {
+      case 'DOC': {
+        return (
+          <ReadingPracticeView
+            {...common}
+            key={`${practiceHsk}:${practiceSetId}`}
+            practiceSetId={practiceSetId}
+            onSubmit={(result) => finish({ kind: 'reading_practice', result })}
+          />
+        );
+      }
+      case 'NGHE': {
+        return (
+          <ListeningPracticeView
+            {...common}
+            key={`${practiceHsk}:${practiceSetId}`}
+            practiceSetId={practiceSetId}
+            onSubmit={(result) =>
+              finish({ kind: 'listening_practice', result })
+            }
+          />
+        );
+      }
+      case 'NOI': {
+        return (
+          <SpeakingPracticeView
+            {...common}
+            key={`${practiceHsk}:${practiceTopic}`}
+            topic={practiceTopic}
+            onSubmit={(result, review) =>
+              finish({
+                kind: 'speaking_practice',
+                result,
+                review,
+              })
+            }
+          />
+        );
+      }
+      case 'VIET': {
+        return (
+          <WritingPracticeView
+            {...common}
+            topic={practiceTopic}
+            wordOrder={writingWordOrder}
+            onSubmit={(result) => finish({ kind: 'writing_practice', result })}
+          />
+        );
+      }
     }
-
-    if (selectedSkill === 'DOC') {
-      return (
-        <ReadingPracticeView
-          hskLevel={practiceHsk}
-          practiceSetId={readingPracticeSetId}
-          onBack={() => setViewMode('skillSetup')}
-          onSubmit={(result) => {
-            recordLearningResult('reading_practice', result, practiceContext(readingPracticeSetId));
-            setExamResults(prev => ({ ...prev, 'reading_practice': result as any }));
-            setViewMode('skillPracticeResult');
-          }}
-        />
-      );
-    }
-
-    if (selectedSkill === 'VIET') {
-      return (
-        <WritingPracticeView
-          hskLevel={practiceHsk}
-          topic={practiceTopic}
-          wordOrder={writingWordOrder}
-          onBack={() => setViewMode('skillSetup')}
-          onSubmit={(result) => {
-            recordLearningResult('writing_practice', result, { title: `Luyện viết HSK ${practiceHsk}` });
-            setExamResults(prev => ({ ...prev, 'writing_practice': result as any }));
-            setViewMode('skillPracticeResult');
-          }}
-        />
-      );
-    }
-
-    return (
-      <ListeningPracticeView 
-        key={`${practiceHsk}:${listeningPracticeSetId}`}
-        hskLevel={practiceHsk} 
-        practiceSetId={listeningPracticeSetId}
-        onBack={() => setViewMode('skillSetup')}
-        onSubmit={(result) => {
-          recordLearningResult('listening_practice', result, practiceContext(listeningPracticeSetId));
-          setExamResults(prev => ({ ...prev, 'listening_practice': result as any }));
-          setViewMode('skillPracticeResult');
-        }}
-      />
-    );
   }
 
-  if (viewMode === 'skillPracticeResult') {
-    if (selectedSkill === 'NOI') {
-      return (
-        <SpeakingPracticeResultView
-          result={speakingResult || { score: null, recordedCount: 0, gradedCount: 0, totalCount: 0, assessmentStatus: 'ungraded' }}
-          onBackToSetup={() => setViewMode('skillSetup')}
-          onRetake={() => setViewMode('skillPractice')}
-        />
-      );
+  if (viewMode === 'skillPracticeResult' && practiceResult) {
+    const actions = {
+      onBackToSetup: () => setViewMode('skillSetup'),
+      onRetake: () => setViewMode('skillPractice'),
+    };
+    switch (practiceResult.kind) {
+      case 'listening_practice': {
+        return (
+          <ListeningPracticeResultView
+            {...actions}
+            {...practiceResult.result}
+          />
+        );
+      }
+      case 'reading_practice': {
+        return (
+          <ReadingPracticeResultView {...actions} {...practiceResult.result} />
+        );
+      }
+      case 'speaking_practice': {
+        return (
+          <SpeakingPracticeResultView
+            {...actions}
+            result={{ ...practiceResult.result, review: practiceResult.review }}
+          />
+        );
+      }
+      case 'writing_practice': {
+        return (
+          <WritingPracticeResultView {...actions} {...practiceResult.result} />
+        );
+      }
     }
-
-    if (selectedSkill === 'DOC') {
-      const result = examResults['reading_practice'];
-      return (
-        <ReadingPracticeResultView
-          score={result?.score || 0}
-          correctCount={result?.correctCount || 0}
-          totalCount={result?.totalCount || 0}
-          answers={(result as any)?.answers || {}}
-          questions={(result as any)?.questions || []}
-          onBackToSetup={() => setViewMode('skillSetup')}
-          onRetake={() => setViewMode('skillPractice')}
-        />
-      );
-    }
-
-    if (selectedSkill === 'VIET') {
-      const result = examResults['writing_practice'] as any;
-      return (
-        <WritingPracticeResultView
-          totalCount={result?.totalCount || 0}
-          answeredCount={result?.answeredCount || 0}
-          statuses={result?.statuses || {}}
-          words={result?.words || []}
-          onBackToSetup={() => setViewMode('skillSetup')}
-          onRetake={() => setViewMode('skillPractice')}
-        />
-      );
-    }
-
-    const lisResult = examResults['listening_practice'];
-    return (
-      <ListeningPracticeResultView
-        score={lisResult?.score ?? null}
-        correctCount={lisResult?.correctCount || 0}
-        totalCount={lisResult?.totalCount || 0}
-        gradedCount={(lisResult as any)?.gradedCount}
-        manualCount={(lisResult as any)?.manualCount}
-        completedCount={(lisResult as any)?.completedCount}
-        questions={(lisResult as any)?.questions}
-        answers={lisResult?.answers}
-        onBackToSetup={() => setViewMode('skillSetup')}
-        onRetake={() => setViewMode('skillPractice')}
-      />
-    );
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[layout.flex_1, backgrounds.studyPaper]}>
-      <ScrollView
-        ref={mainScroll}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 16, maxWidth: 540, width: '100%', alignSelf: 'center' }}
-        showsVerticalScrollIndicator={false}
-      >
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[layout.flex_1, backgrounds.studyPaper]}
+    >
+      <TabScrollView grow paddingBottom={16} ref={mainScroll}>
         <EducationHeader exams={activeTab === 1} />
         <EducationSegment
           options={['Luyện tập kỹ năng', 'Đề thi HSK']}
@@ -373,7 +414,7 @@ export function EducationContent({ route }: any) {
         ) : (
           <HskLevelGridView onSelectLevel={handleSelectHskLevel} />
         )}
-      </ScrollView>
+      </TabScrollView>
     </SafeAreaView>
   );
 }

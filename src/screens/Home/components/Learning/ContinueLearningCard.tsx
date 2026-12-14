@@ -3,7 +3,8 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
 
-import { HomeIcon } from '../HomeIcon';
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+
 import { StudyBook } from './StudyBook';
 
 type ContinueLearningCardProps = {
@@ -121,7 +122,7 @@ export function ContinueLearningCard({
             },
           ]}
         >
-          <HomeIcon color={colors.primaryAction} name="play" size={17} />
+          <StudyIcon color={colors.primaryAction} name="play" size={17} />
           <Text
             style={[
               fonts.primaryAction,

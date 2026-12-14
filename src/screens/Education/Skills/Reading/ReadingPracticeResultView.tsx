@@ -11,14 +11,17 @@ import {
 } from '../components/PracticeResultCard';
 import { PracticeReviewItem } from '../components/PracticeReviewItem';
 
-type Props = {
+export type ReadingSubmission = {
   readonly answers: Partial<Record<string, string>>;
   readonly correctCount: number;
-  readonly onBackToSetup: () => void;
-  readonly onRetake: () => void;
+  readonly durationInSeconds: number;
   readonly questions: ReadingPracticeQuestion[];
   readonly score: number;
   readonly totalCount: number;
+};
+type Props = Omit<ReadingSubmission, 'durationInSeconds'> & {
+  readonly onBackToSetup: () => void;
+  readonly onRetake: () => void;
 };
 export function ReadingPracticeResultView({
   answers,

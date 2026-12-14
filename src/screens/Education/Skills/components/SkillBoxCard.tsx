@@ -4,39 +4,10 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+import { skillInfo } from '@/components/molecules/skillInfo';
+
 import { StudyGradient, useStudyLayout } from '../../components/LearningUI';
 import { SkillArtwork } from './SkillArtwork';
-
-export const skillInfo = {
-  DOC: {
-    banner: 'reading',
-    end: 'studyLavender',
-    icon: 'book',
-    label: 'Đọc',
-    start: 'violetLight',
-  },
-  NGHE: {
-    banner: 'listening',
-    end: 'studyIce',
-    icon: 'headphones',
-    label: 'Nghe',
-    start: 'blueTint',
-  },
-  NOI: {
-    banner: 'speaking',
-    end: 'studyMint',
-    icon: 'mic',
-    label: 'Nói',
-    start: 'studySeafoam',
-  },
-  VIET: {
-    banner: 'writing',
-    end: 'studyPeach',
-    icon: 'pen',
-    label: 'Viết',
-    start: 'studyCoral',
-  },
-} as const;
 
 type Props = {
   readonly isSelected: boolean;

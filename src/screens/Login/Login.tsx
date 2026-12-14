@@ -1,20 +1,18 @@
 import type { FormErrors } from '@/services/auth/formErrors';
 
-import { useState } from 'react';
-
+import { useAuthForm } from '@/hooks/useAuthForm';
 import { useSignIn } from '@/hooks/useSignIn';
 import { Paths } from '@/navigation/paths';
 import type { RootScreenProps } from '@/navigation/types';
 
-import { InputField } from '@/components/molecules';
+import { AuthFields } from '@/components/templates/AuthScreen/AuthFields';
 import AuthScreen from '@/components/templates/AuthScreen/AuthScreen';
 
 import { validateEmail } from '@/services/auth/formErrors';
 
 function Login({ navigation }: RootScreenProps<Paths.Login>) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<FormErrors>({});
+  const { errors, field, setErrors, values } = useAuthForm();
+  const { email, password } = values;
   const { googleBusy, signIn, signingIn, signInWithGoogle } = useSignIn(
     navigation,
     setErrors,
@@ -50,47 +48,11 @@ function Login({ navigation }: RootScreenProps<Paths.Login>) {
       }}
       submitting={signingIn}
     >
-      <InputField
-        autoCapitalize="none"
-        autoComplete="email"
-        autoCorrect={false}
-        editable={!busy}
-        error={errors.email}
-        iconType="mail"
-        keyboardType="email-address"
-        label="Email"
-        onChangeText={(value) => {
-          setEmail(value);
-          setErrors((current) => ({
-            ...current,
-            email: undefined,
-            form: undefined,
-          }));
-        }}
-        placeholder="Nhập email của bạn"
-        value={email}
-      />
-      <InputField
-        autoCapitalize="none"
-        autoComplete="current-password"
-        autoCorrect={false}
-        editable={!busy}
-        error={errors.password}
-        iconType="lock"
-        label="Mật khẩu"
-        onChangeText={(value) => {
-          setPassword(value);
-          setErrors((current) => ({
-            ...current,
-            form: undefined,
-            password: undefined,
-          }));
-        }}
-        onSubmitEditing={handleLogin}
-        placeholder="Nhập mật khẩu"
-        returnKeyType="done"
-        secureTextEntry
-        value={password}
+      <AuthFields
+        busy={busy}
+        field={field}
+        mode="login"
+        onSubmit={handleLogin}
       />
     </AuthScreen>
   );

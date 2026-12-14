@@ -8,6 +8,8 @@ import IconButton from '@/components/atoms/IconButton';
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 import { ScreenHeader } from '@/components/molecules';
 
+import { PracticeProgress } from './PracticeUI';
+
 const control = {
   actionFont: 14,
   disabledOpacity: 0.5,
@@ -17,27 +19,29 @@ const control = {
 };
 
 type Props = {
+  readonly completed: number;
   readonly disabled?: boolean;
   readonly onBack: () => void;
   readonly onOpenGrid: () => void;
   readonly onSubmit: () => void;
-  readonly progressBar: ReactNode;
   readonly submitLabel?: string;
   readonly subtitle: string;
   readonly timer?: ReactNode;
   readonly title: string;
+  readonly total: number;
 };
 
 export function PracticeHeader({
+  completed,
   disabled = false,
   onBack,
   onOpenGrid,
   onSubmit,
-  progressBar,
   submitLabel = 'Nộp bài',
   subtitle,
   timer = undefined,
   title,
+  total,
 }: Props) {
   const { colors } = useTheme();
   const sizes = useControlSizes();
@@ -96,7 +100,9 @@ export function PracticeHeader({
           paddingHorizontal: 15,
         }}
       >
-        <View style={{ flex: 1 }}>{progressBar}</View>
+        <View style={{ flex: 1 }}>
+          <PracticeProgress completed={completed} total={total} />
+        </View>
         {timer ? (
           <View
             style={{

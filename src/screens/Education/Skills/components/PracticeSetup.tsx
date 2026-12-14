@@ -1,12 +1,14 @@
 import type { SkillType } from '../../types';
-import type { ReactNode } from 'react';
+import type { RecommendedLessonTarget } from '@/services/education/types';
 
+import { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
 
 import { StudyIcon } from '@/components/atoms/StudyIcon';
+import { skillInfo } from '@/components/molecules/skillInfo';
 
 import { LearningArt } from '../../components/LearningArt';
 import {
@@ -14,30 +16,64 @@ import {
   StudyGradient,
   useStudyLayout,
 } from '../../components/LearningUI';
-import { skillInfo } from './SkillBoxCard';
+import { HskLevelSelector } from './HskLevelSelector';
+import { TopicPickerModal } from './TopicPickerModal';
+import { usePracticeOptions } from './usePracticeOptions';
+
+const descriptions = {
+  DOC: 'Đọc bài và chọn đáp án đúng.',
+  NGHE: 'Nghe audio và luyện tập theo bài.',
+  NOI: 'Nghe mẫu và ghi âm để luyện phát âm.',
+  VIET: 'Tập viết từ vựng theo chủ đề.',
+};
 
 const disabledOpacity = 0.55;
 
 type Props = {
-  readonly children: ReactNode;
-  readonly description: string;
-  readonly disabled: boolean;
+  readonly hskLevel: number;
   readonly onBack: () => void;
-  readonly onStart: () => void;
+  readonly onSelectHsk: (level: number) => void;
+  readonly onStart: (target: RecommendedLessonTarget) => void;
   readonly skill: SkillType;
 };
 
 export function PracticeSetup({
-  children,
-  description,
-  disabled,
+  hskLevel: savedLevel,
+  onSelectHsk,
+  skill,
+  ...actions
+}: Props) {
+  // Listening and reading start at HSK 1 on each visit. Topic-based skills remember the level.
+  const [localLevel, setLocalLevel] = useState(1);
+  const bySet = skill === 'NGHE' || skill === 'DOC';
+  const hskLevel = bySet ? localLevel : savedLevel;
+  return (
+    <PracticeSetupContent
+      {...actions}
+      hskLevel={hskLevel}
+      key={`${skill}:${hskLevel}`}
+      onSelectHsk={bySet ? setLocalLevel : onSelectHsk}
+      skill={skill}
+    />
+  );
+}
+
+function PracticeSetupContent({
+  hskLevel,
   onBack,
+  onSelectHsk,
   onStart,
   skill,
 }: Props) {
+  const { options, select, selected } = usePracticeOptions(skill, hskLevel);
+  const disabled = !selected || !!selected.disabled;
   const { backgrounds, colors, fonts, layout } = useTheme();
   const { banner, icon, label } = skillInfo[skill];
   const name = label.toLowerCase();
+  const title = `Chọn bài luyện ${name}`;
+  const speaking = skill === 'NOI';
+  const writing = skill === 'VIET';
+  const bySet = !speaking && !writing;
   const { compact, tall } = useStudyLayout();
   return (
     <SafeAreaView
@@ -111,17 +147,52 @@ export function PracticeSetup({
               ]}
               textBreakStrategy="balanced"
             >
-              {description}
+              {descriptions[skill]}
             </Text>
           </View>
         </View>
-        {children}
+        <HskLevelSelector onSelectHsk={onSelectHsk} selectedHsk={hskLevel} />
+        <TopicPickerModal
+          description={
+            bySet
+              ? 'Chọn một bộ bài luyện và làm các câu hỏi trong bộ đó.'
+              : speaking
+                ? 'Số câu cho biết số lượt luyện tập trong bài.'
+                : undefined
+          }
+          emptyMessage={
+            bySet ? `Chưa có bộ luyện ${name} cho cấp HSK này.` : undefined
+          }
+          getTopicDescription={
+            writing ? undefined : (option) => option.description
+          }
+          getTopicGroup={(option) => option.group ?? ''}
+          getTopicKey={({ target }) => target.practiceSetId ?? target.topic}
+          getTopicLabel={(option) => option.pickerLabel ?? option.label}
+          isSelected={(option) => option === selected}
+          modalTitle={speaking ? 'Chọn bài luyện' : title}
+          onSelectTopic={select}
+          selectedDescription={
+            speaking && selected
+              ? `${selected.group} · ${selected.description}`
+              : selected?.description
+          }
+          selectedLabel={
+            selected?.label ??
+            (speaking ? 'Chọn bài luyện' : writing ? 'Chọn chủ đề' : title)
+          }
+          skill={skill}
+          title={title}
+          topics={options}
+        />
         <View style={{ flex: 1, minHeight: 28 }} />
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityState={{ disabled }}
           disabled={disabled}
-          onPress={onStart}
+          onPress={() => {
+            if (!disabled) onStart(selected.target);
+          }}
           style={[
             layout.row,
             layout.itemsCenter,

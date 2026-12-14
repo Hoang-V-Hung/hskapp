@@ -1,12 +1,11 @@
 import type { MatchResultData } from './BattleResultView';
+import type { User } from '@/services/auth/types';
 import type { PkMatchingState } from '@/services/game/pkMatchmaking';
 
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useStudyTimer } from '@/hooks/useStudyTimer';
-
-import { useProfile } from '@/services/auth/useAuth';
 
 import { GameNotice, GameScreen, GameTitle } from '../components/GameUI';
 import { BattleHeader } from './BattleHeader';
@@ -23,6 +22,7 @@ type Props = {
   readonly onExit: () => void;
   readonly onForfeit: () => void;
   readonly onPlayAgain: () => void;
+  readonly profile: Pick<User, 'id' | 'photo'> | undefined;
   readonly state: PkMatchingState;
 };
 
@@ -34,9 +34,9 @@ export function GameBattleView({
   onExit,
   onForfeit,
   onPlayAgain,
+  profile,
   state,
 }: Props) {
-  const { data: profile } = useProfile();
   const { clockOffsetMs, lastAnswer, match, phase, result, room } = state;
   const { markActivity, takeSeconds } = useStudyTimer(
     phase === 'playing',

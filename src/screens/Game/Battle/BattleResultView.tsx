@@ -43,6 +43,11 @@ export function BattleResultView({
     { borderRadius: 16, minHeight: 48, padding: 9 },
     isSaving && { opacity: 0.6 },
   ];
+  const actionProps = {
+    accessibilityRole: 'button',
+    accessibilityState: { disabled: isSaving },
+    disabled: isSaving,
+  } as const;
   return (
     <GameScreen>
       <GameTitle onBack={onExit} title="Kết quả trận đấu" />
@@ -108,9 +113,7 @@ export function BattleResultView({
       </View>
       <View style={{ gap: 12, marginTop: 16, paddingHorizontal: 14 }}>
         <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isSaving }}
-          disabled={isSaving}
+          {...actionProps}
           onPress={onPlayAgain}
           style={[...button, backgrounds.primaryAction]}
         >
@@ -119,9 +122,7 @@ export function BattleResultView({
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isSaving }}
-          disabled={isSaving}
+          {...actionProps}
           onPress={onExit}
           style={[...button, { borderColor: colors.primary, borderWidth: 1.5 }]}
         >

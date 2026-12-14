@@ -1,12 +1,13 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
 
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 import { UserAvatar } from '@/components/atoms/UserAvatar';
+import { TabScrollView } from '@/components/templates/TabScrollView';
 
 import { GameHeaderArt, type HeaderIllustration } from './GameHeaderArt';
 
@@ -78,6 +79,7 @@ export function GameNotice({
   );
 }
 
+const bottomInset = { regular: 22, withFooter: 8 };
 export function GameScreen({
   children = undefined,
   footer = undefined,
@@ -94,20 +96,11 @@ export function GameScreen({
       onTouchStart={onActivity}
       style={[layout.flex_1, backgrounds.white]}
     >
-      <ScrollView
-        contentContainerStyle={[
-          layout.fullWidth,
-          {
-            alignSelf: 'center',
-            maxWidth: 540,
-          },
-          footer ? { paddingBottom: 8 } : { paddingBottom: 22 },
-        ]}
-        showsVerticalScrollIndicator={false}
-        style={layout.flex_1}
+      <TabScrollView
+        paddingBottom={footer ? bottomInset.withFooter : bottomInset.regular}
       >
         {children}
-      </ScrollView>
+      </TabScrollView>
       {footer ? (
         <View
           style={[

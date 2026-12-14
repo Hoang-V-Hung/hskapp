@@ -1,3 +1,4 @@
+import { usePracticeSet } from '../usePracticeSet';
 // @refresh reset
 import type { SharedAudioRow } from '../../components/sharedAudioRows';
 import type {
@@ -7,36 +8,29 @@ import type {
 import type { ListeningSubmission } from './ListeningPracticeResultView';
 import type { ListRenderItem, ViewToken } from 'react-native';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Text,
-  TouchableOpacity,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useMemo, useState } from 'react';
+import { FlatList } from 'react-native';
 
 import { useStudyTimer } from '@/hooks/useStudyTimer';
-import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 import { useTheme } from '@/theme';
 
-import { educationApi } from '@/services/education/api';
 import { transformQuestionToListening } from '@/services/education/transformers';
-import { AppAlert } from '@/services/feedback/appAlert';
-import {
-  clearLearningDraft,
-  readLearningDraft,
-  useLearningDraft,
-} from '@/services/offline/drafts';
-import { OfflineUnavailableError } from '@/services/offline/transport';
+import { clearLearningDraft } from '@/services/offline/drafts';
 
 import { QuestionGridModal, SubmitConfirmModal } from '../../components';
+import {
+  usePracticeDialogs,
+  usePracticeExit,
+} from '../../components/practiceControls';
 import { PracticeHeader } from '../../components/PracticeHeader';
+import {
+  PracticeScreen,
+  PracticeStatus,
+} from '../../components/PracticeScreen';
 import {
   practiceContent,
   PracticeFooter,
   PracticeHint,
-  PracticeProgress,
 } from '../../components/PracticeUI';
 import {
   SharedAudioEnd,
@@ -72,78 +66,21 @@ export function ListeningPracticeView({
   onSubmit = undefined,
   practiceSetId,
 }: Props) {
-  const { backgrounds, colors, fonts, layout } = useTheme();
-  const [questions, setQuestions] = useState<ListeningPracticeQuestion[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [sourceVersion, setSourceVersion] = useState('');
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [bookmarks, setBookmarks] = useState<Record<string, boolean>>({});
-  const draftKey = `listening:${practiceSetId}`;
-
-  useEffect(() => {
-    let cancelled = false;
-    const fetchQuestions = async () => {
-      try {
-        setIsLoading(true);
-        const set = await educationApi.openPracticeSet(practiceSetId);
-        if (
-          set.id !== practiceSetId ||
-          set.skill !== 'LISTENING' ||
-          set.hskLevel !== hskLevel
-        ) {
-          throw new Error(
-            'The selected set is not a listening set for this HSK level.',
-          );
-        }
-        // Hermes on older Android builds does not provide toSorted.
-        // eslint-disable-next-line unicorn/no-array-sort
-        const links = [...(set.practiceSetQuestions ?? [])].sort(
-          (left, right) => left.order - right.order,
-        );
-        if (
-          links.some(
-            (link) =>
-              link.question.skill !== 'LISTENING' ||
-              link.question.hskLevel !== hskLevel,
-          )
-        ) {
-          throw new Error(
-            'The selected listening set contains missing or mismatched questions.',
-          );
-        }
-        const mappedQuestions = links.map(({ question }, index) =>
-          transformQuestionToListening(question, index + 1, set.audioUrl),
-        );
-        if (!cancelled) {
-          const version = JSON.stringify([
-            set.updatedAt,
-            mappedQuestions.map((question) => question.id),
-          ]);
-          const draft = readLearningDraft(draftKey, version);
-          setSourceVersion(version);
-          setQuestions(mappedQuestions);
-          setAnswers(draft.answers ?? {});
-          setBookmarks(draft.bookmarks ?? {});
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setQuestions([]);
-          AppAlert.error(
-            'Không thể tải bài luyện',
-            error instanceof OfflineUnavailableError
-              ? error.message
-              : 'Vui lòng kiểm tra kết nối và mở lại bài luyện.',
-          );
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-    void fetchQuestions();
-    return () => {
-      cancelled = true;
-    };
-  }, [draftKey, hskLevel, practiceSetId]);
+  const { backgrounds } = useTheme();
+  const {
+    answers,
+    bookmarks,
+    draftKey,
+    handleSelectOption,
+    handleToggleBookmark,
+    isLoading,
+    questions,
+  } = usePracticeSet(
+    'LISTENING',
+    hskLevel,
+    practiceSetId,
+    transformQuestionToListening,
+  );
 
   const studyTimer = useStudyTimer(
     !isLoading && questions.length > 0,
@@ -161,13 +98,8 @@ export function ListeningPracticeView({
     scrollToQuestion,
   } = useAudioListScroll(flatData);
 
-  useLearningDraft(draftKey, !isLoading && questions.length > 0, {
-    answers,
-    bookmarks,
-    sourceVersion,
-  });
-  const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const [showGridModal, setShowGridModal] = useState(false);
+  const { closeDialog, gridDialog, openGrid, openSubmit, submitDialog } =
+    usePracticeDialogs();
   const [currentQuestionId, setCurrentQuestionId] = useState<string>();
 
   const onViewableItemsChanged = useCallback(
@@ -183,26 +115,8 @@ export function ListeningPracticeView({
   );
 
   const { markActivity: handleActivity } = studyTimer;
-  const handleSelectOption = useCallback(
-    (questionId: string, optionId: string) => {
-      setAnswers((previous) => {
-        if (optionId.trim()) return { ...previous, [questionId]: optionId };
-        const { [questionId]: removed, ...remaining } = previous;
-        return removed ? remaining : previous;
-      });
-    },
-    [],
-  );
-
-  const handleToggleBookmark = useCallback((questionId: string) => {
-    setBookmarks((previous) => ({
-      ...previous,
-      [questionId]: !previous[questionId],
-    }));
-  }, []);
-
   const handleConfirmSubmit = () => {
-    setShowSubmitModal(false);
+    closeDialog();
     let correct = 0;
     const gradableQuestions = questions.filter(
       (question) => !question.requiresManualReview,
@@ -234,7 +148,6 @@ export function ListeningPracticeView({
 
   const handleGridPress = useCallback(
     (questionId: string) => {
-      setShowGridModal(false);
       const index = flatData.findIndex(
         (item) => item.kind === 'question' && item.question.id === questionId,
       );
@@ -248,22 +161,10 @@ export function ListeningPracticeView({
     [flatData, scrollToQuestion],
   );
 
-  const handleExitPress = useCallback(() => {
-    AppAlert.confirm(
-      'Thoát bài luyện tập',
-      'Bạn có chắc chắn muốn thoát? Kết quả hiện tại sẽ không được lưu.',
-      [
-        { style: 'cancel', text: 'Hủy' },
-        { onPress: onBack, style: 'destructive', text: 'Thoát' },
-      ],
-    );
-  }, [onBack]);
-
-  useScreenBackHandler(() => {
-    if (isLoading || questions.length === 0) onBack();
-    else handleExitPress();
-    return true;
-  });
+  const handleExit = usePracticeExit(
+    onBack,
+    !isLoading && questions.length > 0,
+  );
 
   const answeredCount = Object.keys(answers).length;
   const totalCount = questions.length;
@@ -325,65 +226,21 @@ export function ListeningPracticeView({
 
   if (isLoading || totalCount === 0) {
     return (
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        style={[
-          layout.flex_1,
-          backgrounds.primaryLight,
-          layout.justifyCenter,
-          layout.itemsCenter,
-          { gap: 14 },
-        ]}
-      >
-        {isLoading ? (
-          <ActivityIndicator
-            accessibilityLabel="Đang tải bài luyện nghe"
-            color={colors.primary}
-            size="large"
-          />
-        ) : (
-          <>
-            <Text style={[fonts.inkMuted, fonts.size_16]}>
-              Không có câu hỏi nào.
-            </Text>
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={onBack}
-              style={[
-                backgrounds.primaryAction,
-                { borderRadius: 9, padding: 12 },
-              ]}
-            >
-              <Text style={[fonts.white, fonts.weight_700]}>Quay lại</Text>
-            </TouchableOpacity>
-          </>
-        )}
-      </SafeAreaView>
+      <PracticeStatus loading={isLoading} onBack={onBack} variant="listening" />
     );
   }
 
-  const openSubmit = () => {
-    setShowSubmitModal(true);
-  };
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      onTouchMove={handleActivity}
-      onTouchStart={handleActivity}
-      style={[layout.flex_1, backgrounds.white]}
-    >
+    <PracticeScreen markActivity={handleActivity}>
       <PracticeHeader
-        onBack={handleExitPress}
-        onOpenGrid={() => {
-          setShowGridModal(true);
-        }}
+        completed={answeredCount}
+        onBack={handleExit}
+        onOpenGrid={openGrid}
         onSubmit={openSubmit}
-        progressBar={
-          <PracticeProgress completed={answeredCount} total={totalCount} />
-        }
         submitLabel={submitLabel}
         subtitle={`${answeredCount}/${totalCount} mục đã làm`}
         title="Luyện tập kỹ năng nghe"
+        total={totalCount}
       />
       <FlatList
         automaticallyAdjustKeyboardInsets
@@ -415,10 +272,8 @@ export function ListeningPracticeView({
         viewabilityConfig={viewabilityConfig}
       />
       <SubmitConfirmModal
+        {...submitDialog}
         confirmButtonText={submitLabel}
-        onClose={() => {
-          setShowSubmitModal(false);
-        }}
         onConfirm={handleConfirmSubmit}
         remainingCount={remainingCount}
         remainingWarningText={
@@ -431,21 +286,17 @@ export function ListeningPracticeView({
             ? 'Hoàn thành bài tự luyện?'
             : 'Hoàn thành bài luyện nghe?'
         }
-        visible={showSubmitModal}
       />
 
       {/* Grid Modal */}
       <QuestionGridModal
+        {...gridDialog}
         items={gridItems}
-        onClose={() => {
-          setShowGridModal(false);
-        }}
         onSelectItem={(item) => {
           handleGridPress(String(item.id));
         }}
-        visible={showGridModal}
       />
-    </SafeAreaView>
+    </PracticeScreen>
   );
 }
 
