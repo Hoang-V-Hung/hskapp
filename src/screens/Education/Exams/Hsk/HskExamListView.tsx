@@ -21,6 +21,7 @@ import IconButton from '@/components/atoms/IconButton';
 import InputError from '@/components/atoms/InputError';
 import PopupCloseIcon from '@/components/atoms/PopupCloseIcon';
 
+import { examRewardLabel, petsApi, readyAt } from '@/services/companions';
 import { ExamResponseMismatchError, examsApi } from '@/services/exams/api';
 import {
   examSaleIssue,
@@ -97,7 +98,53 @@ function ExamList({
     const saved = payosEnabled ? pendingExamPayments(hskLevel)[0] : undefined;
     return saved ? { id: saved.examId, visible: !saved.state } : undefined;
   });
+  const [ticket, setTicket] = useState<number>();
+  const [reward, setReward] = useState<{ id: string; label: string }>();
+  const paidId = purchase?.visible ? purchase.id : undefined;
+  useEffect(() => {
+    if (!paidId || isOffline()) return;
+    const controller = new AbortController();
+    void petsApi
+      .overview(1, controller.signal)
+      .then((garden) => {
+        if (controller.signal.aborted) return;
+        const pet = garden.companions.find((item) => item.active);
+        const available =
+          pet?.design.species.skill === 'exam' &&
+          pet.tier !== 'baby' &&
+          readyAt(pet, Date.parse(garden.serverNow));
+        setTicket(available ? paidId : undefined);
+      })
+      .catch(() => {
+        /* A missing pet service must not prevent normal checkout. */
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [paidId]);
+  useEffect(() => {
+    if (!selectedExam || isOffline()) return;
+    const controller = new AbortController();
+    const { id } = selectedExam;
+    void petsApi
+      .examReward(Number(id), controller.signal)
+      .then((outcome) => {
+        if (controller.signal.aborted) return;
+        setReward({ id, label: examRewardLabel(outcome) });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setReward({
+            id,
+            label: 'Chưa thể kiểm tra lượt thưởng. Bạn vẫn có thể làm bài.',
+          });
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [selectedExam]);
   const closePurchase = useCallback(() => {
+    setTicket(undefined);
     setPurchase(undefined);
   }, []);
   const returnToList = useCallback(() => {
@@ -186,6 +233,12 @@ function ExamList({
       );
       return;
     }
+    setReward({
+      id: item.id,
+      label: isOffline()
+        ? 'Đang ngoại tuyến · Chưa thể kiểm tra lượt thưởng.'
+        : 'Đang kiểm tra lượt thưởng…',
+    });
     setSelectedExam(item);
     setExamTimeError(undefined);
     setExamTime(item.timeLimit.toString());
@@ -327,6 +380,7 @@ function ExamList({
 
       {purchase ? (
         <ExamPurchaseModal
+          ticketAvailable={ticket === purchase.id}
           examId={purchase.id}
           key={purchase.id}
           level={hskLevel}
@@ -452,6 +506,17 @@ function ExamList({
                 showsVerticalScrollIndicator={false}
                 style={{ flexGrow: 0, flexShrink: 1 }}
               >
+                {reward && reward.id === selectedExam?.id ? (
+                  <Text
+                    style={{
+                      color: colors.blueAccent,
+                      fontSize: 14,
+                      marginBottom: 12,
+                    }}
+                  >
+                    {reward.label}
+                  </Text>
+                ) : undefined}
                 <Text
                   style={{
                     color: colors.dialogText,

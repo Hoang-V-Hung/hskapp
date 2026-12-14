@@ -1,4 +1,4 @@
-import type { ExperienceLeaderboardItem } from '@/services/leaderboard';
+import type { SpiritStoneLeaderboardItem } from '@/services/leaderboard';
 
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, {
@@ -15,6 +15,8 @@ import { useTheme } from '@/theme';
 import { UserAvatar } from '@/components/atoms/UserAvatar';
 import { playerName } from '@/components/molecules/LeaderboardRow';
 
+import { formatLT } from '@/services/companions';
+
 import { Waves } from './GameArt';
 
 export function Podium({
@@ -22,9 +24,9 @@ export function Podium({
   second,
   third,
 }: {
-  readonly first: ExperienceLeaderboardItem;
-  readonly second: ExperienceLeaderboardItem;
-  readonly third: ExperienceLeaderboardItem;
+  readonly first: SpiritStoneLeaderboardItem;
+  readonly second: SpiritStoneLeaderboardItem;
+  readonly third: SpiritStoneLeaderboardItem;
 }) {
   const { backgrounds, layout } = useTheme();
   return (
@@ -81,7 +83,7 @@ function Laurels() {
   );
 }
 
-function PodiumStep({ item }: { readonly item: ExperienceLeaderboardItem }) {
+function PodiumStep({ item }: { readonly item: SpiritStoneLeaderboardItem }) {
   const { colors, fonts, layout } = useTheme();
   const first = item.rank === 1;
   const second = item.rank === 2;
@@ -225,7 +227,7 @@ function PodiumStep({ item }: { readonly item: ExperienceLeaderboardItem }) {
           numberOfLines={1}
           style={[fonts.inkNavy, fonts.weight_800, { fontSize: 14 }]}
         >
-          {item.totalExp.toLocaleString('vi-VN')} EXP
+          {formatLT(item.balance)}
         </Text>
       </View>
     </View>

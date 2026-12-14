@@ -20,7 +20,7 @@ export const usePkGame = (active: boolean, userId: number | undefined, level: nu
       const reward = state.phase === 'finished'
         ? state.result?.rewards?.find(item => item.userId === userId)
         : undefined;
-      if (reward && version === getAuthSessionVersion()) applyExperienceSnapshot(queryClient, userId, reward);
+      if (reward && reward.spiritStonesAwarded === undefined && version === getAuthSessionVersion()) applyExperienceSnapshot(queryClient, userId, reward);
       setEntry({ attempt, userId, state });
     };
     publish({ phase: 'connecting', hskLevel: level });

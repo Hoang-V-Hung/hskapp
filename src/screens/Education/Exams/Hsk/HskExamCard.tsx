@@ -352,7 +352,9 @@ function examAction(item: HskExam, order: Props['order']) {
         ? 'Miễn phí'
         : item.access.isPurchased
           ? 'Đã mua'
-          : '',
+          : item.access.hasCompanionAccess
+            ? 'Vé Bạch Hổ'
+            : '',
       showArrow: false,
     };
   }

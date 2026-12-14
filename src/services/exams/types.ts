@@ -22,6 +22,7 @@ export interface BackendExamSection {
 }
 
 export interface ExamAccess {
+  hasCompanionAccess?: boolean;
   canAttempt: boolean;
   isFree: boolean;
   isPurchased: boolean;

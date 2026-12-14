@@ -1,5 +1,5 @@
 import type { PlayerSummary } from './GameUI';
-import type { useExperienceLeaderboard } from '@/services/leaderboard';
+import type { useSpiritStoneLeaderboard } from '@/services/leaderboard';
 
 import { useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
@@ -19,20 +19,19 @@ const batchSize = 10;
 type Props = {
   readonly onBack: () => void;
   readonly player: PlayerSummary;
-  readonly query: ReturnType<typeof useExperienceLeaderboard>;
+  readonly query: ReturnType<typeof useSpiritStoneLeaderboard>;
 };
 
 export function LeaderboardView({ onBack, player, query }: Props) {
   const { backgrounds, colors, fonts, layout } = useTheme();
   const [extraCount, setExtraCount] = useState(0);
-  const { data, isError, isPending, refetch } = query;
-  const partial = data && !data.hasAuthoritativeRanks && !data.isComplete;
+  const { data, isError, isLoading, message, refetch } = query;
   const entries = data?.leaderboard ?? [];
   const first = entries.find((item) => item.rank === 1);
   const second = entries.find((item) => item.rank === 2);
   const third = entries.find((item) => item.rank === 3);
   const podium =
-    !partial && first && second && third ? (
+    first && second && third ? (
       <Podium first={first} second={second} third={third} />
     ) : undefined;
   const remaining = podium
@@ -69,7 +68,7 @@ export function LeaderboardView({ onBack, player, query }: Props) {
               { fontSize: 26, letterSpacing: -0.65, lineHeight: 30 },
             ]}
           >
-            {partial ? 'Danh sách EXP\nđã tải' : 'Bảng xếp hạng\nngười chơi'}
+            {'Bảng xếp hạng\nLinh Thạch'}
           </Text>
           <Svg height={16} viewBox="0 0 126 16" width={126}>
             <Path
@@ -101,13 +100,7 @@ export function LeaderboardView({ onBack, player, query }: Props) {
         ) : undefined}
         {entries.length === 0 ? (
           <GameNotice
-            message={
-              isPending
-                ? 'Đang tải bảng xếp hạng…'
-                : isError
-                  ? 'Không thể tải bảng xếp hạng.'
-                  : 'Chưa có dữ liệu xếp hạng.'
-            }
+            message={isLoading ? 'Đang tải bảng xếp hạng…' : message}
             retry={
               isError
                 ? () => {

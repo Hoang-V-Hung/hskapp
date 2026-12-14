@@ -12,6 +12,7 @@ export interface PkHistoryItem {
   isWin: boolean;
   isDraw: boolean;
   xpEarned: number;
+  spiritStonesEarned?: number;
   reason: 'completed' | 'forfeit';
   completedAt: string | null;
 }

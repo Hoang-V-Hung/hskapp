@@ -16,7 +16,7 @@ export interface PkRoomState {
 }
 export interface PkMatch extends PkRoomState { questions: PkQuestion[] }
 export interface PkAnswer extends PkRoomState { userId: number; questionId: number; optionId: string | null; correct: boolean; correctOptionId: string }
-export interface PkReward { userId: number; expAwarded: number; level: number; currentExp: number; totalExp: number }
+export interface PkReward { spiritStonesAwarded?: number; userId: number; expAwarded: number; level: number; currentExp: number; totalExp: number }
 export interface PkResult extends PkRoomState { winnerId: number | null; reason: 'completed' | 'forfeit'; durationInSeconds: number; rewards?: PkReward[] }
 export interface PkMatchingState {
   phase: 'connecting' | 'searching' | 'matched' | 'playing' | 'finished' | 'error';

@@ -4,11 +4,13 @@ import { TabActions } from '@react-navigation/native';
 import { memo, useCallback, useEffect, useState } from 'react';
 import { Animated, Keyboard, Platform, Pressable, Text } from 'react-native';
 
+import { Paths } from '@/navigation/paths';
 import { TAB_ITEMS } from '@/navigation/tabItems';
 import { useTheme } from '@/theme';
 
 import IconByVariant from '@/components/atoms/IconByVariant/IconByVariant';
 import OfflineStatus from '@/components/molecules/OfflineStatus';
+import { FloatingCompanion } from '@/screens/Companion/FloatingCompanion';
 
 const tabHeight = 56;
 const TabIcon = memo(IconByVariant);
@@ -77,10 +79,11 @@ const TabButton = memo(function TabButton({
 
 export const BottomTabBar = memo(function BottomTabBar({
   descriptors,
+  hideCompanion,
   insets,
   navigation,
   state,
-}: BottomTabBarProps) {
+}: { readonly hideCompanion: boolean } & BottomTabBarProps) {
   const { colors } = useTheme();
   const [keyboardVisible, setKeyboardVisible] = useState(() =>
     Keyboard.isVisible(),
@@ -131,6 +134,7 @@ export const BottomTabBar = memo(function BottomTabBar({
     },
     [navigation],
   );
+  const routeName = state.routes[state.index].name as keyof typeof TAB_ITEMS;
   const options = descriptors[state.routes[state.index].key].options;
   if (keyboardVisible && options.tabBarHideOnKeyboard) return undefined;
   return (
@@ -174,6 +178,15 @@ export const BottomTabBar = memo(function BottomTabBar({
           );
         })}
       </Animated.View>
+      <FloatingCompanion
+        bottom={tabHeight + insets.bottom}
+        hidden={hideCompanion}
+        onOpen={(page) => {
+          navigation.navigate(Paths.Companion, page ? { page } : undefined);
+        }}
+        tab={routeName}
+        top={insets.top}
+      />
     </>
   );
 });

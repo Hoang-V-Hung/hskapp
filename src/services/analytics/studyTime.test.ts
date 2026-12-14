@@ -1,7 +1,9 @@
 import {
+  recentStudyStreak,
   studyDateKey,
   studyWeekSeconds,
   todayStudySeconds,
+  untilStudyReset,
   weekDayIndex,
 } from './studyTime';
 
@@ -12,6 +14,19 @@ it('keeps the check-in and chart on the same day at midnight in Vietnam', () => 
   expect(weekDayIndex(sunday)).toBe(6);
   expect(monday).toBe('2026-12-14');
   expect(weekDayIndex(monday)).toBe(0);
+  const secondMs = 1000;
+  const dayMs = 86_400_000;
+  expect(untilStudyReset(Date.parse('2026-12-13T16:59:59Z'))).toBe(secondMs);
+  expect(untilStudyReset(Date.parse('2026-12-13T17:00:00Z'))).toBe(dayMs);
+});
+
+it('counts only the ongoing run through today or yesterday', () => {
+  const study = 360;
+  expect(recentStudyStreak([study, 0, study, study])).toBe(2);
+  expect(recentStudyStreak([study, study, 0])).toBe(2);
+  expect(recentStudyStreak([study, study, 0, 0])).toBe(0);
+  expect(recentStudyStreak([0, 0, 0])).toBe(0);
+  expect(recentStudyStreak([])).toBeUndefined();
 });
 
 it('uses precise seconds including zero in preference to hours', () => {

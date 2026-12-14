@@ -5,6 +5,7 @@ import {
 } from '@/services/storage';
 
 export const enum Paths {
+  Companion = 'companion',
   Example = 'example',
   Login = 'login',
   Register = 'register',

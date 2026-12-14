@@ -5,12 +5,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import type { Paths } from '@/navigation/paths';
+import { Paths } from '@/navigation/paths';
 import { useTabLeaveGuard } from '@/navigation/tabLeaveGuard';
 import type { RootTabParamList } from '@/navigation/types';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 
 import { IllustratedTabHeader } from '@/components/molecules/IllustratedTabHeader';
+import { usePetOverview } from '@/screens/Companion/useGarden';
+import { useHideCompanion } from '@/screens/Companion/visibility';
 
 import { AUTH_QUERY_KEYS, useProfile } from '@/services/auth/useAuth';
 import { AppAlert } from '@/services/feedback/appAlert';
@@ -20,10 +22,7 @@ import {
   usePkHistory,
 } from '@/services/game/pkHistory';
 import { usePkGame } from '@/services/game/usePkGame';
-import {
-  getTotalExperience,
-  useExperienceLeaderboard,
-} from '@/services/leaderboard';
+import { useSpiritStoneLeaderboard } from '@/services/leaderboard';
 
 import { GameBattleView } from './Battle';
 import { GameArt } from './components/GameArt';
@@ -68,6 +67,7 @@ export function GameContent({
     setScreen({ key: currentKey, view: currentTargetView ?? 'main' });
   }
   const viewState = screen.view;
+  useHideCompanion(Paths.Game, viewState !== 'main');
   const inBattle = viewState === 'matching' || viewState === 'battle';
   if (!isFocused && inBattle && screen.key === currentKey) {
     setScreen({ key: currentKey, view: 'main' });
@@ -75,17 +75,15 @@ export function GameContent({
 
   const profileQuery = useProfile();
   const profile = profileQuery.data;
-  const leaderboard = useExperienceLeaderboard();
-  const leaderboardData = leaderboard.data;
-  const gameLeaderboardList = leaderboardData?.leaderboard ?? [];
-  const currentUserItem = gameLeaderboardList.find(
-    (item) => item.id === profile?.id,
+  const { data: garden } = usePetOverview(
+    1,
+    isFocused && (viewState === 'main' || viewState === 'leaderboard'),
   );
-  const userTotalXp = Math.max(
-    currentUserItem?.totalExp ?? leaderboardData?.myTotalExp ?? 0,
-    getTotalExperience(profile),
+  const leaderboard = useSpiritStoneLeaderboard(
+    profile?.id,
+    isFocused && viewState === 'leaderboard',
+    garden?.balance,
   );
-  const userLevel = Math.max(currentUserItem?.level ?? 1, profile?.level ?? 1);
   const [historyPage, setHistoryPage] = useState(1);
   const history = usePkHistory(
     profile?.id,
@@ -134,6 +132,7 @@ export function GameContent({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEYS.profile }),
       queryClient.invalidateQueries({ queryKey: ['leaderboard'] }),
+      queryClient.invalidateQueries({ queryKey: ['pets'] }),
       queryClient.invalidateQueries({
         queryKey: PK_HISTORY_QUERY_KEYS.user(profile?.id),
       }),
@@ -208,10 +207,9 @@ export function GameContent({
       />
     );
   const player = {
-    level: userLevel,
+    level: profile?.level ?? 1,
     name: profileName(profile, 'Người chơi'),
     photoUrl: profile?.photo?.path,
-    totalExp: userTotalXp,
   };
   if (viewState === 'leaderboard')
     return (
@@ -219,7 +217,8 @@ export function GameContent({
         onBack={handleReturnToLobby}
         player={{
           ...player,
-          rank: currentUserItem?.rank ?? leaderboardData?.myRank,
+          balance: garden?.balance ?? leaderboard.data?.myBalance,
+          rank: leaderboard.data?.myRank,
         }}
         query={leaderboard}
       />
@@ -233,7 +232,7 @@ export function GameContent({
         <GameArt name="controller" />
       </IllustratedTabHeader>
       <View style={{ gap: 10, paddingHorizontal: 11 }}>
-        <PlayerCard player={player} />
+        <PlayerCard player={{ ...player, balance: garden?.balance }} />
         <GameMatchCard
           onRules={() => {
             setViewState('rules');

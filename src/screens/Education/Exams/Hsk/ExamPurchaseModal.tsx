@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import Button from '@/components/atoms/Button';
 import { ScreenHeader } from '@/components/molecules';
+import { PetRequestError, petsApi, transactionId } from '@/services/companions';
 import { getFormErrors } from '@/services/auth/formErrors';
 import { accountScope, isOffline } from '@/services/offline/store';
 import { useIsOffline } from '@/services/offline/useOffline';
@@ -34,6 +35,7 @@ import { useTheme } from '@/theme';
 import type { HskExam } from '../../types';
 
 interface Props {
+  ticketAvailable?: boolean;
   examId: number;
   level: number;
   visible: boolean;
@@ -48,12 +50,15 @@ export default function ExamPurchaseModal({
   level,
   visible,
   listedExam,
+  ticketAvailable = false,
   onExamChange,
   onReturnToList,
   onClose,
 }: Props) {
   const { colors } = useTheme();
   const offline = useIsOffline();
+  const [confirmTicket, setConfirmTicket] = useState(false);
+  const ticketId = useRef<string | undefined>(undefined);
   const [exam, setExam] = useState<HskExam>();
   const [payment, setPayment] = useState<ExamPayment>();
   const [checkoutUrl, setCheckoutUrl] = useState<string>();
@@ -76,7 +81,10 @@ export default function ExamPurchaseModal({
   );
 
   const run = useCallback(
-    async (action: 'refresh' | 'buy' | 'continue', agreedPrice?: number) => {
+    async (
+      action: 'refresh' | 'buy' | 'continue' | 'ticket',
+      agreedPrice?: number,
+    ) => {
       const signal = lifecycle.current?.signal;
       const current = () =>
         !!signal &&
@@ -103,7 +111,20 @@ export default function ExamPurchaseModal({
         let order: ExamPayment | null = null;
         let detail: HskExam | undefined;
         let confirmed = saved?.state === 'paid';
-        if (action !== 'refresh' && !saved?.state) {
+        if (action === 'ticket') {
+          if (saved) return;
+          ticketId.current ??= transactionId();
+          const access = await petsApi.execute(
+            { type: 'redeem', examId },
+            ticketId.current,
+          );
+          if (!current()) return;
+          if (!access.canAttempt)
+            throw new Error('Chưa mở được đề bằng vé Bạch Hổ.');
+          confirmed = true;
+          setCheckingAccess(true);
+          setConfirmTicket(false);
+        } else if (action !== 'refresh' && !saved?.state) {
           detail = await getPurchaseExam(examId, signal);
           if (!current()) return;
           setExam(detail);
@@ -178,6 +199,18 @@ export default function ExamPurchaseModal({
         }
       } catch (cause) {
         if (!current()) return;
+        if (action === 'ticket') {
+          if (!(cause instanceof PetRequestError && cause.uncertain)) {
+            ticketId.current = undefined;
+            setConfirmTicket(false);
+          }
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'Vé Bạch Hổ chưa sẵn sàng.',
+          );
+          return;
+        }
         const feedback = await getFormErrors(
           cause,
           'Chưa nhận được kết quả từ máy chủ. Vui lòng kiểm tra lại.',
@@ -370,7 +403,37 @@ export default function ExamPurchaseModal({
               <ActivityIndicator accessibilityLabel="Đang kiểm tra giao dịch" />
             )}
             <>
-              {showBuy && (
+              {showBuy && ticketAvailable && (
+                <>
+                  {confirmTicket && (
+                    <Text style={{ color: colors.inkNavy }}>
+                      Mở đề này bằng một vé Bạch Hổ? Kỹ năng sẽ chuyển sang thời
+                      gian hồi.
+                    </Text>
+                  )}
+                  <Button
+                    fullWidth
+                    variant="outline"
+                    title={
+                      confirmTicket ? 'Xác nhận dùng vé' : 'Dùng vé Bạch Hổ'
+                    }
+                    disabled={busy || offline}
+                    onPress={() => {
+                      if (confirmTicket) void run('ticket');
+                      else setConfirmTicket(true);
+                    }}
+                  />
+                  {confirmTicket && (
+                    <Button
+                      title="Hủy dùng vé"
+                      variant="text"
+                      disabled={busy}
+                      onPress={() => setConfirmTicket(false)}
+                    />
+                  )}
+                </>
+              )}
+              {showBuy && !(ticketAvailable && confirmTicket) && (
                 <Button
                   fullWidth
                   title="Xác nhận mua đề"

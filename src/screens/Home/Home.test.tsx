@@ -4,6 +4,7 @@ import { createMMKV } from 'react-native-mmkv';
 
 import { ThemeProvider } from '@/theme';
 
+import { weekDays } from '@/services/analytics/studyTime';
 import { authStorage } from '@/services/storage';
 
 import { HomeContent } from './Home';
@@ -12,6 +13,15 @@ const mockCheckIn = jest.fn();
 const switchTab = jest.fn();
 const openProfile = jest.fn();
 let mockCheckedIn = false;
+let mockRewardStreak: number | undefined;
+let mockCurrentStreak: number | undefined;
+let mockRecentSeconds: number[] | undefined;
+let mockStreakLoading = false;
+let mockOutsidePodium = false;
+const mockTopBalance = 1234;
+const mockOtherRank = 123;
+const mockOtherId = 3;
+const studySeconds = 360;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual<typeof import('@react-navigation/native')>(
@@ -40,7 +50,9 @@ jest.mock('@/services/analytics/useAnalytics', () => ({
   useCheckIn: () => ({ isPending: false, mutate: mockCheckIn }),
   useDashboardStats: () => ({
     data: {
+      chart7DaysSeconds: mockRecentSeconds,
       checkedInToday: mockCheckedIn,
+      timeTodaySeconds: mockRecentSeconds?.at(-1),
       vocabularyStats: {
         learnedCount: 37,
         learningCount: 6,
@@ -62,17 +74,35 @@ jest.mock('@/services/offline/drafts', () => ({
   readLearningDraft: (key: string) =>
     key === 'reading:22' ? { currentIndex: 1 } : {},
 }));
+jest.mock('@/screens/Companion/useGarden', () => ({
+  usePetOverview: () => ({ data: { streak: mockRewardStreak } }),
+}));
 jest.mock('@/services/leaderboard', () => ({
-  useExperienceLeaderboard: () => ({
+  useSpiritStoneLeaderboard: () => ({
     data: {
-      isComplete: true,
       leaderboard: [
-        { currentHskLevel: 2, fullName: 'Mai', id: 2, rank: 1, totalExp: 123 },
+        {
+          balance: mockTopBalance,
+          currentHskLevel: 2,
+          fullName: 'Mai',
+          id: mockOutsidePodium ? mockOtherId : 2,
+          rank: 1,
+        },
       ],
+      myBalance: mockOutsidePodium ? 0 : mockTopBalance,
+      myRank: mockOutsidePodium ? mockOtherRank : 1,
     },
   }),
   useStreakLeaderboard: () => ({
-    data: { leaderboard: [{ currentStreak: 4, id: 2, longestStreak: 9 }] },
+    data: mockStreakLoading
+      ? undefined
+      : {
+          leaderboard:
+            mockCurrentStreak === undefined
+              ? [{ currentStreak: 35, id: 1, longestStreak: 49 }]
+              : [{ currentStreak: mockCurrentStreak, id: 2, longestStreak: 9 }],
+        },
+    isLoading: mockStreakLoading,
   }),
 }));
 
@@ -114,6 +144,11 @@ function showHome(hasLessons = true) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockCheckedIn = false;
+  mockCurrentStreak = 4;
+  mockRewardStreak = undefined;
+  mockRecentSeconds = undefined;
+  mockStreakLoading = false;
+  mockOutsidePodium = false;
   authStorage.clearAll();
 });
 
@@ -123,7 +158,8 @@ test('shows account data and opens the corresponding profile, statistics and ran
   expect(screen.getByText('37 từ')).toBeTruthy();
   expect(screen.getByLabelText('Đã học, 37 từ')).toBeTruthy();
   expect(screen.getByLabelText('Cần ôn, 2 từ')).toBeTruthy();
-  expect(screen.getByText('123 EXP')).toBeTruthy();
+  expect(screen.getByText('1.234 LT')).toBeTruthy();
+  expect(screen.queryByText(/EXP/)).toBeNull();
   expect(screen.queryByText(/Hạng của bạn/)).toBeNull();
   fireEvent.press(screen.getByLabelText('Mở hồ sơ của Mai'));
   expect(openProfile).toHaveBeenCalledTimes(1);
@@ -134,6 +170,13 @@ test('shows account data and opens the corresponding profile, statistics and ran
     'game',
     expect.objectContaining({ targetView: 'leaderboard' }),
   );
+});
+
+test('keeps the personal rank and zero Linh Thạch visible outside the podium', () => {
+  mockOutsidePodium = true;
+  showHome();
+  expect(screen.getByText('Hạng của bạn · 123')).toBeTruthy();
+  expect(screen.getByText('0 LT')).toBeTruthy();
 });
 
 test('continues a draft before suggesting a new lesson and opens each skill separately', () => {
@@ -167,11 +210,68 @@ test('falls back to the skills list when no lessons are available and prevents d
   expect(mockCheckIn).toHaveBeenCalledTimes(1);
 });
 
-test('keeps the confirmed check-in and weekly streak visible', () => {
+test('does not let an empty pet reward streak overwrite four recorded study days', () => {
+  mockRewardStreak = 0;
+  showHome();
+  expect(screen.getByText('4 ngày liên tiếp')).toBeTruthy();
+  expect(screen.queryByText('0 ngày liên tiếp')).toBeNull();
+});
+
+test('respects a broken study streak even if a previous pet reward is still cached', () => {
+  mockCurrentStreak = 0;
+  mockRewardStreak = 4;
+  showHome();
+  expect(screen.getByText('0 ngày liên tiếp')).toBeTruthy();
+  expect(screen.getByText('Kỷ lục: 9 ngày')).toBeTruthy();
+});
+
+test('keeps yesterday’s streak outside the leaderboard without adding a check-in day', () => {
+  mockCurrentStreak = undefined;
+  mockRewardStreak = 0;
+  mockRecentSeconds = [
+    studySeconds,
+    studySeconds,
+    0,
+    studySeconds,
+    studySeconds,
+    studySeconds,
+    0,
+  ];
+  mockCheckedIn = true;
+  showHome();
+  expect(screen.getByText('3 ngày liên tiếp')).toBeTruthy();
+  expect(screen.getByText('Đã điểm danh hôm nay')).toBeDisabled();
+});
+
+test('uses a longer personal streak if the student is outside the leaderboard', () => {
+  const previousDays = 12;
+  mockCurrentStreak = undefined;
+  mockRewardStreak = previousDays;
+  mockRecentSeconds = Array.from(
+    { length: weekDays.length },
+    () => studySeconds,
+  );
+  showHome();
+  expect(screen.getByText('12 ngày liên tiếp')).toBeTruthy();
+});
+
+test('does not flash a zero streak while the activity request is loading', () => {
+  mockStreakLoading = true;
+  mockRewardStreak = 0;
+  showHome();
+  expect(screen.queryByText('0 ngày liên tiếp')).toBeNull();
+  expect(screen.queryByText('Bắt đầu chuỗi học ngay!')).toBeNull();
+});
+
+test('shows a confirmed check-in without counting it as study time', () => {
   mockCheckedIn = true;
   showHome();
   expect(screen.getByText('4 ngày liên tiếp')).toBeTruthy();
   expect(screen.getByText('Đã điểm danh hôm nay')).toBeDisabled();
+  expect(screen.queryAllByLabelText(/, đã học$/)).toHaveLength(0);
+  expect(screen.getAllByLabelText(/, chưa ghi nhận$/)).toHaveLength(
+    weekDays.length,
+  );
   fireEvent.press(screen.getByText('Kỷ lục: 9 ngày'));
   expect(switchTab).toHaveBeenCalledWith('stats');
 });

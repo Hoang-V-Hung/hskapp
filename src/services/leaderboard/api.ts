@@ -1,22 +1,22 @@
-import { instance } from '../instance';
-import {
-  StreakLeaderboardParams,
+import type {
+  StreakLeaderboardFilters,
   StreakLeaderboardResponse,
 } from './types';
 
+import { instance } from '../instance';
+
 export const leaderboardApi = {
   getStreakLeaderboard: async (
-    params?: StreakLeaderboardParams,
+    filters?: StreakLeaderboardFilters,
   ): Promise<StreakLeaderboardResponse> => {
-    const searchParams: Record<string, any> = {};
-    if (params?.hskLevel) searchParams.hskLevel = params.hskLevel;
-    if (params?.timeframe) searchParams.timeframe = params.timeframe;
-    if (params?.limit) searchParams.limit = params.limit;
-    if (params?.metric) searchParams.metric = params.metric;
+    const searchParameters: Record<string, number | string> = {};
+    if (filters?.hskLevel) searchParameters.hskLevel = filters.hskLevel;
+    if (filters?.timeframe) searchParameters.timeframe = filters.timeframe;
+    if (filters?.limit) searchParameters.limit = filters.limit;
 
     return instance
       .get('leaderboard/streak', {
-        searchParams,
+        searchParams: searchParameters,
       })
       .json<StreakLeaderboardResponse>();
   },

@@ -12,20 +12,22 @@ import { createMMKV } from 'react-native-mmkv';
 
 import { ThemeProvider } from '@/theme';
 
+import { leaderboardApi } from '@/services/leaderboard';
+
 import { GameContent } from './Game';
 
-const mockPlayerExp = 91;
-const mockLeadingExp = 100;
+const mockWalletBalance = 91;
+const mockTopBalance = 100;
 const turnTimeMs = 10_000;
 const mockAnswer = jest.fn();
 const mockReady = jest.fn();
 const mockConfirm = jest.fn();
 let mockState: PkMatchingState;
-let mockPartial = false;
+let mockMyBalance = mockWalletBalance;
 let mockHskLevel = 1;
 const sampleNames = ['Ân', 'Mai', 'Vân', 'Phương'];
 let mockNames = sampleNames;
-let mockOwnRank: number | undefined;
+let mockViewerInList = false;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual<typeof import('@react-navigation/native')>(
@@ -59,22 +61,14 @@ jest.mock('@/services/feedback/appAlert', () => ({
 jest.mock('@/services/game/usePkGame', () => ({
   usePkGame: () => ({ answer: mockAnswer, ready: mockReady, state: mockState }),
 }));
-jest.mock('@/services/leaderboard', () => ({
-  getTotalExperience: () => mockPlayerExp,
-  useExperienceLeaderboard: () => ({
-    data: {
-      hasAuthoritativeRanks: !mockPartial,
-      isComplete: !mockPartial && mockOwnRank === undefined,
-      leaderboard: mockNames.map((fullName, index) => ({
-        fullName,
-        id: index + 2,
-        level: 2,
-        rank: mockPartial ? undefined : index + 1,
-        totalExp: Math.max(0, mockLeadingExp - index),
-      })),
-      myRank: mockOwnRank,
-    },
-  }),
+jest.mock('@/screens/Companion/useGarden', () => ({
+  usePetOverview: () => ({ data: { balance: mockMyBalance } }),
+}));
+jest.mock('@/services/storage', () => ({
+  ...jest.requireActual<typeof import('@/services/storage')>(
+    '@/services/storage',
+  ),
+  isAuthenticated: () => true,
 }));
 jest.mock('@/services/game/pkHistory', () => ({
   PK_HISTORY_QUERY_KEYS: { user: () => ['history'] },
@@ -148,22 +142,39 @@ function showGame() {
 }
 beforeEach(() => {
   jest.clearAllMocks();
-  mockPartial = false;
+  mockMyBalance = mockWalletBalance;
   mockHskLevel = 1;
   mockNames = sampleNames;
-  mockOwnRank = undefined;
+  mockViewerInList = false;
+  jest.spyOn(leaderboardApi, 'getStreakLeaderboard').mockImplementation(() =>
+    Promise.resolve({
+      leaderboard: mockNames.map((fullName, index) => ({
+        currentStreak: 1,
+        fullName,
+        id: mockViewerInList && index === mockNames.length - 1 ? 1 : index + 2,
+        level: 2,
+        spiritStoneBalance: mockViewerInList
+          ? mockTopBalance
+          : mockTopBalance - index,
+      })),
+      summary: { totalStudents: mockNames.length },
+    }),
+  );
   mockState = { phase: 'connecting' };
 });
 
-test('shows EXP, pages through real history and keeps the selected page when returning from the leaderboard', () => {
+test('shows the wallet balance, pages through real history and keeps the selected page when returning from the leaderboard', async () => {
   showGame();
-  expect(screen.getByText('91 EXP')).toBeTruthy();
+  expect(screen.getByText('91 LT')).toBeTruthy();
   expect(screen.getByText('Trận 4')).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Trang sau'));
   expect(screen.getByText('Trận 3')).toBeTruthy();
   expect(screen.getByText('Hòa')).toBeTruthy();
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
-  expect(screen.getByText('Ân')).toBeTruthy();
+  expect(await screen.findByText('Ân')).toBeTruthy();
+  expect(screen.getByText('100 LT')).toBeTruthy();
+  expect(screen.getByText('97 LT')).toBeTruthy();
+  expect(screen.queryByText(/EXP/)).toBeNull();
   expect(screen.getByText('Phương')).toBeTruthy();
   expect(screen.queryByText(/Xem thêm/)).toBeNull();
   expect(screen.queryByText('Thu gọn')).toBeNull();
@@ -173,10 +184,15 @@ test('shows EXP, pages through real history and keeps the selected page when ret
   expect(screen.getByText('Chế độ thi đấu')).toBeTruthy();
 });
 
+// Numeric fixtures cover every HSK reward bracket.
+/* eslint-disable no-magic-numbers */
 test.each([
-  [1, '+30 EXP', '+15 EXP', '+5 EXP'],
-  [2, '+38 EXP', '+19 EXP', '+6 EXP'],
-  [3, '+45 EXP', '+23 EXP', '+8 EXP'],
+  [1, '+10 LT', '+8 LT', '+6 LT'],
+  [3, '+10 LT', '+8 LT', '+6 LT'],
+  [4, '+12 LT', '+10 LT', '+7 LT'],
+  [6, '+12 LT', '+10 LT', '+7 LT'],
+  [7, '+14 LT', '+11 LT', '+8 LT'],
+  [9, '+14 LT', '+11 LT', '+8 LT'],
 ] as const)(
   'shows the PK rules and rounded rewards for HSK %i',
   (level, win, draw, loss) => {
@@ -185,6 +201,7 @@ test.each([
     fireEvent.press(screen.getByText('Thông tin luật chơi'));
     expect(screen.getByText('10 giây mỗi lượt')).toBeTruthy();
     expect(screen.getByText('Tối đa 10 câu mỗi trận')).toBeTruthy();
+    expect(screen.getByText(/Tối đa 3 trận có thưởng/)).toBeTruthy();
     expect(screen.getByText(win)).toBeTruthy();
     expect(screen.getByText(draw)).toBeTruthy();
     expect(screen.getByText(loss)).toBeTruthy();
@@ -193,6 +210,7 @@ test.each([
   },
 );
 
+/* eslint-enable no-magic-numbers */
 test('counts wait time and shows online players until a match is found', () => {
   jest.useFakeTimers();
   try {
@@ -240,14 +258,13 @@ test('shows a connection error and lets the player return to the lobby', () => {
   expect(screen.getByText('Bắt đầu tìm người')).toBeTruthy();
 });
 
-test('expands the leaderboard in batches and keeps personal rank and EXP available outside the list', () => {
+test('expands the leaderboard in batches and keeps personal rank and Linh Thạch available outside the list', async () => {
   mockNames = Array.from({ length: 19 }, (_, index) => `Học viên ${index + 1}`);
-  const rankOutsidePage = 925;
-  mockOwnRank = rankOutsidePage;
+  mockViewerInList = true;
   showGame();
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
-  expect(screen.getByText('Hạng 925 · Level 2')).toBeTruthy();
-  expect(screen.getByText('91 EXP')).toBeTruthy();
+  expect(await screen.findByText('Hạng 19 · Level 2')).toBeTruthy();
+  expect(screen.getByText('91 LT')).toBeTruthy();
   expect(screen.getByText('Học viên 7')).toBeTruthy();
   expect(screen.queryByText('Học viên 8')).toBeNull();
   fireEvent.press(screen.getByText('Xem thêm 10 người'));
@@ -255,19 +272,90 @@ test('expands the leaderboard in batches and keeps personal rank and EXP availab
   expect(screen.queryByText('Học viên 18')).toBeNull();
   fireEvent.press(screen.getByText('Xem thêm 2 người'));
   expect(screen.getByText('Học viên 19')).toBeTruthy();
-  expect(screen.getByText('Hạng 925 · Level 2')).toBeTruthy();
+  expect(screen.getByText('Hạng 19 · Level 2')).toBeTruthy();
   expect(screen.queryByText(/Xem thêm/)).toBeNull();
   fireEvent.press(screen.getByText('Thu gọn'));
   expect(screen.queryByText('Học viên 8')).toBeNull();
   expect(screen.getByText('Xem thêm 10 người')).toBeTruthy();
 });
 
-test('does not assign podium places to a partial EXP list', () => {
-  mockPartial = true;
+test('keeps a zero wallet balance after spending', async () => {
+  mockMyBalance = 0;
+  mockViewerInList = true;
   showGame();
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
-  expect(screen.getByText(/Danh sách EXP/)).toBeTruthy();
-  expect(screen.getAllByText('—')).toHaveLength(4);
+  expect(await screen.findByText('Hạng 4 · Level 2')).toBeTruthy();
+  expect(screen.getAllByText('0 LT')).toHaveLength(2);
+  expect(screen.queryByText('91 LT')).toBeNull();
+  expect(screen.queryByText(/EXP/)).toBeNull();
+});
+
+test('does not label EXP or streak positions as LT if the API only returns the old profile fields', async () => {
+  const legacyRow = {
+    currentExp: 95,
+    currentStreak: 7,
+    fullName: 'Khánh',
+    id: 2,
+    level: 3,
+    rank: 1,
+    totalExp: 3095,
+  };
+  jest.mocked(leaderboardApi.getStreakLeaderboard).mockResolvedValueOnce({
+    leaderboard: [
+      legacyRow,
+      { currentStreak: 1, fullName: 'Mai', id: 1, level: 2 },
+    ],
+    summary: { totalStudents: 2 },
+  });
+  showGame();
+  fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
+  expect(
+    await screen.findByText('Chưa đủ dữ liệu để xếp hạng Linh Thạch.'),
+  ).toBeTruthy();
+  expect(screen.getByText('91 LT')).toBeTruthy();
+  expect(screen.queryByText(/Hạng \d|EXP|3.095 LT|95 LT/)).toBeNull();
+});
+
+test('never treats the top streak subset as the full LT ranking', async () => {
+  jest.mocked(leaderboardApi.getStreakLeaderboard).mockResolvedValueOnce({
+    leaderboard: [{ currentStreak: 3, fullName: 'Mai', id: 1, level: 2 }],
+    summary: { totalStudents: 1000 },
+  });
+  showGame();
+  fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
+  expect(
+    await screen.findByText('Chưa đủ dữ liệu để xếp hạng Linh Thạch.'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Hạng \d/)).toBeNull();
+});
+
+test('matches the wallet by ID and ranks by LT rather than the order of the streak list', async () => {
+  jest.mocked(leaderboardApi.getStreakLeaderboard).mockResolvedValueOnce({
+    leaderboard: [
+      { currentStreak: 8, fullName: 'Mai', id: 1, level: 2 },
+      {
+        currentStreak: 6,
+        fullName: 'Minh',
+        id: 2,
+        level: 1,
+        spiritStoneBalance: 135,
+      },
+      {
+        currentStreak: 1,
+        fullName: 'An',
+        id: 3,
+        level: 1,
+        spiritStoneBalance: 0,
+      },
+    ],
+    summary: { totalStudents: 3 },
+  });
+  showGame();
+  fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
+  expect(await screen.findByText('Hạng 2 · Level 2')).toBeTruthy();
+  expect(screen.getByText('135 LT')).toBeTruthy();
+  expect(screen.getByText('0 LT')).toBeTruthy();
+  expect(screen.getAllByText('91 LT')).toHaveLength(2);
 });
 
 test('only submits once per turn, reveals the server answer and asks before forfeiting', () => {
@@ -320,7 +408,7 @@ test.each([
   // eslint-disable-next-line unicorn/no-null -- PK uses a null winnerId for a draw.
   [null, 'HÒA NHAU'],
 ] as const)(
-  'uses server winner %s and personal EXP even for equal scores',
+  'uses server winner %s and the confirmed stone grant even for equal scores',
   async (winnerId, label) => {
     const match = room();
     const result = {
@@ -328,7 +416,14 @@ test.each([
       durationInSeconds: 23,
       reason: 'completed' as const,
       rewards: [
-        { currentExp: 15, expAwarded: 15, level: 2, totalExp: 215, userId: 1 },
+        {
+          currentExp: 0,
+          expAwarded: 0,
+          level: 2,
+          spiritStonesAwarded: 9,
+          totalExp: 215,
+          userId: 1,
+        },
       ],
       roomId: 'finished',
       stage: 'finished' as const,
@@ -338,7 +433,8 @@ test.each([
     showGame();
     fireEvent.press(screen.getByText('Bắt đầu tìm người'));
     expect(screen.getByText(label)).toBeTruthy();
-    expect(screen.getByText('+15 EXP')).toBeTruthy();
+    expect(screen.getByText('+9 LT')).toBeTruthy();
+    expect(screen.queryByText(/\+\d+ EXP/)).toBeNull();
     await waitFor(() => {
       expect(screen.getByText('Về sảnh trò chơi')).toBeEnabled();
     });

@@ -6,6 +6,8 @@ import { useTheme } from '@/theme';
 import type { StudyIconName } from '@/components/atoms/StudyIcon';
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 
+import { pkBaseReward } from '@/services/companions';
+
 import { Laurel, PanelTint } from './GameArt';
 import { GameScreen, GameTitle } from './GameUI';
 import { GraduationCap, RulesBackdrop, RulesTrophy } from './RulesArt';
@@ -43,20 +45,26 @@ const rules = [
 
 const awards = [
   {
-    base: 30,
+    outcome: 'win',
     color: 'rankGold',
     icon: 'trophy',
     label: 'Thắng',
     tint: 'orangeLight',
   },
   {
-    base: 15,
+    outcome: 'draw',
     color: 'primary',
     icon: 'handshake',
     label: 'Hòa',
     tint: 'blueTint',
   },
-  { base: 5, color: 'red500', icon: 'close', label: 'Thua', tint: 'redTint' },
+  {
+    outcome: 'loss',
+    color: 'red500',
+    icon: 'close',
+    label: 'Thua',
+    tint: 'redTint',
+  },
 ] as const;
 
 export function GameRules({
@@ -214,15 +222,13 @@ export function GameRules({
   );
 }
 
-const bonusPerLevel = 0.25;
 const largeTextScale = 1.2;
 
 function RewardPanel({ level }: { readonly level: number }) {
   const { compact, fontScale } = useStudyLayout();
   const stacked = fontScale >= largeTextScale;
   const { backgrounds, colors, fonts, layout } = useTheme();
-  // Preview the same level bonus and rounding as pkExperienceMultiplier on the server.
-  const multiplier = 1 + (level - 1) * bonusPerLevel;
+  const amounts = pkBaseReward(level);
   return (
     <View style={{ marginTop: 6 }}>
       <View
@@ -252,7 +258,7 @@ function RewardPanel({ level }: { readonly level: number }) {
             { flexShrink: 1, fontSize: 19 },
           ]}
         >
-          Thưởng EXP
+          Thưởng Linh Thạch
         </Text>
         {level > 1 ? (
           <Text style={[fonts.primaryAction, fonts.weight_700]}>
@@ -325,7 +331,7 @@ function RewardPanel({ level }: { readonly level: number }) {
                     compact && { fontSize: 14 },
                   ]}
                 >
-                  +{Math.round(award.base * multiplier)} EXP
+                  +{amounts[award.outcome]} LT
                 </Text>
               </View>
             </View>
@@ -363,8 +369,9 @@ function RewardPanel({ level }: { readonly level: number }) {
               { fontSize: 13, lineHeight: 17 },
             ]}
           >
-            Trả lời hợp lệ ít nhất một câu và chơi đến hết trận. Trận bỏ dở
-            không có EXP. Không giới hạn số trận có thưởng mỗi ngày.
+            Tối đa 3 trận có thưởng mỗi ngày. Cả hai người cần trả lời ít nhất 2
+            lượt và chơi hết trận. Mức thưởng tính theo cấp thấp hơn giữa phòng
+            và cấp HSK đã mở khóa.
           </Text>
         </View>
       </View>

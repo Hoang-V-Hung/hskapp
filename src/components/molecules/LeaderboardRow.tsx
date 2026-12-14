@@ -1,4 +1,4 @@
-import type { ExperienceLeaderboardItem } from '@/services/leaderboard';
+import type { SpiritStoneLeaderboardItem } from '@/services/leaderboard';
 
 import { Text, View } from 'react-native';
 
@@ -6,10 +6,12 @@ import { useTheme } from '@/theme';
 
 import { UserAvatar } from '@/components/atoms/UserAvatar';
 
+import { formatLT } from '@/services/companions';
+
 type Props = {
   readonly anonymous?: boolean;
   readonly first: boolean;
-  readonly item: ExperienceLeaderboardItem;
+  readonly item: SpiritStoneLeaderboardItem;
   readonly podiumIndex?: number;
 };
 
@@ -28,8 +30,7 @@ export function LeaderboardRow({
     borderTopWidth: first ? 0 : 1,
   };
   const rankColors = [colors.amber, colors.violet, colors.rankBronze];
-  const name =
-    compact && !item.fullName && item.email ? item.email : playerName(item);
+  const name = playerName(item);
   return (
     <View
       style={[
@@ -47,10 +48,7 @@ export function LeaderboardRow({
           layout.justifyCenter,
           compact
             ? {
-                backgroundColor:
-                  item.rank == undefined
-                    ? colors.tabInactive
-                    : rankColors[podiumIndex],
+                backgroundColor: rankColors[podiumIndex],
                 borderRadius: 13,
                 height: 25,
                 minWidth: 25,
@@ -66,7 +64,7 @@ export function LeaderboardRow({
           numberOfLines={1}
           style={[
             compact
-              ? item.rank == undefined || podiumIndex === 1
+              ? podiumIndex === 1
                 ? fonts.white
                 : fonts.inkNavy
               : fonts.inkMuted,
@@ -74,7 +72,7 @@ export function LeaderboardRow({
             compact ? { fontSize: 13 } : { fontSize: 15 },
           ]}
         >
-          {item.rank ?? '—'}
+          {item.rank}
         </Text>
       </View>
       <View
@@ -119,13 +117,13 @@ export function LeaderboardRow({
             { fontSize: 15, maxWidth: '35%' },
           ]}
         >
-          {item.totalExp.toLocaleString('vi-VN')} EXP
+          {formatLT(item.balance)}
         </Text>
       </View>
     </View>
   );
 }
 
-export function playerName(item: ExperienceLeaderboardItem) {
+export function playerName(item: SpiritStoneLeaderboardItem) {
   return item.fullName || 'Học viên #' + String(item.id);
 }

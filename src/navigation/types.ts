@@ -14,6 +14,7 @@ export type RootScreenProps<
 > = StackScreenProps<RootStackParamList, S>;
 
 export type RootStackParamList = {
+  [Paths.Companion]: { page: 'feed' } | undefined;
   [Paths.Example]: undefined;
   [Paths.ForgotPassword]: undefined;
   [Paths.Login]: undefined;

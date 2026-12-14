@@ -20,6 +20,7 @@ import {
   ResetPassword,
   Survey,
 } from '@/screens';
+import Companion from '@/screens/Companion/Companion';
 import { BottomTabNavigator } from '@/navigation/BottomTabNavigator';
 import {
   getAuthSessionVersion,
@@ -79,6 +80,7 @@ function ApplicationNavigator() {
               name={Paths.MainTabs}
               options={{ animation: reducedMotion ? 'none' : 'fade' }}
             />
+            <Stack.Screen component={Companion} name={Paths.Companion} />
             <Stack.Screen component={Login} name={Paths.Login} />
             <Stack.Screen component={Register} name={Paths.Register} />
             <Stack.Screen component={Survey} name={Paths.Survey} />

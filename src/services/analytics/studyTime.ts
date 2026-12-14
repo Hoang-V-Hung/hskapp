@@ -28,6 +28,12 @@ const studyDateFormatter = new Intl.DateTimeFormat('en-CA', {
 export const studyDateKey = (date = new Date()) =>
   studyDateFormatter.format(date);
 
+const dayMs = 86_400_000;
+export function untilStudyReset(serverTime: number) {
+  const day = studyDateKey(new Date(serverTime));
+  return Date.parse(day + 'T00:00:00+07:00') + dayMs - serverTime;
+}
+
 export const weekDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
 
 export function studyWeekSeconds(
@@ -37,6 +43,19 @@ export function studyWeekSeconds(
     data?.chart7DaysSeconds ??
     (data?.chart7Days ?? []).map((hours) => fromHours(hours))
   );
+}
+
+// Dashboard days run oldest to newest. A quiet today does not break yesterday's run.
+export function recentStudyStreak(seconds: readonly number[]) {
+  if (seconds.length === 0) return undefined;
+  let index = seconds.length - 1;
+  if (seconds[index] === 0) index -= 1;
+  let days = 0;
+  while (index >= 0 && seconds[index] > 0) {
+    days += 1;
+    index -= 1;
+  }
+  return days;
 }
 
 export function todayStudySeconds(

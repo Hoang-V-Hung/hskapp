@@ -16,7 +16,7 @@ export type MatchResultData = {
   readonly opponentName: string;
   readonly opponentScore: number;
   readonly totalQuestions: number;
-  readonly xpEarned: number;
+  readonly spiritStonesEarned: number;
 };
 
 type Props = {
@@ -107,8 +107,22 @@ export function BattleResultView({
           </View>
           <View style={[layout.row, { gap: 10 }]}>
             <Metric value={`${result.correctCount}/${result.totalQuestions}`} />
-            <Metric exp value={`+${result.xpEarned} EXP`} />
+            <Metric
+              stones
+              value={
+                result.spiritStonesEarned
+                  ? `+${result.spiritStonesEarned} LT`
+                  : '0 LT'
+              }
+            />
           </View>
+          {result.spiritStonesEarned === 0 && (
+            <Text
+              style={[fonts.inkMuted, { textAlign: 'center', fontSize: 13 }]}
+            >
+              Trận chưa đủ điều kiện hoặc bạn đã hết lượt thưởng hôm nay.
+            </Text>
+          )}
         </View>
       </View>
       <View style={{ gap: 12, marginTop: 16, paddingHorizontal: 14 }}>
@@ -174,10 +188,10 @@ function FinalScore({
 }
 
 function Metric({
-  exp = false,
+  stones = false,
   value,
 }: {
-  readonly exp?: boolean;
+  readonly stones?: boolean;
   readonly value: string;
 }) {
   const { backgrounds, colors, fonts, layout } = useTheme();
@@ -191,8 +205,8 @@ function Metric({
     >
       <View style={[layout.row, layout.itemsCenter, { gap: 5 }]}>
         <StudyIcon
-          color={exp ? colors.amber : colors.inkNavy}
-          name={exp ? 'bolt' : 'target'}
+          color={stones ? colors.amber : colors.inkNavy}
+          name={stones ? 'bolt' : 'target'}
           size={18}
         />
         <Text
@@ -202,12 +216,12 @@ function Metric({
             { flexShrink: 1, fontSize: 14 },
           ]}
         >
-          {exp ? 'EXP nhận được' : 'Câu đúng'}
+          {stones ? 'Linh Thạch' : 'Câu đúng'}
         </Text>
       </View>
       <Text
         style={[
-          exp ? fonts.primary : fonts.inkNavy,
+          stones ? fonts.primary : fonts.inkNavy,
           fonts.weight_900,
           { fontSize: 22 },
         ]}

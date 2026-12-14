@@ -45,6 +45,7 @@ export interface PingSessionResponse {
 }
 
 export interface CheckInResponse extends PingSessionResponse {
+  spiritStonesAwarded?: number;
   expAwarded: number;
   alreadyCheckedIn: boolean;
   level: number;

@@ -211,6 +211,11 @@ function HistoryRow({ item = undefined }: { readonly item?: PkHistoryItem }) {
         style={[type, fonts.alignRight, layout.flex_1, item && fonts.primary]}
       >
         {item ? item.score : 'Số điểm'}
+        {item?.spiritStonesEarned ? (
+          <Text style={[fonts.weight_700, fonts.size_12, fonts.inkMuted]}>
+            {'\n+' + String(item.spiritStonesEarned) + ' LT'}
+          </Text>
+        ) : undefined}
       </Text>
     </View>
   );

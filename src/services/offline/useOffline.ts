@@ -155,6 +155,7 @@ export function useOfflineRuntime(client: QueryClient) {
           void client.invalidateQueries({ queryKey: ['analytics'] });
           void client.invalidateQueries({ queryKey: ['auth', 'profile'] });
           void client.invalidateQueries({ queryKey: ['leaderboard'] });
+          void client.invalidateQueries({ queryKey: ['pets'] });
         }, REFRESH_DELAY);
       }
       previousPending = pending;

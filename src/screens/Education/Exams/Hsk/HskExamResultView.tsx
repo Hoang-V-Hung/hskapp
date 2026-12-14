@@ -5,6 +5,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+import { examRewardLabel } from '@/services/companions';
 import { hasExamAnswer, isExamAnswerCorrect } from '@/services/exams/answers';
 import { confirmedLearningResult } from '@/services/offline/sync';
 import { useOffline } from '@/services/offline/useOffline';
@@ -172,6 +173,13 @@ export function HskExamResultView({
               ? 'Chưa chấm tự động'
               : `Đúng ${result.correctCount}/${graded} câu · ${result.score}%`}
           </Text>
+          {result.spiritReward && !result.pendingSync ? (
+            <Text
+              style={[fonts.primaryAction, fonts.weight_700, fonts.size_16]}
+            >
+              {examRewardLabel(result.spiritReward)}
+            </Text>
+          ) : undefined}
           {result.localAttemptId ? (
             <Text style={caption}>
               {result.pendingSync

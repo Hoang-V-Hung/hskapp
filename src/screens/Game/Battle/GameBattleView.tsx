@@ -54,6 +54,7 @@ export function GameBattleView({
   const opponent = match?.players.find((player) => player.id !== myId);
   const question = room && match?.questions[room.index];
   const isMyTurn = room?.turnUserId === myId;
+  const reward = result?.rewards?.find((entry) => entry.userId === myId);
   const final =
     phase === 'finished' && result && myScore && peerScore
       ? {
@@ -64,9 +65,7 @@ export function GameBattleView({
           opponentName: opponent?.name ?? 'Đối thủ',
           opponentScore: peerScore.score,
           totalQuestions: myScore.totalQuestions,
-          xpEarned:
-            result.rewards?.find((reward) => reward.userId === myId)
-              ?.expAwarded ?? 0,
+          spiritStonesEarned: reward?.spiritStonesAwarded ?? 0,
         }
       : undefined;
   useEffect(() => {

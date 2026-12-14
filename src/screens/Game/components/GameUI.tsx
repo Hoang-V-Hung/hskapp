@@ -9,14 +9,16 @@ import { StudyIcon } from '@/components/atoms/StudyIcon';
 import { UserAvatar } from '@/components/atoms/UserAvatar';
 import { TabScrollView } from '@/components/templates/TabScrollView';
 
+import { formatLT } from '@/services/companions';
+
 import { GameHeaderArt, type HeaderIllustration } from './GameHeaderArt';
 
 export type PlayerSummary = {
+  readonly balance?: number;
   readonly level: number;
   readonly name: string;
   readonly photoUrl?: null | string;
   readonly rank?: null | number;
-  readonly totalExp: number;
 };
 
 export function BackAction({ onPress }: { readonly onPress: () => void }) {
@@ -287,7 +289,7 @@ export function PlayerCard({ player }: { readonly player: PlayerSummary }) {
           numberOfLines={1}
           style={[fonts.inkNavy, fonts.weight_800, { fontSize: 15 }]}
         >
-          {player.totalExp.toLocaleString('vi-VN')} EXP
+          {player.balance === undefined ? '— LT' : formatLT(player.balance)}
         </Text>
       </View>
     </View>

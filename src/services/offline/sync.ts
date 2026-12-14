@@ -216,6 +216,7 @@ export function confirmedLearningResult(
     sections.find((section) => section.skill === skill)?.correctCount || 0;
   return {
     ...raw,
+    ...(server.spiritReward ? { spiritReward: server.spiritReward } : {}),
     score: server.score,
     correctCount: server.correctCount,
     gradedCount: server.gradedCount,

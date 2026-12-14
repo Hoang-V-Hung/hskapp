@@ -1,3 +1,4 @@
+import type { ExamReward } from '@/services/companions';
 import type { ExamAccess } from '@/services/exams/types';
 
 export type SkillType = 'NGHE' | 'NOI' | 'DOC' | 'VIET';
@@ -86,6 +87,7 @@ export interface HskExam {
 }
 
 export interface ExamResult {
+  spiritReward?: ExamReward;
   localAttemptId?: string;
   pendingSync?: boolean;
   durationInSeconds?: number;

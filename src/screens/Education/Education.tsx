@@ -16,9 +16,12 @@ import { useScrollToTop } from '@react-navigation/native';
 import React, { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Paths } from '@/navigation/paths';
 import type { LearnScreenParams } from '@/navigation/types';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 import { useTheme } from '@/theme';
+
+import { useHideCompanion } from '@/screens/Companion/visibility';
 
 import { RECOMMENDED_SKILLS } from '@/services/education/recommendedLessons';
 import { toAppSkill } from '@/services/education/transformers';
@@ -62,6 +65,7 @@ export function EducationContent({
   readonly route?: { params?: LearnScreenParams };
 }) {
   const [viewMode, setViewMode] = useState<EducationViewMode>('main');
+  useHideCompanion(Paths.Learn, viewMode !== 'main');
   const { backgrounds, layout } = useTheme();
   const [activeTab, setActiveTab] = useState(0);
   const [selectedSkill, setSelectedSkill] = useState<SkillType>('NGHE');

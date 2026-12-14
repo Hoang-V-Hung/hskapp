@@ -1,6 +1,6 @@
 import type { RecommendedLessonTarget } from '@/services/education/types';
 
-import { useScrollToTop } from '@react-navigation/native';
+import { useIsFocused, useScrollToTop } from '@react-navigation/native';
 import { useRef } from 'react';
 import { type ScrollView, View } from 'react-native';
 
@@ -9,6 +9,8 @@ import type { RootTabParamList } from '@/navigation/types';
 
 import { VocabularyStatsCard } from '@/components/molecules/VocabularyStatsCard';
 import { TabScrollView } from '@/components/templates/TabScrollView';
+import { PetEntry } from '@/screens/Companion/Companion';
+import { usePetOverview } from '@/screens/Companion/useGarden';
 
 import { useDashboardStats } from '@/services/analytics/useAnalytics';
 import { profileName } from '@/services/auth/displayName';
@@ -25,6 +27,7 @@ import { useHomeLessons } from './useHomeLessons';
 
 export type HomeContentProps = {
   readonly onNavigateToProfile: () => void;
+  readonly onOpenGarden?: () => void;
   readonly onSwitchTab: (...destination: HomeDestination) => void;
 };
 
@@ -35,12 +38,15 @@ type HomeDestination =
 
 export function HomeContent({
   onNavigateToProfile,
+  onOpenGarden = undefined,
   onSwitchTab,
 }: HomeContentProps) {
   const scroll = useRef<ScrollView>(null);
   useScrollToTop(scroll);
   const { data: profile } = useProfile();
   const dashboard = useDashboardStats();
+  const focused = useIsFocused();
+  const { data: garden } = usePetOverview(1, focused && !!onOpenGarden);
   const level = profile?.currentHskLevel ?? 1;
   const { nextLesson, query } = useHomeLessons(level, profile?.id);
   const openLesson = (lesson: RecommendedLessonTarget) => {
@@ -71,6 +77,9 @@ export function HomeContent({
           }}
           title={nextLesson?.title ?? `Luyện tập HSK ${level}`}
         />
+        {onOpenGarden ? (
+          <PetEntry data={garden} open={onOpenGarden} />
+        ) : undefined}
         <VocabularyStatsCard
           missing={
             dashboard.isError
@@ -91,9 +100,11 @@ export function HomeContent({
         <StreakCard
           dashboard={dashboard}
           onRecord={openStats}
+          rewardStreak={garden?.streak}
           userId={profile?.id}
         />
         <HomeLeaderboardCard
+          balance={garden?.balance}
           onSeeAll={() => {
             onSwitchTab('game', {
               targetView: 'leaderboard',

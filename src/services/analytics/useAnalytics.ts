@@ -21,6 +21,7 @@ export const useSyncStudyEvents = (queryClient: QueryClient) => {
     if (event === 'pending') return;
     void queryClient.invalidateQueries({ queryKey: ANALYTICS_QUERY_KEYS.dashboard });
     void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
+    void queryClient.invalidateQueries({ queryKey: ['pets'] });
   }), [queryClient]);
 };
 
@@ -63,7 +64,7 @@ export const useCheckIn = () => {
         throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng thử lại.');
       }
       saveLastCheckInDate(userId, response.studyDate);
-      applyExperienceSnapshot(queryClient, userId, response);
+      if (response.spiritStonesAwarded === undefined) applyExperienceSnapshot(queryClient, userId, response);
       return response;
     },
     onSuccess: async (response) => {
@@ -74,6 +75,7 @@ export const useCheckIn = () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ANALYTICS_QUERY_KEYS.dashboard }),
         queryClient.invalidateQueries({ queryKey: ['leaderboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['pets'] }),
         queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEYS.profile }),
       ]);
     },

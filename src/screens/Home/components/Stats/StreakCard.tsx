@@ -19,6 +19,7 @@ import {
   type useDashboardStats,
 } from '@/services/analytics';
 import {
+  recentStudyStreak,
   studyDateKey,
   studyWeekSeconds,
   todayStudySeconds,
@@ -70,12 +71,23 @@ type StreakCardProps = {
     'data' | 'dataUpdatedAt' | 'refetch'
   >;
   readonly onRecord: () => void;
+  readonly rewardStreak?: number;
   readonly userId: number | undefined;
 };
 
-export function StreakCard({ dashboard, onRecord, userId }: StreakCardProps) {
+export function StreakCard({
+  dashboard,
+  onRecord,
+  rewardStreak = undefined,
+  userId,
+}: StreakCardProps) {
   const { backgrounds, colors, components, fonts, layout } = useTheme();
-  const { data: leaderboardData } = useStreakLeaderboard();
+  const {
+    data: leaderboardData,
+    dataUpdatedAt: streakUpdatedAt,
+    isLoading: loadingStreak,
+    refetch: refetchStreak,
+  } = useStreakLeaderboard();
   const {
     data: dashboardData,
     dataUpdatedAt: dashboardUpdatedAt,
@@ -98,6 +110,12 @@ export function StreakCard({ dashboard, onRecord, userId }: StreakCardProps) {
         date = studyDateKey();
         setLocalDate(date);
         if (
+          streakUpdatedAt &&
+          studyDateKey(new Date(streakUpdatedAt)) !== date
+        ) {
+          void refetchStreak({ cancelRefetch: false });
+        }
+        if (
           Date.now() - dashboardUpdatedAt >= dashboardFreshMs ||
           studyDateKey(new Date(dashboardUpdatedAt)) !== date
         ) {
@@ -116,17 +134,35 @@ export function StreakCard({ dashboard, onRecord, userId }: StreakCardProps) {
         clearInterval(timer);
         subscription.remove();
       };
-    }, [dashboardUpdatedAt, refetchDashboard]),
+    }, [dashboardUpdatedAt, refetchDashboard, refetchStreak, streakUpdatedAt]),
   );
 
-  // Tìm thông tin của user hiện tại từ leaderboard và dashboard
+  // Reward milestones have a separate counter. A reported study streak of
+  // zero is also authoritative, for example after a missed day.
   const currentUserItem = leaderboardData?.leaderboard?.find(
     (item) => item.id === userId,
   );
-
-  const currentStreak = currentUserItem?.currentStreak ?? 0;
-  const longestStreak =
-    currentUserItem?.longestStreak ?? dashboardData?.longestStreak ?? 0;
+  const reportedStreak =
+    currentUserItem?.currentStreak ??
+    leaderboardData?.rankings?.find((item) => item.userId === userId)
+      ?.currentStreak;
+  const recentSeconds = studyWeekSeconds(dashboardData);
+  const waiting = loadingStreak || userId === undefined;
+  const recentStreak =
+    snapshotIsCurrent && todayKey === localDate
+      ? recentStudyStreak(recentSeconds)
+      : undefined;
+  const fallbackStreak =
+    rewardStreak !== undefined && rewardStreak > 0
+      ? rewardStreak
+      : recentStreak;
+  const currentStreak =
+    reportedStreak ?? (waiting ? undefined : fallbackStreak);
+  const longestStreak = Math.max(
+    currentUserItem?.longestStreak ?? 0,
+    dashboardData?.longestStreak ?? 0,
+    currentStreak ?? 0,
+  );
 
   // Learning maintains the streak; only the server check-in flag confirms the bonus.
   const hasCurrentCheckInStatus =
@@ -134,27 +170,17 @@ export function StreakCard({ dashboard, onRecord, userId }: StreakCardProps) {
   const isCheckedInToday = hasCurrentCheckInStatus
     ? dashboardData.checkedInToday
     : !!userId && getLastCheckInDate(userId) === localDate;
+  // The calendar shows recorded activity. Only the server can validate a streak day.
   const isTodayStudied =
-    isCheckedInToday ||
-    currentUserItem?.lastStudyDate === todayKey ||
-    (snapshotIsCurrent && todayStudySeconds(dashboardData) > 0);
-
+    snapshotIsCurrent && todayStudySeconds(dashboardData) > 0;
   const currentWeekDayIndex = weekDayIndex(todayKey);
-  const recentSeconds = studyWeekSeconds(dashboardData);
   const computedDays = weekDays.map((label, index) => {
-    let active = false;
-    if (index === currentWeekDayIndex) {
-      active = isTodayStudied;
-    } else if (index < currentWeekDayIndex) {
-      const daysAgo = currentWeekDayIndex - index;
-      if (daysAgo < currentStreak + (isTodayStudied ? 0 : 1)) {
-        active = true;
-      }
-      if (!active) {
-        const chartIndex = weekDays.length - 1 - daysAgo;
-        active = (recentSeconds[chartIndex] ?? 0) > 0;
-      }
-    }
+    const daysAgo = currentWeekDayIndex - index;
+    const active =
+      daysAgo === 0
+        ? isTodayStudied
+        : daysAgo > 0 &&
+          (recentSeconds[weekDays.length - 1 - daysAgo] ?? 0) > 0;
     return { active, label };
   });
 
@@ -178,7 +204,9 @@ export function StreakCard({ dashboard, onRecord, userId }: StreakCardProps) {
             : 'Điểm danh thành công! 🎉',
           response.alreadyCheckedIn
             ? 'Hôm nay đã được ghi nhận. Hãy quay lại vào ngày mai nhé.'
-            : `Đã ghi nhận điểm danh hôm nay. Bạn nhận +${response.expAwarded.toLocaleString('vi-VN')} EXP.`,
+            : response.spiritStonesAwarded
+              ? `Bạn nhận +${response.spiritStonesAwarded} Linh Thạch. Điểm danh không được tính là một ngày học.`
+              : 'Đã ghi nhận điểm danh hôm nay.',
         );
       },
     });
@@ -268,7 +296,11 @@ export function StreakCard({ dashboard, onRecord, userId }: StreakCardProps) {
               },
             ]}
           >
-            {currentStreak} ngày liên tiếp
+            {currentStreak === undefined
+              ? waiting
+                ? 'Đang cập nhật…'
+                : 'Chưa có dữ liệu'
+              : `${currentStreak} ngày liên tiếp`}
           </Text>
           <Text
             style={[
@@ -277,14 +309,15 @@ export function StreakCard({ dashboard, onRecord, userId }: StreakCardProps) {
               { fontSize: 17, lineHeight: 22 },
             ]}
           >
-            {currentStreak > 0
-              ? isTodayStudied
-                ? 'Duy trì rất tốt!'
-                : 'Giữ vững chuỗi học nhé!'
-              : 'Bắt đầu chuỗi học ngay!'}
+            {currentStreak === undefined
+              ? undefined
+              : currentStreak > 0
+                ? 'Giữ vững chuỗi học nhé!'
+                : 'Bắt đầu chuỗi học ngay!'}
           </Text>
         </View>
       </View>
+
       <View style={[layout.row, { marginBottom: 14, marginTop: 10 }]}>
         {computedDays.map(({ active, label }, index) => (
           <View

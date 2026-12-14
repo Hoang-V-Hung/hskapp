@@ -1,68 +1,56 @@
-export interface StreakLeaderboardItem {
-  id: number;
-  fullName: string;
-  email?: string;
-  studentCode?: number | null;
-  avatarFrame?: string | null;
-  level: number;
-  currentExp?: number;
-  targetHskLevel?: number | null;
-  currentHskLevel?: number | null;
-  photo?: { id?: string; path: string } | null;
+export type SpiritStoneLeaderboardItem = {
+  balance: number;
+  rank: number;
+} & Pick<
+  StreakLeaderboardItem,
+  'currentHskLevel' | 'fullName' | 'id' | 'level' | 'photo'
+>;
+
+export type StreakLeaderboardFilters = {
+  hskLevel?: number;
+  limit?: number;
+  timeframe?: 'all' | 'month' | 'week';
+};
+
+export type StreakLeaderboardItem = {
+  avatarFrame?: null | string;
+  currentHskLevel?: null | number;
   currentStreak: number;
+  email?: string;
+  fullName: string;
+  id: number;
+  lastStudyDate?: null | string;
+  level: number;
   longestStreak?: number;
+  photo?: { id?: string; path: string } | null;
+  spiritStoneBalance?: number;
+  streakStatus?: string;
+  studentCode?: null | number;
+  targetHskLevel?: null | number;
   totalDays?: number;
   totalHours?: number;
-  lastStudyDate?: string | null;
-  streakStatus?: string;
-  totalExp?: number;
-  rank?: number | null;
-}
+};
 
-export interface StreakRankingStudent {
-  userId: number;
-  userName: string;
-  avatar?: string | null;
-  currentStreak: number;
-  hskLevel: number;
-  totalStudyDays?: number;
-  totalStudySeconds?: number;
-  rank: number;
-}
-
-export interface StreakLeaderboardResponse {
-  metric?: 'exp' | 'streak';
-  myRank?: number | null;
-  myTotalExp?: number | null;
+export type StreakLeaderboardResponse = {
+  leaderboard?: StreakLeaderboardItem[];
+  rankings?: StreakRankingStudent[];
   summary: {
-    topStreak?: number;
-    topStreakUser?: string | null;
-    allTimeRecord?: number;
     activeStreaksCount?: number;
+    allTimeRecord?: number;
+    topStreak?: number;
+    topStreakUser?: null | string;
     totalStudents?: number;
     totalStudyHours?: number;
   };
-  leaderboard?: StreakLeaderboardItem[];
-  rankings?: StreakRankingStudent[];
-}
+};
 
-export interface StreakLeaderboardParams {
-  metric?: 'exp' | 'streak';
-  hskLevel?: number;
-  timeframe?: 'all' | 'month' | 'week';
-  limit?: number;
-}
-
-export interface ExperienceLeaderboardItem extends StreakLeaderboardItem {
-  totalExp: number;
-  rank: number | null;
-}
-
-export interface ExperienceLeaderboardResponse {
-  leaderboard: ExperienceLeaderboardItem[];
-  isComplete: boolean;
-  hasAuthoritativeRanks: boolean;
-  totalStudents?: number;
-  myRank?: number | null;
-  myTotalExp?: number | null;
-}
+export type StreakRankingStudent = {
+  avatar?: null | string;
+  currentStreak: number;
+  hskLevel: number;
+  rank: number;
+  totalStudyDays?: number;
+  totalStudySeconds?: number;
+  userId: number;
+  userName: string;
+};
