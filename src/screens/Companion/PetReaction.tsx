@@ -88,6 +88,7 @@ export function PetReaction({
   const gesture = useRef<Contact | undefined>(undefined);
   const handled = useRef(false);
   const rubbed = useRef(false);
+  const origin = useRef({ x: 0, y: 0 });
   const horizontal = useAnimatedValue(0);
   const vertical = useAnimatedValue(0);
   const tilt = useAnimatedValue(0);
@@ -163,6 +164,7 @@ export function PetReaction({
     gesture.current = contact;
     handled.current = true;
     rubbed.current = false;
+    origin.current = point;
     if (reduced) {
       setStill(true);
       clearTimeout(timer.current);
@@ -186,7 +188,9 @@ export function PetReaction({
       accessibilityRole="button"
       disabled={!enabled}
       onLongPress={() => {
-        if (!rubbed.current) onHold?.();
+        if (rubbed.current || !onHold) return;
+        end(false);
+        onHold();
       }}
       onPress={(event) => {
         if (!handled.current) {
@@ -204,18 +208,26 @@ export function PetReaction({
       }}
       onTouchMove={({ nativeEvent }) => {
         const previous = gesture.current;
-        if (!previous || reduced) return;
+        if (!previous || (reduced && !onHold)) return;
         const point = localPoint(
           side,
           nativeEvent.locationX,
           nativeEvent.locationY,
         );
+        // A few pixels of finger drift should not cancel a stationary hold.
         if (
+          Math.hypot(point.x - origin.current.x, point.y - origin.current.y) *
+            side >
+          8
+        ) {
+          rubbed.current = true;
+        }
+        if (
+          reduced ||
           Math.hypot(point.x - previous.point.x, point.y - previous.point.y) <
-          0.012
+            0.012
         )
           return;
-        rubbed.current = true;
         const contact: Contact = { kind: 'move', point, zone: previous.zone };
         gesture.current = contact;
         send(contact);

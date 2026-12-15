@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { useStudyLayout } from '@/hooks/useStudyLayout';
 import { useTheme } from '@/theme';
 
+import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
 import type { StudyIconName } from '@/components/atoms/StudyIcon';
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 
@@ -10,7 +11,7 @@ import { pkBaseReward } from '@/services/companions';
 
 import { Laurel, PanelTint } from './GameArt';
 import { GameScreen, GameTitle } from './GameUI';
-import { GraduationCap, RulesBackdrop, RulesTrophy } from './RulesArt';
+import { RulesBackdrop, RulesTrophy } from './RulesArt';
 
 const rules = [
   {
@@ -45,24 +46,24 @@ const rules = [
 
 const awards = [
   {
-    outcome: 'win',
     color: 'rankGold',
     icon: 'trophy',
     label: 'Thắng',
+    outcome: 'win',
     tint: 'orangeLight',
   },
   {
-    outcome: 'draw',
     color: 'primary',
     icon: 'handshake',
     label: 'Hòa',
+    outcome: 'draw',
     tint: 'blueTint',
   },
   {
-    outcome: 'loss',
     color: 'red500',
     icon: 'close',
     label: 'Thua',
+    outcome: 'loss',
     tint: 'redTint',
   },
 ] as const;
@@ -247,9 +248,7 @@ function RewardPanel({ level }: { readonly level: number }) {
           { gap: 10, minHeight: 39, paddingHorizontal: 8 },
         ]}
       >
-        <View style={{ marginBottom: -2, marginTop: -7 }}>
-          <GraduationCap />
-        </View>
+        <SpiritStoneIcon size={42} />
         <Text
           accessibilityRole="header"
           style={[

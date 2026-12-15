@@ -2,6 +2,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 import { UserAvatar } from '@/components/atoms/UserAvatar';
 
@@ -15,8 +16,8 @@ export type MatchResultData = {
   readonly myScore: number;
   readonly opponentName: string;
   readonly opponentScore: number;
-  readonly totalQuestions: number;
   readonly spiritStonesEarned: number;
+  readonly totalQuestions: number;
 };
 
 type Props = {
@@ -118,7 +119,7 @@ export function BattleResultView({
           </View>
           {result.spiritStonesEarned === 0 && (
             <Text
-              style={[fonts.inkMuted, { textAlign: 'center', fontSize: 13 }]}
+              style={[fonts.inkMuted, { fontSize: 13, textAlign: 'center' }]}
             >
               Trận chưa đủ điều kiện hoặc bạn đã hết lượt thưởng hôm nay.
             </Text>
@@ -204,11 +205,11 @@ function Metric({
       ]}
     >
       <View style={[layout.row, layout.itemsCenter, { gap: 5 }]}>
-        <StudyIcon
-          color={stones ? colors.amber : colors.inkNavy}
-          name={stones ? 'bolt' : 'target'}
-          size={18}
-        />
+        {stones ? (
+          <SpiritStoneIcon size={21} />
+        ) : (
+          <StudyIcon color={colors.inkNavy} name="target" size={18} />
+        )}
         <Text
           style={[
             fonts.inkNavy,

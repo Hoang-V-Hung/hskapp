@@ -15,31 +15,150 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, {
+  Defs,
+  Ellipse,
+  LinearGradient,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import { WebView } from 'react-native-webview';
 
 import { useReducedMotion } from '@/navigation/useReducedMotion';
 import { useTheme } from '@/theme';
 import dawn from '@/theme/assets/images/companions/dawn.webp';
+import incubator from '@/theme/assets/images/companions/incubator.png';
 import lagoon from '@/theme/assets/images/companions/lagoon.webp';
 
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 
-import {
-  type Art,
-  eggArt,
-  type Form,
-  petArt,
-  speciesArt,
-  type SpeciesLook,
-  tierName,
-  tiers,
-} from '@/services/companions';
+import { type Art, type Egg, eggArt, petArt } from '@/services/companions';
 
 import { artwork, shopScenes, uriOf } from './artwork';
-import { Choice, Detail, Label, Panel, Tabs, ui } from './Controls';
+import { Label, ui } from './Controls';
 import { RewardEffect, rewardMotion } from './RewardMotion';
 import { TouchReaction } from './TouchReaction';
+
+export function IncubatorStage({ egg }: { readonly egg: Egg | undefined }) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const focused = useIsFocused();
+  const reduced = useReducedMotion();
+  const art = egg && eggArt(egg);
+  const height = Math.min(width - 26, 524) * 0.78;
+  // Align the transparent margin of the existing egg WebPs with the cushion.
+  const side = Math.round(height * 0.54);
+  return (
+    <View
+      style={{ alignItems: 'center', height, justifyContent: 'center' }}
+      testID="egg-incubator"
+    >
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Image
+          accessible={false}
+          fadeDuration={0}
+          resizeMode="cover"
+          source={lagoon}
+          style={{ height: '100%', width: '100%' }}
+        />
+        <Svg
+          height="100%"
+          preserveAspectRatio="none"
+          style={StyleSheet.absoluteFill}
+          viewBox="0 0 360 280"
+          width="100%"
+        >
+          <Defs>
+            <LinearGradient id="veil" x1="0%" x2="0%" y1="0%" y2="100%">
+              <Stop offset="0%" stopColor={colors.white} stopOpacity=".16" />
+              <Stop offset="74%" stopColor={colors.duelSky} stopOpacity=".16" />
+              <Stop
+                offset="100%"
+                stopColor={colors.primaryLight}
+                stopOpacity=".96"
+              />
+            </LinearGradient>
+            <RadialGradient id="shadow">
+              <Stop offset="0%" stopColor={colors.inkNavy} stopOpacity=".48" />
+              <Stop offset="100%" stopColor={colors.inkNavy} stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="heat">
+              <Stop offset="0%" stopColor={colors.amberLight} />
+              <Stop
+                offset="65%"
+                stopColor={colors.rankGoldLight}
+                stopOpacity=".54"
+              />
+              <Stop
+                offset="100%"
+                stopColor={colors.rankGoldLight}
+                stopOpacity="0"
+              />
+            </RadialGradient>
+          </Defs>
+          <Rect fill="url(#veil)" height="280" width="360" />
+          <Ellipse cx="180" cy="257" fill="url(#shadow)" rx="117" ry="14" />
+          {egg ? (
+            <Ellipse cx="180" cy="222" fill="url(#heat)" rx="139" ry="65" />
+          ) : undefined}
+        </Svg>
+        <Image
+          accessible={false}
+          fadeDuration={0}
+          resizeMode="contain"
+          source={incubator}
+          style={{
+            height: '96%',
+            position: 'absolute',
+            top: '3%',
+            width: '100%',
+          }}
+        />
+        {egg ? (
+          <Svg
+            height="100%"
+            style={StyleSheet.absoluteFill}
+            viewBox="0 0 360 280"
+            width="100%"
+          >
+            <Ellipse
+              cx="180"
+              cy="195"
+              fill={colors.rankGold}
+              opacity={0.16}
+              rx="45"
+              ry="6"
+            />
+            <Path
+              d="M115 111q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7M139 81q1 4 4 5-3 1-4 5-1-4-4-5 3-1 4-5M117 157q1 4 4 5-3 1-4 5-1-4-4-5 3-1 4-5M238 123q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8M232 96l2 4 3 1-3 2-2 4-1-4-4-2 4-1zM74 206q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8M281 229q1 4 4 5-3 1-4 5-1-4-4-5 3-1 4-5"
+              fill={colors.amberLight}
+              stroke={colors.rankGoldLight}
+              strokeWidth="1.4"
+            />
+          </Svg>
+        ) : undefined}
+      </View>
+      {art ? (
+        <TouchReaction
+          art={art}
+          enabled={focused}
+          key={egg.id}
+          reduced={reduced}
+          side={side}
+          subject="egg"
+        >
+          <SpiritArtwork
+            animate={reduced ? false : focused}
+            art={art}
+            size={side}
+          />
+        </TouchReaction>
+      ) : undefined}
+    </View>
+  );
+}
 
 export function Picture({
   art,
@@ -92,56 +211,7 @@ export function Picture({
     </View>
   );
 }
-const forms: Form[] = ['baby', ...tiers];
-const formTabs = forms.map((form) => [form, tierName[form]] as const);
 
-export function EvolutionGallery({
-  current,
-  initialForm = 'baby',
-  items,
-  onSelect,
-  skillTitle = undefined,
-}: {
-  readonly current: SpeciesLook;
-  readonly initialForm?: Form;
-  readonly items: readonly SpeciesLook[];
-  readonly onSelect: (code: string) => void;
-  readonly skillTitle?: string;
-}) {
-  const [form, setForm] = useState<Form>(initialForm);
-  return (
-    <>
-      <Tabs onSelect={setForm} value={form} values={formTabs} />
-      <Stage
-        art={speciesArt(current, form)}
-        caption={current.name + ' · ' + tierName[form]}
-        warm={form === 'shiny'}
-      />
-      <View style={[ui.line, { gap: 5 }]}>
-        {items.map((item) => (
-          <Choice
-            active={current.code === item.code}
-            key={item.code}
-            label={item.name}
-            onPress={() => {
-              onSelect(item.code);
-            }}
-          >
-            <SpiritArtwork art={speciesArt(item, form)} size={48} />
-            <Label bold center size={12}>
-              {item.name}
-            </Label>
-          </Choice>
-        ))}
-      </View>
-      {skillTitle ? (
-        <Panel>
-          <Detail detail={current.description} icon="bolt" title={skillTitle} />
-        </Panel>
-      ) : undefined}
-    </>
-  );
-}
 export function Stage({
   art,
   caption = undefined,
@@ -150,6 +220,7 @@ export function Stage({
   event = undefined,
   feeding = undefined,
   incubationHours = undefined,
+  onHatch = undefined,
   tag = undefined,
   warm = false,
 }: {
@@ -160,6 +231,7 @@ export function Stage({
   readonly event?: Receipt;
   readonly feeding?: ReactNode;
   readonly incubationHours?: number;
+  readonly onHatch?: () => void;
   readonly tag?: ReactNode;
   readonly warm?: boolean;
 }) {
@@ -229,6 +301,7 @@ export function Stage({
         art={art}
         enabled={motion ? false : focused}
         key={'touch-' + art.key + (art.animation ?? art.image ?? '')}
+        onHatch={onHatch}
         reduced={reduce}
         side={side}
         subject={subject}

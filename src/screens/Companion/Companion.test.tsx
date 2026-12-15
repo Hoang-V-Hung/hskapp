@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { Animated, AppState, Image, Platform } from 'react-native';
 import { createMMKV } from 'react-native-mmkv';
@@ -14,18 +15,21 @@ import type { RootScreenProps } from '@/navigation/types';
 import { useReducedMotion } from '@/navigation/useReducedMotion';
 import { ThemeProvider } from '@/theme';
 
+import { StudyIcon } from '@/components/atoms/StudyIcon';
+
 import {
   type Catalog,
   type Egg,
   type Garden,
   type Pet,
+  PetRequestError,
   petsApi,
   type Species,
   tiers,
 } from '@/services/companions';
 
 import { shopScenes } from './artwork';
-import Companion from './Companion';
+import Companion, { PetEntry } from './Companion';
 import { FloatingCompanion } from './FloatingCompanion';
 
 jest.mock('@react-navigation/native', () => ({
@@ -162,12 +166,14 @@ async function openGarden(
   status: Egg['status'] = 'incubating',
   companions: Pet[] = [],
   page?: 'feed',
+  assets = catalog,
+  garden = gardenData(status, companions),
 ) {
-  const garden = gardenData(status, companions);
-  jest.spyOn(petsApi, 'catalog').mockResolvedValue(catalog);
+  jest.spyOn(petsApi, 'catalog').mockResolvedValue(assets);
   jest.spyOn(petsApi, 'overview').mockResolvedValue(garden);
+  const goBack = jest.fn();
   const props = {
-    navigation: { goBack: jest.fn() },
+    navigation: { goBack },
     route: { params: page ? { page } : undefined },
   } as unknown as RootScreenProps<Paths.Companion>;
   render(
@@ -182,6 +188,7 @@ async function openGarden(
     </QueryClientProvider>,
   );
   await screen.findByText('42 LT');
+  return goBack;
 }
 
 // React Native's test renderer can finish a native animation immediately.
@@ -222,22 +229,75 @@ it('uses the server WebP on the stage and thumbnails across the three garden tab
   expect(count('/tiger.png')).toBe(0);
 });
 
-it('keeps the selected product across preview and wallet, using the server hours and price', async () => {
-  await openGarden();
+it('previews only the selected egg and exits the garden directly from the wallet', async () => {
+  const goBack = await openGarden();
   fireEvent.press(screen.getByText('Cửa hàng'));
   expect(screen.getByText('Mua trứng · 83 LT')).toBeOnTheScreen();
   fireEvent.press(screen.getByText('Hiếm'));
   expect(screen.getByText('11 giờ')).toBeOnTheScreen();
   fireEvent.press(screen.getByText('Xem thử'));
-  expect(screen.getByText('Bạch Hổ · Hiếm')).toBeOnTheScreen();
-  fireEvent.press(screen.getByText('Xem trứng'));
+  const preview = within(screen.getByTestId('skill-preview-dialog'));
+  expect(preview.getByText('Bạch Hổ · Hiếm')).toBeOnTheScreen();
+  expect(preview.getByText(/Vé hồi sau 7 ngày/)).toBeOnTheScreen();
+  expect(preview.queryAllByRole('tab')).toHaveLength(0);
+  expect(screen.queryByText('Tiến hóa')).toBeNull();
+  fireEvent.press(preview.getByLabelText('Đóng chi tiết kỹ năng'));
+  expect(goBack).not.toHaveBeenCalled();
+  expect(screen.getByText('Mua trứng · 120 LT')).toBeOnTheScreen();
   fireEvent.press(screen.getByText('Thiếu 78 LT · Cách nhận'));
   expect(screen.getByText('Chuỗi học · 8 ngày')).toBeOnTheScreen();
   fireEvent.press(screen.getByLabelText('Quay lại'));
-  expect(screen.getByText('Mua trứng · 120 LT')).toBeOnTheScreen();
+  expect(goBack).toHaveBeenCalledTimes(1);
+});
+
+it('uses the selected species, tier and WebP in the shop preview', async () => {
+  jest.mocked(useReducedMotion).mockReturnValue(false);
+  const fox: Species = {
+    ...species,
+    animations: { shiny: '/fox-shiny.webp' },
+    code: 'fox',
+    name: 'Cửu Vĩ Hồ',
+    skill: 'discount',
+  };
+  const egg = {
+    ...product,
+    code: 'pink',
+    name: 'Trứng hồ ly',
+    species: fox.code,
+    tier: 'shiny' as const,
+  };
+  await openGarden('stored', [], undefined, {
+    ...catalog,
+    eggs: [...catalog.eggs, egg],
+    species: [species, fox],
+  });
+  fireEvent.press(screen.getByText('Cửa hàng'));
   fireEvent.press(screen.getByText('Lấp lánh'));
   expect(screen.getByText('Đến Gacha')).toBeOnTheScreen();
+  fireEvent.press(screen.getByLabelText(egg.name));
+  fireEvent.press(screen.getByText('Xem thử'));
+  const preview = within(screen.getByTestId('skill-preview-dialog'));
+  expect(preview.getByText('Cửu Vĩ Hồ · Lấp lánh')).toBeOnTheScreen();
+  expect(preview.getByText(/Giảm 30%/)).toBeOnTheScreen();
+  expect(preview.queryByText(/Bạch Hổ/)).toBeNull();
+  expect(
+    preview
+      .UNSAFE_getAllByType(Image)
+      .map((node) => node.props.source as unknown),
+  ).toContainEqual({ uri: '/fox-shiny.webp' });
 });
+
+it.each(['Kho trứng', 'Cửa hàng', 'Thức ăn', 'Gacha'])(
+  'leaves the garden in one press from %s',
+  async (tab) => {
+    const goBack = await openGarden();
+    if (tab === 'Thức ăn' || tab === 'Gacha')
+      fireEvent.press(screen.getByText('Cửa hàng'));
+    fireEvent.press(screen.getByText(tab));
+    fireEvent.press(screen.getByLabelText('Quay lại'));
+    expect(goBack).toHaveBeenCalledTimes(1);
+  },
+);
 
 it('uses the food inventory, price, and base rates without predicting the next spin', async () => {
   await openGarden();
@@ -251,19 +311,146 @@ it('uses the food inventory, price, and base rates without predicting the next s
   expect(screen.getByText('78,75%')).toBeOnTheScreen();
 });
 
+it('shows the garden mascot from the catalog without granting a pet or changing the balance', async () => {
+  jest.mocked(useReducedMotion).mockReturnValue(false);
+  const data = { ...gardenData('stored', []), eggs: [] };
+  const dragon = {
+    ...species,
+    animations: { baby: '/little-dragon.webp' },
+    code: 'thanh-long',
+  };
+  jest
+    .spyOn(petsApi, 'catalog')
+    .mockResolvedValue({ ...catalog, species: [species, dragon] });
+  const open = jest.fn();
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })
+      }
+    >
+      <ThemeProvider storage={createMMKV()}>
+        <PetEntry data={data} open={open} />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => {
+    expect(screen.UNSAFE_getByType(Image)).toHaveProperty('props.source', {
+      uri: '/little-dragon.webp',
+    });
+  });
+  expect(screen.getByText('42 LT')).toBeOnTheScreen();
+  fireEvent.press(screen.getByText('Khám phá vườn linh thú'));
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
+it('shows just the empty glass incubator when the inventory has no eggs', async () => {
+  await openGarden('stored', [], undefined, catalog, {
+    ...gardenData('stored', []),
+    eggs: [],
+  });
+  fireEvent.press(screen.getByText('Kho trứng'));
+  expect(screen.getByTestId('egg-incubator')).toBeOnTheScreen();
+  expect(screen.getByText('Lồng ấp đang trống')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Chạm vào trứng')).toBeNull();
+  expect(screen.queryByText('Ấp trứng')).toBeNull();
+  expect(screen.getByText('Bạn chưa có trứng trong kho.')).toBeOnTheScreen();
+});
+
+it('keeps stored eggs outside the empty incubator until the server starts incubation', async () => {
+  await openGarden('stored');
+  fireEvent.press(screen.getByText('Mở kho trứng'));
+  expect(screen.getByTestId('egg-incubator')).toBeOnTheScreen();
+  expect(screen.getByText('Lồng ấp đang trống')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Chạm vào trứng')).toBeNull();
+  expect(screen.getByText('Ấp trứng')).toBeEnabled();
+});
+
 it('shows an incubating egg without offering to hatch', async () => {
   await openGarden();
   expect(screen.getByText('Trứng đang được ấp')).toBeOnTheScreen();
   fireEvent.press(screen.getByText('Mở kho trứng'));
-  expect(screen.getByText('Đang ấp trứng')).toBeDisabled();
+  expect(screen.getByTestId('egg-incubator')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Chạm vào trứng')).toBeOnTheScreen();
+  expect(screen.queryByText('Lồng ấp đang trống')).toBeNull();
+  expect(screen.getByText('Đang ấp')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Tiến độ ấp trứng')).toBeOnTheScreen();
   expect(screen.queryByText('Mở trứng')).toBeNull();
 });
 
 it('allows hatching only when the backend sends ready', async () => {
   await openGarden('ready');
   fireEvent.press(screen.getByText('Mở kho trứng'));
+  expect(screen.getByTestId('egg-incubator')).toBeOnTheScreen();
+  expect(screen.getByText('Sẵn sàng nở')).toBeOnTheScreen();
   expect(screen.getByText('Mở trứng')).toBeOnTheScreen();
 });
+
+it('shows only the three adult forms when opening a skill card without a subtitle or arrow', async () => {
+  jest.mocked(useReducedMotion).mockReturnValue(false);
+  const execute = jest.spyOn(petsApi, 'execute');
+  const animations = {
+    common: '/adult.webp',
+    rare: '/rare.webp',
+    shiny: '/shiny.webp',
+  };
+  await openGarden('stored', [pet], undefined, {
+    ...catalog,
+    rules: { ...catalog.rules, exam: [17, 12, 6] },
+    species: [{ ...species, animations }],
+  });
+  const card = screen.getByLabelText('Xem kỹ năng Bạch Hổ');
+  expect(within(card).getByText('Bạch Hổ')).toBeOnTheScreen();
+  expect(within(card).UNSAFE_queryByType(StudyIcon)).toBeNull();
+  expect(screen.queryByText('Vé Bạch Hổ')).toBeNull();
+  fireEvent.press(card);
+  const preview = within(screen.getByTestId('skill-preview-dialog'));
+  expect(preview.getByText('Bạch Hổ trưởng thành')).toBeOnTheScreen();
+  expect(preview.queryByText('Sơ sinh')).toBeNull();
+  expect(preview.getAllByRole('tab')).toHaveLength(3);
+  for (const [tier, name, days] of [
+    ['common', 'Thường', 17],
+    ['rare', 'Hiếm', 12],
+    ['shiny', 'Lấp lánh', 6],
+  ] as const) {
+    fireEvent.press(preview.getByText(name));
+    expect(
+      preview.getByText(new RegExp(`Vé hồi sau ${days} ngày`)),
+    ).toBeOnTheScreen();
+    expect(
+      preview
+        .UNSAFE_getAllByType(Image)
+        .map((node) => node.props.source as unknown),
+    ).toContainEqual({ uri: animations[tier] });
+  }
+  fireEvent.press(screen.getByLabelText('Đóng chi tiết kỹ năng'));
+  expect(screen.queryByTestId('skill-preview-dialog')).toBeNull();
+  expect(screen.getByText('Đang đồng hành')).toBeOnTheScreen();
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['resource', 'Thêm 15% Linh Thạch'],
+  ['discount', 'Giảm 30%'],
+  ['streak', 'Bảo vệ chuỗi học tối đa 3 lượt'],
+] as const)(
+  'shows %s benefits before the first hatch',
+  async (skill, message) => {
+    await openGarden('stored', [], undefined, {
+      ...catalog,
+      species: [{ ...species, skill }],
+    });
+    fireEvent.press(screen.getByLabelText('Xem kỹ năng Bạch Hổ'));
+    fireEvent.press(screen.getByText('Lấp lánh'));
+    expect(screen.getByText(new RegExp(message))).toBeOnTheScreen();
+    fireEvent.press(
+      screen.getByTestId('skill-preview-backdrop', {
+        includeHiddenElements: true,
+      }),
+    );
+    expect(screen.queryByTestId('skill-preview-dialog')).toBeNull();
+  },
+);
 
 it('opens the meal picker directly without using a serving', async () => {
   const execute = jest.spyOn(petsApi, 'execute');
@@ -272,13 +459,71 @@ it('opens the meal picker directly without using a serving', async () => {
   expect(execute).not.toHaveBeenCalled();
 });
 
-it('keeps touches local even on a ready egg', async () => {
-  const execute = jest.spyOn(petsApi, 'execute');
+it.each(['stored', 'incubating'] as const)(
+  'only plays the touch animation on a %s egg',
+  async (status) => {
+    const execute = jest.spyOn(petsApi, 'execute');
+    await openGarden(status);
+    fireEvent.press(screen.getByLabelText('Chạm vào trứng'));
+    expect(screen.getByText('✦')).toBeOnTheScreen();
+    expect(execute).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('effect-hatch')).toBeNull();
+  },
+);
+
+it('hatches a ready egg directly from the companion stage once and waits for the server', async () => {
+  holdAnimations();
+  jest.mocked(useReducedMotion).mockReturnValue(false);
+  const execute = jest
+    .spyOn(petsApi, 'execute')
+    .mockResolvedValue({ balance: 42, catalogVersion: 12, companion: pet });
+  const goBack = await openGarden('ready');
+  expect(screen.getByText('Chạm để trứng nở')).toBeOnTheScreen();
+  const target = screen.getByLabelText('Chạm vào trứng');
+  fireEvent.press(target);
+  fireEvent.press(target);
+  expect(execute).toHaveBeenCalledTimes(1);
+  expect(execute).toHaveBeenCalledWith(
+    { id: 'egg1', type: 'hatch' },
+    expect.any(String),
+  );
+  expect(screen.queryByTestId('app-alert-button-1')).toBeNull();
+  expect(screen.queryByTestId('effect-hatch')).toBeNull();
+  expect(await screen.findByText('Chào mừng Bạch Hổ!')).toBeOnTheScreen();
+  expect(screen.getByTestId('effect-hatch')).toBeOnTheScreen();
+  fireEvent.press(screen.getByLabelText('Quay lại'));
+  expect(goBack).toHaveBeenCalledTimes(1);
+});
+
+it('also lets an existing companion owner hatch a ready egg from the collection', async () => {
+  const execute = jest.spyOn(petsApi, 'execute').mockResolvedValue({
+    balance: 42,
+    catalogVersion: 12,
+    companion: { ...pet, active: false, id: 'newborn' },
+  });
+  await openGarden('ready', [pet]);
+  expect(screen.getByText('Đang đồng hành')).toBeOnTheScreen();
+  fireEvent.press(screen.getByLabelText('Mở trứng Bạch Hổ'));
+  expect(await screen.findByText('Chào mừng Bạch Hổ!')).toBeOnTheScreen();
+  expect(execute).toHaveBeenCalledWith(
+    { id: 'egg1', type: 'hatch' },
+    expect.any(String),
+  );
+});
+
+it('reuses the same request on an uncertain direct hatch', async () => {
+  const execute = jest
+    .spyOn(petsApi, 'execute')
+    .mockRejectedValueOnce(new PetRequestError('Kiểm tra lại', true))
+    .mockResolvedValue({ balance: 42, catalogVersion: 12, companion: pet });
   await openGarden('ready');
   fireEvent.press(screen.getByLabelText('Chạm vào trứng'));
-  expect(screen.getByText('✦')).toBeOnTheScreen();
-  expect(execute).not.toHaveBeenCalled();
-  expect(screen.queryByTestId('effect-hatch')).toBeNull();
+  expect(await screen.findByText('Kiểm tra giao dịch')).toBeOnTheScreen();
+  expect(screen.queryByText('Chào mừng Bạch Hổ!')).toBeNull();
+  fireEvent.press(screen.getByTestId('app-alert-button-1'));
+  expect(await screen.findByText('Chào mừng Bạch Hổ!')).toBeOnTheScreen();
+  expect(execute).toHaveBeenCalledTimes(2);
+  expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
 });
 
 it('reveals the companion only after the server confirms hatching', async () => {
@@ -382,7 +627,11 @@ it('does not celebrate a rejected purchase', async () => {
   expect(screen.queryByTestId('effect-buy')).toBeNull();
 });
 
-async function showCompanion(current: Pet, assets: Catalog) {
+async function showCompanion(
+  current: Pet,
+  assets: Catalog,
+  hasFedToday = false,
+) {
   jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((event, handler) => {
@@ -390,11 +639,10 @@ async function showCompanion(current: Pet, assets: Catalog) {
       return { remove: jest.fn() };
     });
   jest.replaceProperty(Platform, 'OS', 'android');
-  jest
-    .spyOn(petsApi, 'overview')
-    .mockResolvedValue(
-      gardenData('stored', [{ ...pet, active: false, id: 'other' }, current]),
-    );
+  jest.spyOn(petsApi, 'overview').mockResolvedValue({
+    ...gardenData('stored', [{ ...pet, active: false, id: 'other' }, current]),
+    hasFedToday,
+  });
   jest.spyOn(petsApi, 'catalog').mockResolvedValue(assets);
   const open = jest.fn();
   render(
@@ -443,7 +691,7 @@ it('renders the active pet with the same current form animation as the garden an
   });
   const target = screen.getByLabelText('Vuốt ve Bạch Hổ');
   fireEvent.press(target);
-  expect(screen.queryByText('Vào vườn')).toBeNull();
+  expect(screen.queryByText('Xem chi tiết')).toBeNull();
   expect(open).not.toHaveBeenCalled();
   fireEvent(target, 'longPress');
   fireEvent.press(screen.getByText('Cho ăn'));
@@ -451,17 +699,59 @@ it('renders the active pet with the same current form animation as the garden an
   expect(execute).not.toHaveBeenCalled();
 });
 
-it('keeps the selected animation when minimizing the floating companion', async () => {
+it('opens details from the current tab and disables feeding when the server reports a meal', async () => {
+  const open = await showCompanion(pet, catalog, true);
+  const target = screen.getByLabelText('Vuốt ve Bạch Hổ');
+  fireEvent(target, 'longPress');
+  expect(screen.getByText('Đã cho ăn')).toBeDisabled();
+  fireEvent.press(screen.getByLabelText('Đóng menu linh thú'));
+  expect(screen.queryByText('Ẩn')).toBeNull();
+  expect(open).not.toHaveBeenCalled();
+  fireEvent(target, 'longPress');
+  fireEvent.press(screen.getByText('Xem chi tiết'));
+  expect(open).toHaveBeenCalledWith(undefined);
+  expect(screen.queryByText('Ẩn')).toBeNull();
+});
+
+function touch(locationX: number) {
+  return { nativeEvent: { locationX, locationY: 50 } };
+}
+
+it('tolerates finger jitter on hold but does not open the menu when stroking', async () => {
+  await showCompanion(pet, catalog);
+  const target = screen.getByLabelText('Vuốt ve Bạch Hổ');
+  fireEvent(target, 'pressIn', touch(40));
+  fireEvent(target, 'touchMove', touch(65));
+  fireEvent(target, 'longPress');
+  expect(screen.queryByText('Cho ăn')).toBeNull();
+  fireEvent(target, 'pressOut');
+  fireEvent(target, 'pressIn', touch(40));
+  fireEvent(target, 'touchMove', touch(43));
+  fireEvent(target, 'longPress');
+  expect(screen.getByText('Cho ăn')).toBeOnTheScreen();
+});
+
+function hideAndRestore() {
+  fireEvent.press(screen.getByText('Ẩn'));
+  expect(screen.queryByLabelText('Vuốt ve Bạch Hổ')).toBeNull();
+  expect(screen.UNSAFE_queryByType(Image)).toBeNull();
+  fireEvent.press(screen.getByLabelText('Hiện Bạch Hổ'));
+  fireEvent(screen.getByTestId('floating-companion-area'), 'layout', {
+    nativeEvent: { layout: { height: 740, width: 360 } },
+  });
+}
+
+it('hides the floating companion and restores its original animation from the paw button', async () => {
   jest.mocked(useReducedMotion).mockReturnValue(false);
   await showCompanion({ ...pet, animation: '/cub.webp' }, catalog);
   fireEvent(screen.getByLabelText('Vuốt ve Bạch Hổ'), 'longPress');
-  fireEvent.press(screen.getByLabelText('Thu gọn linh thú'));
+  hideAndRestore();
   expect(screen.UNSAFE_getByType(Image)).toHaveProperty('props.source', {
     uri: '/cub.webp',
   });
 });
 
-it('preserves the exact equipped skin with reduced motion and after minimizing', async () => {
+it('preserves the exact equipped skin with reduced motion and after hiding', async () => {
   const dress = '/custom-outfit.png';
   await showCompanion(
     { ...pet, skin: 'cloud' },
@@ -476,8 +766,8 @@ it('preserves the exact equipped skin with reduced motion and after minimizing',
   fireEvent.press(target);
   expect(screen.getByText('♥')).toBeOnTheScreen();
   fireEvent(target, 'longPress');
-  fireEvent.press(screen.getByLabelText('Thu gọn linh thú'));
-  expect(screen.getByLabelText('Hiện Bạch Hổ')).toBeOnTheScreen();
+  hideAndRestore();
+  expect(screen.getByLabelText('Vuốt ve Bạch Hổ')).toBeOnTheScreen();
   expect(screen.UNSAFE_getByType(Image)).toHaveProperty('props.source', {
     uri: dress,
   });

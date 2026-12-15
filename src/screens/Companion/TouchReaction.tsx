@@ -20,6 +20,7 @@ import { PetReaction } from './PetReaction';
 type Subject = 'egg' | 'pet' | 'prize';
 
 type TouchProps = {
+  readonly onHatch?: () => void;
   readonly subject: Subject;
 } & ComponentProps<typeof PetReaction>;
 
@@ -31,6 +32,7 @@ export function TouchReaction({ subject, ...props }: TouchProps) {
 function ItemReaction({
   children = undefined,
   enabled,
+  onHatch = undefined,
   reduced,
   side,
   subject,
@@ -92,6 +94,7 @@ function ItemReaction({
       : [0, -3, 2, 3, 0, -1, 0, 0];
   return (
     <Pressable
+      accessibilityHint={onHatch ? 'Mở trứng ngay để nhận linh thú' : undefined}
       accessibilityLabel={egg ? 'Chạm vào trứng' : 'Phần thưởng'}
       accessibilityRole="button"
       disabled={!enabled}
@@ -99,7 +102,8 @@ function ItemReaction({
         play(event, true);
       }}
       onPress={(event) => {
-        play(event, false);
+        if (onHatch) onHatch();
+        else play(event, false);
       }}
       style={{
         alignItems: 'center',

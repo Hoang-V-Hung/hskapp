@@ -7,46 +7,47 @@ import { StudyIcon } from '@/components/atoms/StudyIcon';
 
 import {
   type Catalog,
-  effect,
   type Egg,
   eggArt,
-  formatLT,
   type Pet,
   petArt,
-  skillName,
   speciesArt,
   tierName,
 } from '@/services/companions';
 
 import { Action, Choice, Detail, Label, Meter, Panel, ui } from './Controls';
-import { EvolutionGallery, SpiritArtwork, Stage } from './SpiritArt';
+import { describeSkill, SkillPreview } from './SkillPreview';
+import { IncubatorStage, SpiritArtwork, Stage } from './SpiritArt';
 import { type Controls, usePetOverview, useServerTime } from './useGarden';
 
 const hour = 3600,
   minute = 60,
   second = 1000;
 export function Care(props: Controls) {
-  const { ask, catalog, garden, go, now, pet, select } = props;
+  const { ask, catalog, garden, go, hatch, now, pet, select } = props;
   const { colors } = useTheme();
   const first =
     garden.eggs.find((egg) => egg.status !== 'stored') ?? garden.eggs.at(0);
-  const [preview, setPreview] = useState<string>();
-  const species =
-    catalog.species.find((item) => item.code === preview) ??
-    catalog.species.at(0);
+  const readyEgg = first?.status === 'ready' ? first : undefined;
+  const onHatch = readyEgg
+    ? () => {
+        hatch(readyEgg.id);
+      }
+    : undefined;
+  const species = catalog.species.at(0);
   const welcome = catalog.eggs.find((item) => item.code === catalog.starterEgg);
   if (!pet) {
     const egg = first ?? welcome;
     return (
       <>
         {egg ? (
-          <Stage art={eggArt(egg)} caption="Chạm vào trứng" />
-        ) : species ? (
-          <EvolutionGallery
-            current={species}
-            items={catalog.species}
-            onSelect={setPreview}
+          <Stage
+            art={eggArt(egg)}
+            caption={onHatch ? 'Chạm để trứng nở' : 'Chạm vào trứng'}
+            onHatch={onHatch}
           />
+        ) : species ? (
+          <Stage art={speciesArt(species, 'baby')} caption={species.name} />
         ) : undefined}
         <View style={[ui.center, { gap: 3 }]}>
           <Label bold center size={21}>
@@ -161,6 +162,20 @@ export function Care(props: Controls) {
         <Label>{garden.companions.length} linh thú</Label>
       </View>
       <View style={[ui.grid, { gap: 8 }]}>
+        {readyEgg && onHatch ? (
+          <View style={{ width: 76 }}>
+            <Choice
+              active={false}
+              label={'Mở trứng ' + readyEgg.design.species.name}
+              onPress={onHatch}
+            >
+              <SpiritArtwork art={eggArt(readyEgg)} size={56} />
+              <Label bold color={colors.primaryAction} size={12}>
+                Mở trứng
+              </Label>
+            </Choice>
+          </View>
+        ) : undefined}
         {garden.companions.map((item) => (
           <View key={item.id} style={{ width: 76 }}>
             <Choice
@@ -229,21 +244,39 @@ export function Incubation({
 }) {
   const [page, setPage] = useState(1);
   const { ask, garden, go } = controls;
+  const { colors } = useTheme();
   const more = usePetOverview(page, page > 1);
   const current = page === 1 ? garden : more.data;
   const busy = garden.eggs.find((egg) => egg.status !== 'stored');
   const stored = current?.eggs.filter((egg) => egg.status === 'stored') ?? [];
   return (
     <>
-      {busy ? (
-        <Incubator controls={controls} egg={busy} offset={offset} />
-      ) : (
-        <Detail
-          detail="Mỗi lần có thể ấp một trứng."
-          icon="clock"
-          title="Máy ấp đang trống"
-        />
-      )}
+      <View
+        style={{
+          backgroundColor: colors.primaryLight,
+          borderRadius: 18,
+          overflow: 'hidden',
+        }}
+      >
+        <IncubatorStage egg={busy} />
+        {busy ? (
+          <IncubatorDetails controls={controls} egg={busy} offset={offset} />
+        ) : (
+          <View
+            style={{
+              gap: 4,
+              paddingBottom: 16,
+              paddingHorizontal: 12,
+              paddingTop: 9,
+            }}
+          >
+            <Label bold center size={19}>
+              Lồng ấp đang trống
+            </Label>
+            <Label center>Mỗi lần ấp được một trứng.</Label>
+          </View>
+        )}
+      </View>
       <View style={ui.spread}>
         <Label bold size={18}>
           Trứng trong kho
@@ -295,6 +328,11 @@ export function Incubation({
           </Detail>
         </Panel>
       ))}
+      {busy && stored.length > 0 ? (
+        <Label center size={13}>
+          Lồng ấp đang được sử dụng.
+        </Label>
+      ) : undefined}
       {page > 1 || current?.hasMoreEggs ? (
         <View style={ui.spread}>
           <Action
@@ -321,27 +359,8 @@ export function Incubation({
     </>
   );
 }
-function describeSkill(pet: Pet, catalog: Catalog) {
-  const { skill } = pet.design.species;
-  if (pet.tier === 'baby') return 'Kỹ năng sẽ mở khi linh thú tiến hóa.';
-  const value = effect(pet, catalog);
-  switch (skill) {
-    case 'discount': {
-      return `Giảm ${value}% cho một lần mua thức ăn hoặc trang phục, tối đa ${formatLT(catalog.rules.discountLimit)}. Hồi sau ${catalog.rules.discountDays} ngày.`;
-    }
-    case 'exam': {
-      return `Mở một đề trong Học tập → Đề thi HSK bằng vé Bạch Hổ. Vé hồi sau ${value} ngày.`;
-    }
-    case 'resource': {
-      return `Thêm ${value}% Linh Thạch khi điểm danh, đấu PK và thi thử, tối đa ${formatLT(catalog.rules.bonusLimit)}/ngày.`;
-    }
-    case 'streak': {
-      return `Bảo vệ chuỗi học tối đa ${value} lượt mỗi tháng. Ngày được bảo vệ chỉ giữ chuỗi.`;
-    }
-  }
-}
 
-function Incubator({
+function IncubatorDetails({
   controls,
   egg,
   offset,
@@ -353,36 +372,40 @@ function Incubator({
   const { ask, garden } = controls;
   const { colors } = useTheme();
   const end = Date.parse(egg.hatchAt ?? '');
-  const now = useServerTime(offset);
+  const now = useServerTime(offset, egg.status === 'incubating');
   const ready = egg.status === 'ready';
   const waiting = !Number.isFinite(end) || now >= end;
   const name = egg.design.species.name;
   return (
-    <>
-      <Stage
-        art={eggArt(egg)}
-        caption={ready ? 'Sẵn sàng nở' : 'Đang ấp'}
-        tag={
-          <View style={[ui.line, { gap: 4 }]}>
-            {egg.design.tier === 'shiny' && (
-              <Label color={colors.rankGold} size={15}>
-                ✦
-              </Label>
-            )}
-            <Label bold size={13}>
-              {tierName[egg.design.tier]}
-            </Label>
-          </View>
-        }
-        warm={egg.design.tier === 'shiny'}
-      />
+    <View
+      style={{
+        gap: 10,
+        paddingBottom: 15,
+        paddingHorizontal: 14,
+        paddingTop: 9,
+      }}
+    >
       <View style={ui.spread}>
-        <Label bold size={19}>
-          Trứng {name}
-        </Label>
-        <View style={[ui.line, { gap: 6 }]}>
-          <StudyIcon name="clock" size={20} />
-          <Label bold size={17}>
+        <View style={[ui.fill, { gap: 3 }]}>
+          <Label bold size={18}>
+            Trứng {name}
+          </Label>
+          <Label size={14}>{ready ? 'Sẵn sàng nở' : 'Đang ấp'}</Label>
+        </View>
+        <View
+          style={[
+            ui.line,
+            {
+              borderLeftColor: colors.blueBorder,
+              borderLeftWidth: 1,
+              gap: 6,
+              maxWidth: '48%',
+              paddingLeft: 12,
+            },
+          ]}
+        >
+          <StudyIcon name={ready ? 'done' : 'clock'} size={20} />
+          <Label bold color={colors.primaryAction} size={16}>
             {ready
               ? 'Đã ấp xong'
               : waiting
@@ -395,23 +418,24 @@ function Incubator({
         fraction={
           ready ? 1 : 1 - (end - now) / (egg.design.hours * hour * second)
         }
-        percent
+        label="Tiến độ ấp trứng"
       />
-      <Action
-        disabled={!ready}
-        onPress={() => {
-          ask(
-            { id: egg.id, type: 'hatch' },
-            'Mở trứng ' + name + '?',
-            garden.companions.length > 0
-              ? 'Linh thú mới sẽ vào bộ sưu tập.'
-              : 'Linh thú đầu tiên sẽ tự động đồng hành cùng bạn.',
-            'Mở trứng',
-          );
-        }}
-        title={ready ? 'Mở trứng' : 'Đang ấp trứng'}
-      />
-    </>
+      {ready ? (
+        <Action
+          onPress={() => {
+            ask(
+              { id: egg.id, type: 'hatch' },
+              'Mở trứng ' + name + '?',
+              garden.companions.length > 0
+                ? 'Linh thú mới sẽ vào bộ sưu tập.'
+                : 'Linh thú đầu tiên sẽ tự động đồng hành cùng bạn.',
+              'Mở trứng',
+            );
+          }}
+          title="Mở trứng"
+        />
+      ) : undefined}
+    </View>
   );
 }
 
@@ -429,7 +453,7 @@ function Skill({
   return (
     <Panel tint={colors.primaryLight}>
       <Detail
-        detail={describeSkill(pet, catalog)}
+        detail={describeSkill(pet.design.species.skill, pet.tier, catalog)}
         icon={
           pet.design.species.skill === 'streak'
             ? 'shield'
@@ -437,7 +461,6 @@ function Skill({
               ? 'mockExam'
               : 'bolt'
         }
-        title={skillName[pet.design.species.skill]}
       />
       {pet.active ? (
         pet.tier !== 'baby' &&
@@ -461,6 +484,8 @@ function Skill({
 
 function SkillGuide({ catalog, go }: Controls) {
   const { colors } = useTheme();
+  const [selected, setSelected] = useState<string>();
+  const preview = catalog.species.find((item) => item.code === selected);
   return (
     <Panel>
       <Label bold size={18}>
@@ -468,28 +493,31 @@ function SkillGuide({ catalog, go }: Controls) {
       </Label>
       <View style={ui.grid}>
         {catalog.species.map((item) => (
-          <View
+          <Pressable
+            accessibilityHint="Xem linh thú trưởng thành và công dụng của từng biến thể"
+            accessibilityLabel={'Xem kỹ năng ' + item.name}
+            accessibilityRole="button"
             key={item.code}
-            style={{
+            onPress={() => {
+              setSelected(item.code);
+            }}
+            style={({ pressed }) => ({
               alignItems: 'center',
-              backgroundColor: colors.white,
+              backgroundColor: pressed ? colors.blueTint : colors.white,
               borderColor: colors.blueBorder,
               borderRadius: 16,
               borderWidth: 1,
               flexBasis: '46%',
               flexGrow: 1,
-              paddingBottom: 7,
+              paddingBottom: 10,
               paddingHorizontal: 4,
-            }}
+            })}
           >
             <SpiritArtwork art={speciesArt(item, 'baby')} size={80} />
             <Label bold center size={15}>
               {item.name}
             </Label>
-            <Label center size={13}>
-              {skillName[item.skill]}
-            </Label>
-          </View>
+          </Pressable>
         ))}
       </View>
       <Action
@@ -499,6 +527,15 @@ function SkillGuide({ catalog, go }: Controls) {
         outline
         title="Cách nhận Linh Thạch"
       />
+      {preview ? (
+        <SkillPreview
+          catalog={catalog}
+          onClose={() => {
+            setSelected(undefined);
+          }}
+          species={preview}
+        />
+      ) : undefined}
     </Panel>
   );
 }

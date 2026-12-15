@@ -15,6 +15,8 @@ import nutritious from '@/theme/assets/images/companions/nutritious.png';
 import premium from '@/theme/assets/images/companions/premium.png';
 import regular from '@/theme/assets/images/companions/regular.png';
 
+import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
+
 import {
   effect,
   eggArt,
@@ -35,14 +37,14 @@ import {
   Action,
   Choice,
   Detail,
-  Gem,
   Label,
   Meter,
   Panel,
   Tabs,
   ui,
 } from './Controls';
-import { EvolutionGallery, Picture, SpiritArtwork, Stage } from './SpiritArt';
+import { SkillPreview } from './SkillPreview';
+import { Picture, SpiritArtwork, Stage } from './SpiritArt';
 
 const bowlSize = 66;
 const narrowWidth = 370;
@@ -285,31 +287,24 @@ export function Shop({
   readonly controls: Controls;
   readonly eggCode?: string;
   readonly onEggChange: (code: string) => void;
-  readonly section: 'eggs' | 'evolution' | 'food' | 'gacha';
+  readonly section: 'eggs' | 'food' | 'gacha';
 }) {
   return (
     <>
-      {section !== 'evolution' && (
-        <Tabs
-          onSelect={(key) => {
-            controls.go(key === 'eggs' ? 'shop' : key);
-          }}
-          underline
-          value={section}
-          values={categories}
-        />
-      )}
+      <Tabs
+        onSelect={(key) => {
+          controls.go(key === 'eggs' ? 'shop' : key);
+        }}
+        underline
+        value={section}
+        values={categories}
+      />
       {section === 'food' ? (
         <Foods {...controls} />
       ) : section === 'gacha' ? (
         <Gacha {...controls} />
       ) : (
-        <EggShop
-          {...controls}
-          eggCode={eggCode}
-          onEggChange={onEggChange}
-          preview={section === 'evolution'}
-        />
+        <EggShop {...controls} eggCode={eggCode} onEggChange={onEggChange} />
       )}
     </>
   );
@@ -321,11 +316,9 @@ function EggShop({
   garden,
   go,
   onEggChange,
-  preview,
 }: {
   readonly eggCode?: string;
   readonly onEggChange: (code: string) => void;
-  readonly preview: boolean;
 } & Controls) {
   const { colors } = useTheme();
   const [previewCode, setPreviewCode] = useState<string>();
@@ -342,30 +335,10 @@ function EggShop({
     (item) => item.code === selected?.species,
   );
   const price = selected?.price;
-  const previewSpecies =
-    catalog.species.find((item) => item.code === previewCode) ?? species;
   const inGacha =
     tier &&
     catalog.prizes[tier].some(
       (item) => item.enabled && item.code === selected.code,
-    );
-  if (preview && previewSpecies)
-    return (
-      <>
-        <EvolutionGallery
-          current={previewSpecies}
-          initialForm={tier}
-          items={catalog.species}
-          onSelect={setPreviewCode}
-          skillTitle={skillName[previewSpecies.skill]}
-        />
-        <Action
-          onPress={() => {
-            go('shop');
-          }}
-          title="Xem trứng"
-        />
-      </>
     );
   return (
     <>
@@ -435,14 +408,23 @@ function EggShop({
           >
             <Action
               onPress={() => {
-                setPreviewCode(species.code);
-                go('evolution');
+                setPreviewCode(selected.code);
               }}
               outline
               small
               title="Xem thử"
             />
           </Detail>
+          {previewCode === selected.code ? (
+            <SkillPreview
+              catalog={catalog}
+              fixedTier={tier}
+              onClose={() => {
+                setPreviewCode(undefined);
+              }}
+              species={species}
+            />
+          ) : undefined}
           {!!(selected.description || species.description) && (
             <Label>{selected.description || species.description}</Label>
           )}
@@ -609,7 +591,7 @@ function Gacha({ ask, catalog, garden, go }: Controls) {
                           ✦
                         </Label>
                       ) : (
-                        <Gem size={30} />
+                        <SpiritStoneIcon size={30} />
                       )}
                     </View>
                     <Label bold size={15}>

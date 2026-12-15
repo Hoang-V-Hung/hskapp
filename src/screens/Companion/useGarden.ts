@@ -33,20 +33,13 @@ export type Controls = {
   catalog: Catalog;
   garden: Garden;
   go: (page: Page) => void;
+  hatch: (eggId: string) => void;
   now: number;
   pet?: Pet;
   select: (id: string) => void;
 };
 export type Page =
-  | 'care'
-  | 'eggs'
-  | 'evolution'
-  | 'feed'
-  | 'food'
-  | 'gacha'
-  | 'shop'
-  | 'skins'
-  | 'wallet';
+  'care' | 'eggs' | 'feed' | 'food' | 'gacha' | 'shop' | 'skins' | 'wallet';
 export type Prompt = {
   button: string;
   command: Command;
@@ -70,7 +63,6 @@ export function useGarden(initialPage: 'care' | 'feed' = 'care') {
   const garden = overview.data;
   const catalogQuery = usePetCatalog(garden?.catalogVersion, focus);
   const [page, setPage] = useState<Page>(initialPage);
-  const [previous, setPrevious] = useState<Page>('care');
   const [selected, setSelected] = useState<string>();
   const [prompt, setPrompt] = useState<Prompt>();
   const [receipt, setReceipt] = useState<Receipt>();
@@ -97,7 +89,6 @@ export function useGarden(initialPage: 'care' | 'feed' = 'care') {
     Promise.all([overview.refetch(), catalogQuery.refetch()]);
   const go = (next: Page) => {
     if (lock.current) return;
-    if (next === 'wallet' && page !== 'wallet') setPrevious(page);
     setReceipt(undefined);
     setPage(next);
   };
@@ -107,31 +98,34 @@ export function useGarden(initialPage: 'care' | 'feed' = 'care') {
       setPrompt(undefined);
       return true;
     }
-    if (receipt) {
-      setReceipt(undefined);
-      return true;
-    }
-    if (page === 'care') return false;
-    go(
-      page === 'wallet'
-        ? previous
-        : page === 'gacha' || page === 'food' || page === 'evolution'
-          ? 'shop'
-          : 'care',
-    );
-    return true;
+    // Page changes are local to the garden, not navigation history.
+    return false;
   };
   const ask: Controls['ask'] = (command, title, message, button) => {
     if (lock.current || offline) return;
     setError('');
     setPrompt({ button, command, message, requestId: transactionId(), title });
   };
+  const hatch: Controls['hatch'] = (eggId) => {
+    if (
+      !focus ||
+      prompt ||
+      receipt ||
+      overview.isError ||
+      catalogQuery.isError ||
+      !garden?.eggs.some((egg) => egg.id === eggId && egg.status === 'ready')
+    )
+      return;
+    void execute({ id: eggId, type: 'hatch' }, transactionId());
+  };
   async function confirm() {
-    if (!prompt || !account || lock.current || offline) return;
+    if (prompt) await execute(prompt.command, prompt.requestId);
+  }
+  async function execute(command: Command, requestId: string) {
+    if (!account || lock.current || offline) return;
     lock.current = true;
     setBusy(true);
     const session = getAuthSessionVersion();
-    const { command, requestId } = prompt;
     setPrompt(undefined);
     setError('');
     try {
@@ -168,9 +162,10 @@ export function useGarden(initialPage: 'care' | 'feed' = 'care') {
           : 'Không thể cập nhật linh thú.';
       if (error_ instanceof PetRequestError && error_.uncertain) {
         setPrompt({
-          ...prompt,
           button: 'Thử lại',
+          command,
           message: reason,
+          requestId,
           title: 'Kiểm tra giao dịch',
         });
       } else setError(reason);
@@ -182,7 +177,17 @@ export function useGarden(initialPage: 'care' | 'feed' = 'care') {
   }
   const controls: Controls | undefined =
     catalog && garden
-      ? { active, ask, catalog, garden, go, now, pet, select: setSelected }
+      ? {
+          active,
+          ask,
+          catalog,
+          garden,
+          go,
+          hatch,
+          now,
+          pet,
+          select: setSelected,
+        }
       : undefined;
   return {
     back,

@@ -24,11 +24,12 @@ import {
   formatLT,
   type Garden,
   petArt,
+  speciesArt,
   tierName,
 } from '@/services/companions';
 
 import { Care, Incubation } from './Care';
-import { Action, Gem, Label, Panel, Tabs, ui, Wallet } from './Controls';
+import { Action, Label, Panel, Tabs, ui, Wallet } from './Controls';
 import { PetTouchContext } from './PetReaction';
 import { FoodArt, Foods, Shop, Wardrobe } from './Shop';
 import {
@@ -52,7 +53,6 @@ const tabs = [
   ['shop', 'Cửa hàng'],
 ] as const;
 const labels: Partial<Record<Page, string>> = {
-  evolution: 'Tiến hóa',
   feed: 'Cho ăn',
   skins: 'Trang phục',
   wallet: 'Linh Thạch',
@@ -289,7 +289,8 @@ export function PetEntry({
 }) {
   const { colors } = useTheme();
   const pet = data?.companions.find((item) => item.active);
-  const egg = data?.eggs[0];
+  const egg =
+    data?.eggs.find((item) => item.status !== 'stored') ?? data?.eggs[0];
   const entry = pet ?? egg;
   const hint =
     egg?.status === 'ready'
@@ -319,11 +320,7 @@ export function PetEntry({
         },
       ]}
     >
-      {entry && data ? (
-        <EntryArtwork item={entry} version={data.catalogVersion} />
-      ) : (
-        <Gem size={40} />
-      )}
+      <EntryArtwork item={entry} version={data?.catalogVersion} />
       <View style={ui.fill}>
         <Label bold size={17}>
           Linh thú
@@ -340,14 +337,32 @@ function EntryArtwork({
   item,
   version,
 }: {
-  readonly item: Garden['companions'][number] | Garden['eggs'][number];
-  readonly version: number;
+  readonly item:
+    Garden['companions'][number] | Garden['eggs'][number] | undefined;
+  readonly version: number | undefined;
 }) {
-  // Reuse the versioned catalog already requested by the floating companion.
-  const { data: catalog } = usePetCatalog(version, false);
+  // The floating pet already loads this catalog when a companion is active.
+  const { data: catalog } = usePetCatalog(version, !item);
   const animate = useArtPlayback();
-  const art = 'level' in item ? petArt(item, catalog) : eggArt(item);
-  return <SpiritArtwork animate={animate} art={art} size={62} />;
+  const mascot =
+    catalog?.species.find((species) => species.code === 'thanh-long') ??
+    catalog?.species.at(0);
+  const art = item
+    ? 'level' in item
+      ? petArt(item, catalog)
+      : eggArt(item)
+    : mascot
+      ? speciesArt(mascot, 'baby')
+      : { key: 'thanh-long-baby-idle' };
+  const entrySize = 62,
+    mascotSize = 52;
+  return (
+    <SpiritArtwork
+      animate={animate}
+      art={art}
+      size={item ? entrySize : mascotSize}
+    />
+  );
 }
 
 function ReceiptView({

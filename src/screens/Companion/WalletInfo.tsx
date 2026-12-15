@@ -3,9 +3,9 @@ import type { Controls } from './useGarden';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useTheme } from '@/theme';
-import gems from '@/theme/assets/images/companions/gems.png';
 import lagoon from '@/theme/assets/images/companions/lagoon.webp';
 
+import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 
 import {
@@ -18,7 +18,7 @@ import {
 } from '@/services/analytics/studyTime';
 import { formatLT } from '@/services/companions';
 
-import { Detail, Gem, Label, Panel, ui } from './Controls';
+import { Detail, Label, Panel, ui } from './Controls';
 import { FoodArt } from './Shop';
 
 const compactWidth = 350;
@@ -77,13 +77,9 @@ export function WalletInfo({ catalog, garden }: Controls) {
             { height: undefined, opacity: 0.3, width: undefined },
           ]}
         />
-        <Image
-          accessible={false}
-          fadeDuration={0}
-          resizeMode="contain"
-          source={gems}
-          style={styles.crystals}
-        />
+        <View style={styles.crystal}>
+          <SpiritStoneIcon size={110} />
+        </View>
         <View style={styles.copy}>
           <Label
             bold
@@ -133,7 +129,7 @@ export function WalletInfo({ catalog, garden }: Controls) {
                   </>
                 ) : (
                   <>
-                    <Gem size={20} />
+                    <SpiritStoneIcon size={23} />
                     <Label bold color={colors.primaryAction} size={13}>
                       LT
                     </Label>
@@ -257,12 +253,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
   },
   copy: { gap: 4, padding: 15, paddingRight: 0, width: '60%' },
-  crystals: {
-    height: 154,
+  crystal: {
+    alignItems: 'center',
+    bottom: 0,
+    justifyContent: 'center',
     position: 'absolute',
     right: 0,
-    top: -9,
-    width: '44%',
+    top: 0,
+    width: '40%',
   },
   day: {
     alignItems: 'center',

@@ -268,12 +268,14 @@ export function commandRoute(command: Command) {
   }
 }
 export function effect(pet: Pet, catalog: Catalog) {
-  return pet.tier === 'baby'
-    ? 0
-    : catalog.rules[pet.design.species.skill][tiers.indexOf(pet.tier)];
+  return skillEffect(pet.design.species.skill, pet.tier, catalog);
 }
+
 export function readyAt(pet: Pet, now: number) {
   return !pet.skill.readyAt || Date.parse(pet.skill.readyAt) <= now;
+}
+export function skillEffect(skill: Skill, form: Form, catalog: Catalog) {
+  return form === 'baby' ? 0 : catalog.rules[skill][tiers.indexOf(form)];
 }
 
 // UUIDs identify retries of a single command. Hermes may not expose Web Crypto.

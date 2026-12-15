@@ -7,7 +7,9 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
 
-import { Gem, Label } from './Controls';
+import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
+
+import { Label } from './Controls';
 
 export function rewardMotion(
   event: Receipt,
@@ -286,7 +288,7 @@ export function RewardEffect({
             }}
           >
             {gem ? (
-              <Gem size={25} />
+              <SpiritStoneIcon size={25} />
             ) : (
               <Label
                 bold

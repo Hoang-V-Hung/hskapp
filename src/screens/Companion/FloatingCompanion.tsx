@@ -7,6 +7,7 @@ import {
   AppState,
   type GestureResponderEvent,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
@@ -17,11 +18,11 @@ import { useReducedMotion } from '@/navigation/useReducedMotion';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 import { useTheme } from '@/theme';
 
-import { StudyIcon } from '@/components/atoms/StudyIcon';
+import { StudyIcon, type StudyIconName } from '@/components/atoms/StudyIcon';
 
 import { petArt } from '@/services/companions';
 
-import { Action, ui } from './Controls';
+import { Label, ui } from './Controls';
 import { SpiritArtwork } from './SpiritArt';
 import { TouchReaction } from './TouchReaction';
 import { usePetCatalog, usePetOverview } from './useGarden';
@@ -43,11 +44,12 @@ export function FloatingCompanion({
   readonly top: number;
 }) {
   const focused = useIsFocused();
+  const { colors } = useTheme();
   const [active, setActive] = useState(
     () => AppState.currentState === 'active',
   );
   const [position, setPosition] = useState<Point>();
-  const [minimized, setMinimized] = useState(false);
+  const [parked, setParked] = useState(false);
   const visible = focused && active && !hidden;
   // Home and the game lobby already fetch this query.
   const observeOnly = tab === Paths.Home || tab === Paths.Game;
@@ -55,7 +57,7 @@ export function FloatingCompanion({
   const pet = data?.companions.find((item) => item.active);
   const { data: catalog } = usePetCatalog(
     data?.catalogVersion,
-    visible && !!pet,
+    visible && !!pet && !parked,
   );
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -74,19 +76,46 @@ export function FloatingCompanion({
         { bottom: bottom + 6, left: 6, right: 6, top: top + 6 },
       ]}
     >
-      <Buddy
-        art={petArt(pet, catalog)}
-        defaultTop={tab === Paths.Home ? 151 : 38}
-        fed={data.hasFedToday}
-        key={pet.id}
-        minimized={minimized}
-        name={pet.design.species.name}
-        onMinimize={setMinimized}
-        onOpen={onOpen}
-        place={setPosition}
-        position={position}
-        tab={tab}
-      />
+      {parked ? (
+        <Pressable
+          accessibilityLabel={'Hiện ' + pet.design.species.name}
+          accessibilityRole="button"
+          hitSlop={6}
+          onPress={() => {
+            setParked(false);
+          }}
+          style={{
+            alignItems: 'center',
+            backgroundColor: colors.blueTint,
+            borderColor: colors.blueBorder,
+            borderRadius: 20,
+            borderWidth: 1,
+            height: 40,
+            justifyContent: 'center',
+            position: 'absolute',
+            right: -4,
+            top: '45%',
+            width: 40,
+          }}
+        >
+          <StudyIcon name="paw" size={21} />
+        </Pressable>
+      ) : (
+        <Buddy
+          art={petArt(pet, catalog)}
+          defaultTop={tab === Paths.Home ? 151 : 38}
+          fed={data.hasFedToday}
+          key={pet.id}
+          name={pet.design.species.name}
+          onHide={() => {
+            setParked(true);
+          }}
+          onOpen={onOpen}
+          place={setPosition}
+          position={position}
+          tab={tab}
+        />
+      )}
     </View>
   );
 }
@@ -95,9 +124,8 @@ function Buddy({
   art,
   defaultTop,
   fed,
-  minimized,
   name,
-  onMinimize,
+  onHide,
   onOpen,
   place,
   position,
@@ -106,15 +134,13 @@ function Buddy({
   readonly art: Art;
   readonly defaultTop: number;
   readonly fed: boolean;
-  readonly minimized: boolean;
   readonly name: string;
-  readonly onMinimize: (value: boolean) => void;
+  readonly onHide: () => void;
   readonly onOpen: OpenGarden;
   readonly place: (value: Point) => void;
   readonly position: Point | undefined;
   readonly tab: keyof RootTabParamList;
 }) {
-  const { colors } = useTheme();
   const reduced = useReducedMotion();
   const [bounds, setBounds] = useState({ height: 0, width: 0 });
   const [tools, setTools] = useState(false);
@@ -123,20 +149,11 @@ function Buddy({
     setLastTab(tab);
     setTools(false);
   }
-  useEffect(() => {
-    if (!tools) return;
-    const timer = setTimeout(() => {
-      setTools(false);
-    }, 5500);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [tools]);
   useScreenBackHandler(() => {
     setTools(false);
     return true;
   }, tools);
-  const size = minimized ? 46 : 110;
+  const size = 110;
   const dx = Math.max(0, bounds.width - size);
   const dy = Math.max(0, bounds.height - size);
   const left = position ? position.x * dx : dx;
@@ -155,9 +172,13 @@ function Buddy({
     setTools(false);
     onOpen(page);
   };
-  const stripWidth = Math.min(238, bounds.width);
+
   return (
     <View
+      accessibilityViewIsModal={tools}
+      onAccessibilityEscape={() => {
+        setTools(false);
+      }}
       onLayout={({
         nativeEvent: {
           layout: { height, width },
@@ -169,13 +190,23 @@ function Buddy({
       style={StyleSheet.absoluteFill}
       testID="floating-companion-area"
     >
+      {tools ? (
+        <Pressable
+          accessibilityLabel="Đóng menu linh thú"
+          accessibilityRole="button"
+          onPress={() => {
+            setTools(false);
+          }}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : undefined}
       {bounds.width > 0 && (
         <View
           onMoveShouldSetResponderCapture={({ nativeEvent }) =>
             Math.hypot(
               nativeEvent.pageX - start.current.x,
               nativeEvent.pageY - start.current.y,
-            ) > (minimized ? 12 : 42)
+            ) > 42
           }
           onResponderGrant={(event) => {
             setTools(false);
@@ -193,107 +224,158 @@ function Buddy({
           }}
           style={{ left, position: 'absolute', top }}
         >
-          {minimized ? (
-            <Pressable
-              accessibilityLabel={'Hiện ' + name}
-              accessibilityRole="button"
-              onPress={() => {
-                onMinimize(false);
-              }}
-              style={[
-                ui.raised,
-                { backgroundColor: colors.white, borderRadius: size / 2 },
-              ]}
-            >
-              <SpiritArtwork animate={!reduced} art={art} size={size} />
-            </Pressable>
-          ) : (
-            <TouchReaction
-              art={art}
-              enabled
-              hint="Chạm để chơi, vuốt để âu yếm, kéo để di chuyển, giữ để hiện các nút chăm sóc"
-              key={art.key + (art.animation ?? art.image ?? '')}
-              label={'Vuốt ve ' + name}
-              onHold={() => {
-                setTools((current) => !current);
-              }}
-              reduced={reduced}
-              side={size}
-              subject="pet"
-            >
-              <SpiritArtwork animate={!reduced} art={art} size={size} />
-            </TouchReaction>
-          )}
+          <TouchReaction
+            art={art}
+            enabled
+            hint="Chạm để chơi, vuốt để âu yếm, kéo để di chuyển. Nhấn giữ để cho ăn, xem chi tiết hoặc ẩn."
+            key={art.key + (art.animation ?? art.image ?? '')}
+            label={'Vuốt ve ' + name}
+            onHold={() => {
+              setTools((current) => !current);
+            }}
+            reduced={reduced}
+            side={size}
+            subject="pet"
+          >
+            <SpiritArtwork animate={!reduced} art={art} size={size} />
+          </TouchReaction>
         </View>
       )}
-      {tools && !minimized ? (
-        <View
-          pointerEvents="box-none"
-          style={[
-            ui.line,
-            {
-              gap: 6,
-              justifyContent: 'center',
-              left: Math.max(
-                0,
-                Math.min(
-                  bounds.width - stripWidth,
-                  left + (size - stripWidth) / 2,
-                ),
-              ),
-              position: 'absolute',
-              top:
-                top + size + 48 > bounds.height
-                  ? Math.max(0, top - 46)
-                  : top + size,
-              width: stripWidth,
-            },
-          ]}
-        >
-          <Action
-            disabled={fed}
-            onPress={() => {
-              open('feed');
-            }}
-            outline
-            small
-            title={fed ? 'Đã cho ăn' : 'Cho ăn'}
-          />
-          <Action
-            onPress={() => {
-              open();
-            }}
-            small
-            title="Vào vườn"
-          />
-          <Pressable
-            accessibilityLabel="Thu gọn linh thú"
-            accessibilityRole="button"
-            onPress={() => {
-              setTools(false);
-              onMinimize(true);
-            }}
-            style={[
-              ui.raised,
-              {
-                alignItems: 'center',
-                backgroundColor: colors.white,
-                borderColor: colors.blueBorder,
-                borderRadius: 20,
-                borderWidth: 1,
-                height: 40,
-                justifyContent: 'center',
-                width: 40,
-              },
-            ]}
-          >
-            <StudyIcon name="down" size={18} />
-          </Pressable>
-        </View>
+      {tools ? (
+        <BuddyMenu
+          bounds={bounds}
+          fed={fed}
+          left={left}
+          onHide={onHide}
+          open={open}
+          size={size}
+          top={top}
+        />
       ) : undefined}
     </View>
   );
 }
+
+function BuddyMenu({
+  bounds,
+  fed,
+  left,
+  onHide,
+  open,
+  size,
+  top,
+}: {
+  readonly bounds: { height: number; width: number };
+  readonly fed: boolean;
+  readonly left: number;
+  readonly onHide: () => void;
+  readonly open: OpenGarden;
+  readonly size: number;
+  readonly top: number;
+}) {
+  const { colors } = useTheme();
+  const [height, setHeight] = useState(148);
+  const width = Math.min(bounds.width, 166);
+  const gap = 4;
+  const right = left + size + gap;
+  const beside =
+    left >= width + gap
+      ? left - width - gap
+      : right + width <= bounds.width
+        ? right
+        : undefined;
+  const x = beside ?? left + (size - width) / 2;
+  const y =
+    beside === undefined
+      ? top + size + gap + height <= bounds.height
+        ? top + size + gap
+        : top - height - gap
+      : top + (size - height) / 2;
+  return (
+    <View
+      onLayout={({ nativeEvent }) => {
+        setHeight(nativeEvent.layout.height);
+      }}
+      style={[
+        ui.raised,
+        {
+          backgroundColor: colors.white,
+          borderColor: colors.blueBorder,
+          borderRadius: 16,
+          borderWidth: 1,
+          left: Math.max(0, Math.min(x, bounds.width - width)),
+          maxHeight: bounds.height,
+          padding: 4,
+          position: 'absolute',
+          top: Math.max(0, Math.min(y, bounds.height - height)),
+          width,
+        },
+      ]}
+    >
+      <ScrollView bounces={false}>
+        <MenuItem
+          disabled={fed}
+          icon="bowl"
+          onPress={() => {
+            open('feed');
+          }}
+          title={fed ? 'Đã cho ăn' : 'Cho ăn'}
+        />
+        <MenuItem
+          icon="info"
+          onPress={() => {
+            open();
+          }}
+          title="Xem chi tiết"
+        />
+        <MenuItem icon="eyeOff" onPress={onHide} title="Ẩn" />
+      </ScrollView>
+    </View>
+  );
+}
+
 function clamp(fraction: number) {
   return Math.max(0, Math.min(fraction, 1));
+}
+
+function MenuItem({
+  disabled = false,
+  icon,
+  onPress,
+  title,
+}: {
+  readonly disabled?: boolean;
+  readonly icon: StudyIconName;
+  readonly onPress: () => void;
+  readonly title: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityLabel={title}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        ui.line,
+        {
+          backgroundColor: pressed ? colors.blueTint : colors.white,
+          borderRadius: 12,
+          minHeight: 46,
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+        },
+      ]}
+    >
+      <StudyIcon
+        color={disabled ? colors.infoBlue : colors.blueAccent}
+        name={icon}
+        size={20}
+      />
+      <Label bold color={disabled ? colors.infoBlue : colors.inkNavy}>
+        {title}
+      </Label>
+    </Pressable>
+  );
 }

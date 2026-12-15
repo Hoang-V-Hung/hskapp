@@ -8,11 +8,12 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
 
 import Button from '@/components/atoms/Button';
+import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
 import { StudyIcon, type StudyIconName } from '@/components/atoms/StudyIcon';
 
 import { formatLT } from '@/services/companions';
@@ -134,14 +135,14 @@ export function Detail({
   compact = false,
   detail = undefined,
   icon = undefined,
-  title,
+  title = undefined,
 }: {
   readonly art?: ReactNode;
   readonly children?: ReactNode;
   readonly compact?: boolean;
   readonly detail?: string;
   readonly icon?: StudyIconName;
-  readonly title: string;
+  readonly title?: string;
 }) {
   const { colors } = useTheme();
   return (
@@ -162,26 +163,15 @@ export function Detail({
           </View>
         ) : undefined)}
       <View style={[ui.fill, { gap: 3 }]}>
-        <Label bold size={compact ? 14 : 17}>
-          {title}
-        </Label>
+        {!!title && (
+          <Label bold size={compact ? 14 : 17}>
+            {title}
+          </Label>
+        )}
         {!!detail && <Label size={compact ? 12 : 14}>{detail}</Label>}
       </View>
       {children}
     </View>
-  );
-}
-export function Gem({ size = 22 }: { readonly size?: number }) {
-  const { colors } = useTheme();
-  return (
-    <Svg height={size} viewBox="0 0 32 32" width={size}>
-      <Path d="M1 12 8 4h16l7 8-15 17Z" fill={colors.primary} />
-      <Path d="M1 12 8 4h16l7 8Z" fill={colors.duelAqua} />
-      <Path d="M1 12h8l7 17Zm30 0h-8l-7 17Z" fill={colors.heroBlue} />
-      <Path d="m10 12 6-8 6 8-6 17Z" fill={colors.accentCyan} />
-      <Path d="M10 12 16 4l6 8Z" fill={colors.white} />
-      <Path d="m22 12 9 0-15 17Z" fill={colors.heroBlue} />
-    </Svg>
   );
 }
 export function Label({
@@ -421,7 +411,7 @@ export function Wallet({
         },
       ]}
     >
-      <Gem />
+      <SpiritStoneIcon size={26} />
       <Label bold color={colors.primaryAction} size={15}>
         {formatLT(amount)}
       </Label>
