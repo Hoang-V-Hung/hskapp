@@ -67,8 +67,8 @@ export function GameContent({
     setScreen({ key: currentKey, view: currentTargetView ?? 'main' });
   }
   const viewState = screen.view;
-  useHideCompanion(Paths.Game, viewState !== 'main');
   const inBattle = viewState === 'matching' || viewState === 'battle';
+  useHideCompanion(Paths.Game, inBattle ? 'timed' : viewState !== 'main');
   if (!isFocused && inBattle && screen.key === currentKey) {
     setScreen({ key: currentKey, view: 'main' });
   }

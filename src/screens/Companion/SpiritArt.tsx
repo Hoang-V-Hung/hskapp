@@ -163,10 +163,12 @@ export function IncubatorStage({ egg }: { readonly egg: Egg | undefined }) {
 export function Picture({
   art,
   fallback = undefined,
+  onReady = undefined,
   size,
 }: {
   readonly art: Art;
   readonly fallback?: ImageSourcePropType;
+  readonly onReady?: () => void;
   readonly size: number;
 }) {
   const [failed, setFailed] = useState<string[]>([]);
@@ -193,6 +195,7 @@ export function Picture({
             }
           : undefined
       }
+      onLoad={onReady}
       resizeMode="contain"
       source={source}
       style={{ height: size, width: size }}
@@ -200,6 +203,7 @@ export function Picture({
   ) : (
     <View
       accessibilityLabel="Chưa có hình ảnh"
+      onLayout={onReady}
       style={{
         alignItems: 'center',
         height: size,
@@ -440,18 +444,20 @@ export const GardenPlayback = createContext(false);
 export function SpiritArtwork({
   animate = undefined,
   art,
+  onReady = undefined,
   size,
 }: {
   readonly animate?: boolean;
   readonly art: Art;
+  readonly onReady?: () => void;
   readonly size: number;
 }) {
   const gardenActive = useContext(GardenPlayback);
   const key = art.key + (art.animation ?? art.image ?? '');
   return (animate ?? gardenActive) ? (
-    <Loop art={art} key={key} size={size} />
+    <Loop art={art} key={key} onReady={onReady} size={size} />
   ) : (
-    <Picture art={art} key={key} size={size} />
+    <Picture art={art} key={key} onReady={onReady} size={size} />
   );
 }
 
@@ -461,7 +467,15 @@ export function useArtPlayback() {
   return focused && !reduced;
 }
 
-function Loop({ art, size }: { readonly art: Art; readonly size: number }) {
+function Loop({
+  art,
+  onReady = undefined,
+  size,
+}: {
+  readonly art: Art;
+  readonly onReady?: () => void;
+  readonly size: number;
+}) {
   const [failed, setFailed] = useState(false);
   const url = uriOf(art.animation ?? art.image);
   const local = art.animation || art.image ? undefined : artwork[art.key];
@@ -493,7 +507,8 @@ function Loop({ art, size }: { readonly art: Art; readonly size: number }) {
   const onFailure = () => {
     setFailed(true);
   };
-  if (failed || !source) return <Picture art={art} size={size} />;
+  if (failed || !source)
+    return <Picture art={art} onReady={onReady} size={size} />;
   // Only mount one decoder. In particular, don't place a PNG underneath
   // the transparent animation while it is loading or moving.
   return (
@@ -509,7 +524,8 @@ function Loop({ art, size }: { readonly art: Art; readonly size: number }) {
           onContentProcessDidTerminate={onFailure}
           onError={onFailure}
           onMessage={({ nativeEvent }) => {
-            if (nativeEvent.data !== 'ok') onFailure();
+            if (nativeEvent.data === 'ok') onReady?.();
+            else onFailure();
           }}
           onRenderProcessGone={onFailure}
           onShouldStartLoadWithRequest={({ url: target }) =>
@@ -528,6 +544,7 @@ function Loop({ art, size }: { readonly art: Art; readonly size: number }) {
           accessible={false}
           fadeDuration={0}
           onError={onFailure}
+          onLoad={onReady}
           resizeMode="contain"
           source={source}
           style={ui.fill}

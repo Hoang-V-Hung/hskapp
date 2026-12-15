@@ -17,7 +17,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Paths } from '@/navigation/paths';
-import type { LearnScreenParams } from '@/navigation/types';
+import type { LearnScreenParameters } from '@/navigation/types';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 import { useTheme } from '@/theme';
 
@@ -62,10 +62,13 @@ type PracticeResult =
 export function EducationContent({
   route = undefined,
 }: {
-  readonly route?: { params?: LearnScreenParams };
+  readonly route?: { params?: LearnScreenParameters };
 }) {
   const [viewMode, setViewMode] = useState<EducationViewMode>('main');
-  useHideCompanion(Paths.Learn, viewMode !== 'main');
+  useHideCompanion(
+    Paths.Learn,
+    viewMode === 'examTest' ? 'timed' : viewMode !== 'main',
+  );
   const { backgrounds, layout } = useTheme();
   const [activeTab, setActiveTab] = useState(0);
   const [selectedSkill, setSelectedSkill] = useState<SkillType>('NGHE');

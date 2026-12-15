@@ -8,11 +8,12 @@ import {
   View,
 } from 'react-native';
 
-import type { Paths } from '@/navigation/paths';
+import { Paths } from '@/navigation/paths';
 import type { RootScreenProps } from '@/navigation/types';
 import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 import { useTheme } from '@/theme';
 
+import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
 import ConfirmationDialog from '@/components/molecules/ConfirmationDialog';
 import { ScreenHeader } from '@/components/molecules/ScreenHeader';
 import { SafeScreen } from '@/components/templates';
@@ -24,7 +25,6 @@ import {
   formatLT,
   type Garden,
   petArt,
-  speciesArt,
   tierName,
 } from '@/services/companions';
 
@@ -197,7 +197,15 @@ export default function Companion({
                 {receipt ? (
                   <ReceiptView controls={controls} receipt={receipt} />
                 ) : page === 'care' ? (
-                  <Care {...controls} />
+                  <Care
+                    {...controls}
+                    onStudy={() => {
+                      navigation.popTo(Paths.MainTabs, {
+                        params: { targetView: 'skills', timestamp: Date.now() },
+                        screen: Paths.Learn,
+                      });
+                    }}
+                  />
                 ) : page === 'wallet' ? (
                   <WalletInfo {...controls} />
                 ) : page === 'skins' ? (
@@ -288,10 +296,10 @@ export function PetEntry({
   readonly open: () => void;
 }) {
   const { colors } = useTheme();
-  const pet = data?.companions.find((item) => item.active);
+  const pet =
+    data?.companions.find((item) => item.active) ?? data?.companions.at(0);
   const egg =
     data?.eggs.find((item) => item.status !== 'stored') ?? data?.eggs[0];
-  const entry = pet ?? egg;
   const hint =
     egg?.status === 'ready'
       ? 'Có trứng sẵn sàng nở'
@@ -320,7 +328,11 @@ export function PetEntry({
         },
       ]}
     >
-      <EntryArtwork item={entry} version={data?.catalogVersion} />
+      {pet && data ? (
+        <EntryArtwork item={pet} version={data.catalogVersion} />
+      ) : (
+        <SpiritStoneIcon size={44} />
+      )}
       <View style={ui.fill}>
         <Label bold size={17}>
           Linh thú
@@ -337,31 +349,13 @@ function EntryArtwork({
   item,
   version,
 }: {
-  readonly item:
-    Garden['companions'][number] | Garden['eggs'][number] | undefined;
-  readonly version: number | undefined;
+  readonly item: Garden['companions'][number];
+  readonly version: number;
 }) {
-  // The floating pet already loads this catalog when a companion is active.
-  const { data: catalog } = usePetCatalog(version, !item);
+  const { data: catalog } = usePetCatalog(version, false);
   const animate = useArtPlayback();
-  const mascot =
-    catalog?.species.find((species) => species.code === 'thanh-long') ??
-    catalog?.species.at(0);
-  const art = item
-    ? 'level' in item
-      ? petArt(item, catalog)
-      : eggArt(item)
-    : mascot
-      ? speciesArt(mascot, 'baby')
-      : { key: 'thanh-long-baby-idle' };
-  const entrySize = 62,
-    mascotSize = 52;
   return (
-    <SpiritArtwork
-      animate={animate}
-      art={art}
-      size={item ? entrySize : mascotSize}
-    />
+    <SpiritArtwork animate={animate} art={petArt(item, catalog)} size={62} />
   );
 }
 

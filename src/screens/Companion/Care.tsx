@@ -16,6 +16,7 @@ import {
 } from '@/services/companions';
 
 import { Action, Choice, Detail, Label, Meter, Panel, ui } from './Controls';
+import { FirstCompanionGuide } from './FirstCompanionGuide';
 import { describeSkill, SkillPreview } from './SkillPreview';
 import { IncubatorStage, SpiritArtwork, Stage } from './SpiritArt';
 import { type Controls, usePetOverview, useServerTime } from './useGarden';
@@ -23,8 +24,8 @@ import { type Controls, usePetOverview, useServerTime } from './useGarden';
 const hour = 3600,
   minute = 60,
   second = 1000;
-export function Care(props: Controls) {
-  const { ask, catalog, garden, go, hatch, now, pet, select } = props;
+export function Care(props: Controls & { readonly onStudy: () => void }) {
+  const { ask, catalog, garden, go, hatch, now, onStudy, pet, select } = props;
   const { colors } = useTheme();
   const first =
     garden.eggs.find((egg) => egg.status !== 'stored') ?? garden.eggs.at(0);
@@ -34,47 +35,44 @@ export function Care(props: Controls) {
         hatch(readyEgg.id);
       }
     : undefined;
-  const species = catalog.species.at(0);
-  const welcome = catalog.eggs.find((item) => item.code === catalog.starterEgg);
   if (!pet) {
-    const egg = first ?? welcome;
     return (
       <>
-        {egg ? (
-          <Stage
-            art={eggArt(egg)}
-            caption={onHatch ? 'Chạm để trứng nở' : 'Chạm vào trứng'}
-            onHatch={onHatch}
+        {first ? (
+          <>
+            <Stage
+              art={eggArt(first)}
+              caption={onHatch ? 'Chạm để trứng nở' : 'Chạm vào trứng'}
+              onHatch={onHatch}
+            />
+            <View style={[ui.center, { gap: 3 }]}>
+              <Label bold center size={21}>
+                {first.status === 'ready'
+                  ? 'Trứng đã sẵn sàng nở'
+                  : first.status === 'incubating'
+                    ? 'Trứng đang được ấp'
+                    : 'Trứng đang chờ ấp'}
+              </Label>
+              <Label center size={16}>
+                {first.design.species.name} · {tierName[first.design.tier]}
+              </Label>
+            </View>
+            <Action
+              onPress={() => {
+                go('eggs');
+              }}
+              title="Mở kho trứng"
+            />
+          </>
+        ) : (
+          <FirstCompanionGuide
+            catalog={catalog}
+            onShop={() => {
+              go('shop');
+            }}
+            onStudy={onStudy}
           />
-        ) : species ? (
-          <Stage art={speciesArt(species, 'baby')} caption={species.name} />
-        ) : undefined}
-        <View style={[ui.center, { gap: 3 }]}>
-          <Label bold center size={21}>
-            {first
-              ? first.status === 'ready'
-                ? 'Trứng đã sẵn sàng nở'
-                : first.status === 'incubating'
-                  ? 'Trứng đang được ấp'
-                  : 'Trứng đang chờ ấp'
-              : welcome
-                ? 'Trứng khởi đầu'
-                : 'Gặp bạn đồng hành'}
-          </Label>
-          <Label center size={16}>
-            {first
-              ? first.design.species.name + ' · ' + tierName[first.design.tier]
-              : welcome
-                ? welcome.name + ' · Học tập để nhận trứng khởi đầu.'
-                : 'Chọn trứng trong cửa hàng để bắt đầu nuôi linh thú.'}
-          </Label>
-        </View>
-        <Action
-          onPress={() => {
-            go(first ? 'eggs' : 'shop');
-          }}
-          title={first ? 'Mở kho trứng' : 'Khám phá cửa hàng'}
-        />
+        )}
         <SkillGuide {...props} />
       </>
     );

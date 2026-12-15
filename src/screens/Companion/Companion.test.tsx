@@ -1,6 +1,7 @@
 /* eslint-disable no-magic-numbers, unicorn/no-null -- The API returns numeric values and explicit nulls for unavailable products. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -15,8 +16,12 @@ import type { RootScreenProps } from '@/navigation/types';
 import { useReducedMotion } from '@/navigation/useReducedMotion';
 import { ThemeProvider } from '@/theme';
 
+import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 
+import { analyticsApi } from '@/services/analytics/api';
+import { recordStudyInterval } from '@/services/analytics/recording';
+import { useSyncStudyEvents } from '@/services/analytics/useAnalytics';
 import {
   type Catalog,
   type Egg,
@@ -27,10 +32,12 @@ import {
   type Species,
   tiers,
 } from '@/services/companions';
+import { APP_STORAGE_KEYS, authStorage } from '@/services/storage';
 
 import { shopScenes } from './artwork';
 import Companion, { PetEntry } from './Companion';
 import { FloatingCompanion } from './FloatingCompanion';
+import { StarterEggReward } from './StarterEggReward';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual<typeof import('@react-navigation/native')>(
@@ -165,15 +172,16 @@ function gardenData(status: Egg['status'], companions: Pet[]): Garden {
 async function openGarden(
   status: Egg['status'] = 'incubating',
   companions: Pet[] = [],
-  page?: 'feed',
+  page?: 'eggs' | 'feed',
   assets = catalog,
   garden = gardenData(status, companions),
+  popTo = jest.fn(),
 ) {
   jest.spyOn(petsApi, 'catalog').mockResolvedValue(assets);
   jest.spyOn(petsApi, 'overview').mockResolvedValue(garden);
   const goBack = jest.fn();
   const props = {
-    navigation: { goBack },
+    navigation: { goBack, popTo },
     route: { params: page ? { page } : undefined },
   } as unknown as RootScreenProps<Paths.Companion>;
   render(
@@ -311,17 +319,7 @@ it('uses the food inventory, price, and base rates without predicting the next s
   expect(screen.getByText('78,75%')).toBeOnTheScreen();
 });
 
-it('shows the garden mascot from the catalog without granting a pet or changing the balance', async () => {
-  jest.mocked(useReducedMotion).mockReturnValue(false);
-  const data = { ...gardenData('stored', []), eggs: [] };
-  const dragon = {
-    ...species,
-    animations: { baby: '/little-dragon.webp' },
-    code: 'thanh-long',
-  };
-  jest
-    .spyOn(petsApi, 'catalog')
-    .mockResolvedValue({ ...catalog, species: [species, dragon] });
+function renderEntry(data: Garden) {
   const open = jest.fn();
   render(
     <QueryClientProvider
@@ -334,14 +332,71 @@ it('shows the garden mascot from the catalog without granting a pet or changing 
       </ThemeProvider>
     </QueryClientProvider>,
   );
-  await waitFor(() => {
-    expect(screen.UNSAFE_getByType(Image)).toHaveProperty('props.source', {
-      uri: '/little-dragon.webp',
-    });
+  return { open };
+}
+
+it.each([false, true])(
+  'shows the actual LT icon on Home without a companion (has egg: %s)',
+  (withEgg) => {
+    const data = gardenData('stored', []);
+    const catalogRequest = jest.spyOn(petsApi, 'catalog');
+    const { open } = renderEntry(withEgg ? data : { ...data, eggs: [] });
+    expect(screen.UNSAFE_getByType(SpiritStoneIcon)).toBeTruthy();
+    expect(screen.getByText('42 LT')).toBeOnTheScreen();
+    expect(catalogRequest).not.toHaveBeenCalled();
+    fireEvent.press(
+      screen.getByText(withEgg ? 'Có trứng chờ ấp' : 'Khám phá vườn linh thú'),
+    );
+    expect(open).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('keeps the active companion WebP on Home once a pet has hatched', () => {
+  jest.mocked(useReducedMotion).mockReturnValue(false);
+  renderEntry(gardenData('stored', [{ ...pet, animation: '/active.webp' }]));
+  expect(screen.UNSAFE_queryByType(SpiritStoneIcon)).toBeNull();
+  expect(screen.UNSAFE_getByType(Image)).toHaveProperty('props.source', {
+    uri: '/active.webp',
   });
-  expect(screen.getByText('42 LT')).toBeOnTheScreen();
-  fireEvent.press(screen.getByText('Khám phá vườn linh thú'));
-  expect(open).toHaveBeenCalledTimes(1);
+});
+
+it('guides a new learner to practice using the configured starter species and hours', async () => {
+  const popTo = jest.fn();
+  const execute = jest.spyOn(petsApi, 'execute');
+  await openGarden(
+    'stored',
+    [],
+    undefined,
+    {
+      ...catalog,
+      starterEgg: product.code,
+    },
+    { ...gardenData('stored', []), eggs: [] },
+    popTo,
+  );
+  expect(screen.getByText('Cách nhận linh thú đầu tiên')).toBeOnTheScreen();
+  expect(screen.getByText(/Học đủ 5 phút/)).toBeOnTheScreen();
+  expect(screen.getByText(/Chọn trứng Bạch Hổ/)).toBeOnTheScreen();
+  expect(screen.getByText(/Sau 7 giờ ấp/)).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Chạm vào trứng')).toBeNull();
+  expect(screen.queryByText('Trứng khởi đầu')).toBeNull();
+  fireEvent.press(screen.getByText('Bắt đầu học'));
+  expect(popTo).toHaveBeenCalledWith(Paths.MainTabs, {
+    params: { targetView: 'skills', timestamp: expect.any(Number) as unknown },
+    screen: Paths.Learn,
+  });
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('offers the shop without promising a gift when the starter is disabled', async () => {
+  await openGarden('stored', [], undefined, catalog, {
+    ...gardenData('stored', []),
+    eggs: [],
+  });
+  expect(screen.queryByText(/Học đủ 5 phút/)).toBeNull();
+  expect(screen.queryByLabelText('Chạm vào trứng')).toBeNull();
+  fireEvent.press(screen.getByText('Khám phá cửa hàng'));
+  expect(screen.getByText('Mua trứng · 83 LT')).toBeOnTheScreen();
 });
 
 it('shows just the empty glass incubator when the inventory has no eggs', async () => {
@@ -625,6 +680,199 @@ it('does not celebrate a rejected purchase', async () => {
   fireEvent.press(screen.getByTestId('app-alert-button-1'));
   expect(await screen.findByText('Giao dịch bị từ chối')).toBeOnTheScreen();
   expect(screen.queryByTestId('effect-buy')).toBeNull();
+});
+
+describe('first study egg', () => {
+  const key = APP_STORAGE_KEYS.BEFORE_STARTER_EGG + '.23';
+  const earned = gardenData('stored', []);
+  const before = { ...earned, eggs: [], streak: 0 };
+  const assets = { ...catalog, starterEgg: product.code };
+
+  afterEach(() => {
+    authStorage.remove(key);
+  });
+
+  function watch(initial: Garden, products: Catalog = assets) {
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((event, handler) => {
+        if (event === 'change') handler('active');
+        return { remove: jest.fn() };
+      });
+    const overview = jest.spyOn(petsApi, 'overview').mockResolvedValue(initial);
+    const fetchCatalog = jest
+      .spyOn(petsApi, 'catalog')
+      .mockResolvedValue(products);
+    const client = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity } },
+    });
+    const open = jest.fn();
+    const storage = createMMKV();
+    function Lesson({ timed }: { readonly timed: boolean }) {
+      useSyncStudyEvents(client);
+      return (
+        <QueryClientProvider client={client}>
+          <ThemeProvider storage={storage}>
+            <StarterEggReward deferred={timed} onOpen={open} />
+          </ThemeProvider>
+        </QueryClientProvider>
+      );
+    }
+    const view = render(<Lesson timed={false} />);
+    const timed = (value: boolean) => {
+      view.rerender(<Lesson timed={value} />);
+    };
+    const refresh = async (next: Garden) => {
+      overview.mockResolvedValue(next);
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ['pets'] });
+      });
+    };
+    return { client, fetchCatalog, open, overview, refresh, timed };
+  }
+
+  it('reveals the actual starter WebP after study sync, then dismisses once without leaving the lesson', async () => {
+    jest.mocked(useReducedMotion).mockReturnValue(false);
+    const { open, overview, refresh } = watch(before);
+    await waitFor(() => {
+      expect(authStorage.getString(key)).toBe('');
+    });
+    overview.mockResolvedValue(earned);
+    jest.spyOn(analyticsApi, 'pingSession').mockResolvedValue({
+      durationInSeconds: 15,
+      id: 1,
+      module: 'practice_reading',
+      studyDate: '2026-01-01',
+    });
+    recordStudyInterval(23, 'practice_reading', 0, 15_000);
+    await screen.findByText('Bạn đã nhận trứng đầu tiên!');
+    expect(screen.getByText('Bạch Hổ · Thường · 7 giờ ấp')).toBeOnTheScreen();
+    const image = within(
+      screen.getByTestId('starter-egg-art'),
+    ).UNSAFE_getByType(Image);
+    expect(image.props.source).toEqual({ uri: '/tiger-egg.webp' });
+    holdAnimations();
+    const stop = jest.fn();
+    jest
+      .spyOn(Animated, 'loop')
+      .mockReturnValue({ reset: jest.fn(), start: jest.fn(), stop });
+    fireEvent(image, 'load');
+    expect(Animated.timing).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 1, useNativeDriver: true }),
+    );
+    fireEvent.press(screen.getByLabelText('Đóng thông báo nhận trứng'));
+    expect(stop).toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(authStorage.getString(key)).toBeUndefined();
+    await refresh(earned);
+    expect(screen.queryByTestId('starter-egg-dialog')).toBeNull();
+  });
+
+  it('waits for the iOS WebP and selects the new egg even with the same product in stock', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.mocked(useReducedMotion).mockReturnValue(false);
+    const { refresh } = watch({ ...earned, streak: 0 });
+    await waitFor(() => {
+      expect(authStorage.getString(key)).toBe('egg1');
+    });
+    const item = earned.eggs[0];
+    const animation = 'https://example.org/egg2.webp';
+    await refresh({
+      ...earned,
+      eggs: [
+        item,
+        { ...item, design: { ...item.design, animation }, id: 'egg2' },
+      ],
+    });
+    const art = await screen.findByTestId('starter-egg-art');
+    const web = within(art).UNSAFE_getByProps({ domStorageEnabled: false });
+    const page = web.props.source as { html: string };
+    expect(page.html).toContain(animation);
+    expect(art).toHaveStyle({ opacity: 0 });
+    holdAnimations();
+    const start = jest.fn();
+    jest
+      .spyOn(Animated, 'loop')
+      .mockReturnValue({ reset: jest.fn(), start, stop: jest.fn() });
+    fireEvent(web, 'message', { nativeEvent: { data: 'ok' } });
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('defers during timed tests and opens the egg inventory, respecting reduced motion', async () => {
+    const { open, overview, timed } = watch(before);
+    await waitFor(() => {
+      expect(authStorage.getString(key)).toBe('');
+    });
+    timed(true);
+    overview.mockResolvedValue(earned);
+    expect(screen.queryByTestId('starter-egg-dialog')).toBeNull();
+    timed(false);
+    await screen.findByTestId('starter-egg-dialog');
+    const image = within(
+      screen.getByTestId('starter-egg-art'),
+    ).UNSAFE_getByType(Image);
+    expect(image.props.source).toEqual({ uri: '/tiger.png' });
+    fireEvent.press(screen.getByText('Mở kho trứng'));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('starter-egg-dialog')).toBeNull();
+    screen.unmount();
+    await openGarden('stored', [], 'eggs');
+    expect(screen.getByText('Trứng trong kho')).toBeOnTheScreen();
+  });
+
+  it('does not announce a purchased egg when the streak subsequently starts', async () => {
+    const { fetchCatalog, refresh } = watch(before);
+    await waitFor(() => {
+      expect(authStorage.getString(key)).toBe('');
+    });
+    await refresh({ ...earned, streak: 0 });
+    await waitFor(() => {
+      expect(authStorage.getString(key)).toBe('egg1');
+    });
+    await refresh(earned);
+    await waitFor(() => {
+      expect(authStorage.getString(key)).toBeUndefined();
+    });
+    expect(fetchCatalog).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('starter-egg-dialog')).toBeNull();
+  });
+
+  it('never announces old eggs on sign in', async () => {
+    const { client, fetchCatalog } = watch(earned);
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
+    expect(fetchCatalog).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('starter-egg-dialog')).toBeNull();
+  });
+
+  it.each([null, 'silver'])(
+    'ignores a non-starter when starterEgg is %s',
+    async (starterEgg) => {
+      const { refresh } = watch(before, { ...assets, starterEgg });
+      await waitFor(() => {
+        expect(authStorage.getString(key)).toBe('');
+      });
+      await refresh(earned);
+      await waitFor(() => {
+        expect(authStorage.getString(key)).toBeUndefined();
+      });
+      expect(screen.queryByTestId('starter-egg-dialog')).toBeNull();
+    },
+  );
+
+  it('restores an unannounced grant after the last study ping in the background', async () => {
+    authStorage.set(key, '');
+    watch(earned);
+    await screen.findByTestId('starter-egg-dialog');
+    fireEvent.press(
+      screen.getByTestId('starter-egg-backdrop', {
+        includeHiddenElements: true,
+      }),
+    );
+    expect(screen.queryByTestId('starter-egg-dialog')).toBeNull();
+  });
 });
 
 async function showCompanion(

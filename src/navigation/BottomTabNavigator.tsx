@@ -15,6 +15,7 @@ import { useTheme } from '@/theme';
 
 import { BottomTabBar } from '@/components/organisms/BottomTabBar';
 import { SafeScreen } from '@/components/templates';
+import { StarterEggReward } from '@/screens/Companion/StarterEggReward';
 import {
   CompanionVisibility,
   type HiddenTabs,
@@ -45,8 +46,18 @@ export function BottomTabNavigator() {
       const name = props.state.routes[props.state.index]
         .name as keyof RootTabParamList;
       const hide =
-        (name === Paths.Learn || name === Paths.Game) && !!hidden[name];
-      return <BottomTabBar {...props} hideCompanion={hide} />;
+        (name === Paths.Learn || name === Paths.Game) && hidden[name];
+      return (
+        <>
+          <BottomTabBar {...props} hideCompanion={!!hide} />
+          <StarterEggReward
+            deferred={hide === 'timed'}
+            onOpen={() => {
+              props.navigation.navigate(Paths.Companion, { page: 'eggs' });
+            }}
+          />
+        </>
+      );
     },
     [hidden],
   );

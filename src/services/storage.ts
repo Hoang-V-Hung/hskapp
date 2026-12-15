@@ -86,6 +86,7 @@ export const isAuthenticated = (): boolean => {
 };
 
 export const APP_STORAGE_KEYS = {
+  BEFORE_STARTER_EGG: 'app.before_starter_egg',
   HAS_COMPLETED_SURVEY: 'app.has_completed_survey',
   SURVEY_DATA: 'app.survey_data',
   SURVEY_PENDING: 'app.survey_pending',

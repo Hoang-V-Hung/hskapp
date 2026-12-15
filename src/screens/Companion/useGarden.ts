@@ -54,7 +54,7 @@ export type Receipt = {
   result: Result;
 };
 
-export function useGarden(initialPage: 'care' | 'feed' = 'care') {
+export function useGarden(initialPage: 'care' | 'eggs' | 'feed' = 'care') {
   const client = useQueryClient();
   const account = getUser<{ id: number }>()?.id;
   const offline = useIsOffline();
