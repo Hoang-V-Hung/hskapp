@@ -25,6 +25,7 @@ import { useSyncStudyEvents } from '@/services/analytics/useAnalytics';
 import {
   type Catalog,
   type Egg,
+  formatLT,
   type Garden,
   type Pet,
   PetRequestError,
@@ -195,7 +196,7 @@ async function openGarden(
       </ThemeProvider>
     </QueryClientProvider>,
   );
-  await screen.findByText('42 LT');
+  await screen.findByText(formatLT(garden.balance));
   return goBack;
 }
 
@@ -609,6 +610,7 @@ it('uses the chosen meal and the returned EXP and form for a feeding animation',
     balance: 42,
     catalogVersion: 12,
     companion: { ...pet, exp: 69, level: 3, tier: 'common' },
+    left: 4,
   });
   await openGarden('stored', [pet]);
   const target = screen.getByLabelText('Vuốt ve linh thú');
@@ -634,8 +636,13 @@ it('uses the chosen meal and the returned EXP and form for a feeding animation',
   expect(execute).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText('Cho ăn'));
   fireEvent.press(screen.getByLabelText('Cho ăn Bữa trưa'));
+  expect(
+    screen.getByText(/Dùng 1 phần bữa trưa trong 6 phần đang có/),
+  ).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Tăng số lượng')).toBeNull();
   fireEvent.press(screen.getByTestId('app-alert-button-1'));
   expect(await screen.findByText('Bạch Hổ · Cấp 3 · 69 EXP')).toBeOnTheScreen();
+  expect(screen.getByText('Còn 4 phần bữa trưa trong kho.')).toBeOnTheScreen();
   expect(screen.getByTestId('feeding-bowl')).toBeOnTheScreen();
   expect(execute).toHaveBeenCalledWith(
     { code: 'lunch', id: pet.id, type: 'feed' },
@@ -680,6 +687,151 @@ it('does not celebrate a rejected purchase', async () => {
   fireEvent.press(screen.getByTestId('app-alert-button-1'));
   expect(await screen.findByText('Giao dịch bị từ chối')).toBeOnTheScreen();
   expect(screen.queryByTestId('effect-buy')).toBeNull();
+});
+
+describe('shop quantities', () => {
+  const meal = {
+    balance: 69,
+    catalogVersion: catalog.version,
+    code: 'lunch',
+    kind: 'food',
+    paid: 31,
+  } as const;
+  async function chooseMeal(balance = 100, active?: Pet) {
+    await openGarden('stored', [], 'feed', catalog, {
+      ...gardenData('stored', active ? [active] : []),
+      balance,
+    });
+    fireEvent.press(screen.getByLabelText('Mua Bữa trưa 31 LT'));
+  }
+
+  it('clamps slide, step and accessibility actions to the available balance, and resets on cancel', async () => {
+    const execute = jest.spyOn(petsApi, 'execute');
+    await chooseMeal();
+    const slider = screen.getByLabelText('Số lượng mua');
+    expect(slider).toHaveAccessibilityValue({ max: 3, min: 1, now: 1 });
+    expect(screen.getByLabelText('Giảm số lượng')).toBeDisabled();
+    fireEvent(slider, 'layout', { nativeEvent: { layout: { width: 222 } } });
+    fireEvent(slider, 'responderGrant', { nativeEvent: { locationX: 111 } });
+    expect(screen.getByText('2 phần')).toBeOnTheScreen();
+    expect(screen.getByText('62 LT')).toBeOnTheScreen();
+    fireEvent(slider, 'responderMove', { nativeEvent: { locationX: 333 } });
+    expect(screen.getByLabelText('Tăng số lượng')).toBeDisabled();
+    expect(screen.getByText('93 LT')).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText('Giảm số lượng'));
+    expect(screen.getByText('2 phần')).toBeOnTheScreen();
+    fireEvent(slider, 'accessibilityAction', {
+      nativeEvent: { actionName: 'decrement' },
+    });
+    expect(screen.getByText('1 phần')).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Tối đa 3'));
+    fireEvent.press(screen.getByText('Hủy'));
+    fireEvent.press(screen.getByText('Mua · 31 LT'));
+    expect(screen.getByText('1 phần')).toBeOnTheScreen();
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('buys the exact egg one at a time with distinct IDs and shows one receipt', async () => {
+    const stock = gardenData('stored', []);
+    const execute = jest.spyOn(petsApi, 'execute').mockResolvedValue({
+      balance: 4,
+      catalogVersion: catalog.version,
+      code: product.code,
+      egg: stock.eggs[0],
+      kind: 'egg',
+      paid: 83,
+    });
+    await openGarden('stored', [], undefined, catalog, {
+      ...stock,
+      balance: 170,
+    });
+    fireEvent.press(screen.getByText('Cửa hàng'));
+    fireEvent.press(screen.getByText('Mua trứng · 83 LT'));
+    fireEvent.press(screen.getByLabelText('Tăng số lượng'));
+    expect(screen.getByText('2 trứng')).toBeOnTheScreen();
+    expect(screen.getByText('166 LT')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('app-alert-button-1'));
+    await screen.findByText('2 trứng đã vào kho');
+    expect(screen.getByText('Đã trả 166 LT')).toBeOnTheScreen();
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(execute.mock.calls[0][0]).toEqual({
+      code: product.code,
+      kind: 'egg',
+      type: 'buy',
+    });
+    expect(execute.mock.calls[1][0]).toEqual(execute.mock.calls[0][0]);
+    expect(execute.mock.calls[1][1]).not.toBe(execute.mock.calls[0][1]);
+    expect(petsApi.overview).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries only the uncertain item and totals the amounts actually charged by the server', async () => {
+    const execute = jest
+      .spyOn(petsApi, 'execute')
+      .mockResolvedValueOnce({ ...meal, balance: 74, discount: 5, paid: 26 })
+      .mockRejectedValueOnce(new PetRequestError('Chưa rõ kết quả.', true))
+      .mockResolvedValueOnce({ ...meal, balance: 43 })
+      .mockResolvedValueOnce({ ...meal, balance: 12 });
+    await chooseMeal(100, {
+      ...pet,
+      design: { ...pet.design, species: { ...species, skill: 'discount' } },
+      tier: 'common',
+    });
+    expect(screen.getByText('Tạm tính')).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Tối đa 3'));
+    fireEvent.press(screen.getByText('Mua ngay'));
+    await screen.findByText(/Đã mua 1\/3 · Đã trả 26 LT/);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(screen.queryByLabelText('Số lượng mua')).toBeNull();
+    fireEvent.press(screen.getByText('Thử lại'));
+    await screen.findByText('Bữa trưa × 3');
+    expect(screen.getByText('Đã trả 88 LT · Tiết kiệm 5 LT')).toBeOnTheScreen();
+    expect(screen.getByText('12 LT')).toBeOnTheScreen();
+    expect(execute).toHaveBeenCalledTimes(4);
+    expect(execute.mock.calls[2]).toEqual(execute.mock.calls[1]);
+    expect(new Set(execute.mock.calls.map(([, id]) => id)).size).toBe(3);
+  });
+
+  it('stops on rejection, reports the partial charge and synchronizes once', async () => {
+    const execute = jest
+      .spyOn(petsApi, 'execute')
+      .mockResolvedValueOnce(meal)
+      .mockRejectedValueOnce(new PetRequestError('Không đủ số dư.', false));
+    await chooseMeal();
+    fireEvent.press(screen.getByText('Tối đa 3'));
+    fireEvent.press(screen.getByText('Mua ngay'));
+    await screen.findByText('Đã mua 1/3 · Đã trả 31 LT. Không đủ số dư.');
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(petsApi.overview).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('effect-buy')).toBeNull();
+  });
+
+  it('stops the next charge when the server changes the catalog during an order', async () => {
+    const execute = jest.spyOn(petsApi, 'execute').mockResolvedValue({
+      ...meal,
+      catalogVersion: catalog.version + 1,
+    });
+    await chooseMeal();
+    fireEvent.press(screen.getByText('Tối đa 3'));
+    fireEvent.press(screen.getByText('Mua ngay'));
+    await screen.findByText(/Đã mua 1\/3 · Đã trả 31 LT. Cửa hàng đã cập nhật/);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('bounds free items and keeps feeding unavailable after the daily meal', async () => {
+    const products = {
+      ...catalog,
+      foods: catalog.foods.map((food) => ({ ...food, price: 0 })),
+    };
+    await openGarden('stored', [], 'feed', products, {
+      ...gardenData('stored', [pet]),
+      hasFedToday: true,
+    });
+    expect(screen.getByLabelText('Cho ăn Bữa trưa')).toBeDisabled();
+    fireEvent.press(screen.getByText('Mua · 0 LT'));
+    fireEvent.press(screen.getByText('Tối đa 10'));
+    expect(screen.getByText('10 phần')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Tăng số lượng')).toBeDisabled();
+  });
 });
 
 describe('first study egg', () => {

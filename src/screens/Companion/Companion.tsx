@@ -14,7 +14,6 @@ import { useScreenBackHandler } from '@/navigation/useScreenBackHandler';
 import { useTheme } from '@/theme';
 
 import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
-import ConfirmationDialog from '@/components/molecules/ConfirmationDialog';
 import { ScreenHeader } from '@/components/molecules/ScreenHeader';
 import { SafeScreen } from '@/components/templates';
 
@@ -30,6 +29,7 @@ import {
 
 import { Care, Incubation } from './Care';
 import { Action, Label, Panel, Tabs, ui, Wallet } from './Controls';
+import { GardenConfirmation } from './GardenConfirmation';
 import { PetTouchContext } from './PetReaction';
 import { FoodArt, Foods, Shop, Wardrobe } from './Shop';
 import {
@@ -73,6 +73,7 @@ export default function Companion({
     offline,
     offset,
     page,
+    progress,
     prompt,
     receipt,
     reload,
@@ -259,28 +260,33 @@ export default function Companion({
             top: 0,
           }}
         >
-          <ActivityIndicator
-            accessibilityLabel="Đang đồng bộ"
-            color={colors.primaryAction}
-            size="large"
-          />
+          <View
+            style={{
+              alignItems: 'center',
+              alignSelf: 'center',
+              backgroundColor: colors.dialogBackground,
+              borderRadius: 16,
+              gap: 10,
+              padding: 16,
+            }}
+          >
+            <ActivityIndicator
+              accessibilityLabel={progress || 'Đang đồng bộ'}
+              color={colors.primaryAction}
+              size="large"
+            />
+            {!!progress && <Label bold>{progress}</Label>}
+          </View>
         </View>
       ) : undefined}
       {prompt ? (
-        <ConfirmationDialog
-          buttons={[
-            { onPress: onBack, secondary: true, text: 'Hủy' },
-            {
-              onPress: () => {
-                void confirm();
-              },
-              text: prompt.button,
-            },
-          ]}
-          message={prompt.message}
+        <GardenConfirmation
+          key={prompt.requestId}
           onClose={onBack}
-          title={prompt.title}
-          visible
+          onConfirm={(quantity) => {
+            void confirm(quantity);
+          }}
+          prompt={prompt}
         />
       ) : undefined}
     </SafeScreen>
@@ -398,6 +404,12 @@ function ReceiptView({
         <Label center size={16}>
           {detail}
         </Label>
+        {meal && receipt.result.left !== undefined ? (
+          <Label center>
+            Còn {receipt.result.left} phần {meal.name.toLocaleLowerCase('vi')}{' '}
+            trong kho.
+          </Label>
+        ) : undefined}
         {receipt.result.guaranteed ? (
           <Label center>Đã nhận phần thưởng bảo đảm.</Label>
         ) : undefined}
@@ -464,7 +476,9 @@ function rewardView(receipt: Receipt, catalog: Catalog) {
         ? 'Đã bắt đầu ấp'
         : command.type === 'spin'
           ? 'Nhận trứng ' + tierName[egg.design.tier]
-          : 'Trứng đã vào kho';
+          : quantity && quantity > 1
+            ? `${quantity} trứng đã vào kho`
+            : 'Trứng đã vào kho';
     detail = `${egg.design.species.name} · ${tierName[egg.design.tier]} · ${egg.design.hours} giờ ấp`;
     next = 'eggs';
     button = 'Mở kho trứng';

@@ -100,6 +100,7 @@ export type Result = {
   group?: PrizeGroup;
   guaranteed?: boolean;
   kind?: 'egg' | 'food' | 'skin';
+  left?: number;
   paid?: number;
   pity?: number;
   quantity?: number;

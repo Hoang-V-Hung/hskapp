@@ -7,6 +7,7 @@ import {
   type Catalog,
   type Command,
   type Egg,
+  formatLT,
   type Garden,
   type Pet,
   petKey,
@@ -15,6 +16,7 @@ import {
   type Result,
   transactionId,
 } from '@/services/companions';
+import { isOffline } from '@/services/offline/store';
 import { useIsOffline } from '@/services/offline/useOffline';
 import {
   getAuthSessionVersion,
@@ -29,6 +31,7 @@ export type Controls = {
     title: string,
     message: string,
     button: string,
+    quote?: { discount?: boolean; price: number },
   ) => void;
   catalog: Catalog;
   garden: Garden;
@@ -41,9 +44,18 @@ export type Controls = {
 export type Page =
   'care' | 'eggs' | 'feed' | 'food' | 'gacha' | 'shop' | 'skins' | 'wallet';
 export type Prompt = {
+  batch?: Batch;
   button: string;
   command: Command;
   message: string;
+  offer?: {
+    balance: number;
+    discount?: boolean;
+    limit: number;
+    price: number;
+    unit: string;
+    version: number;
+  };
   requestId: string;
   title: string;
 };
@@ -53,6 +65,16 @@ export type Receipt = {
   previousEgg?: Egg;
   result: Result;
 };
+
+type Batch = {
+  completed: Result[];
+  quantity: number;
+  version: number;
+};
+
+// Each purchase is a separate throttled POST. Bound the work per confirmation,
+// including free items, and let the server apply any discounts per purchase.
+const batchLimit = 10;
 
 export function useGarden(initialPage: 'care' | 'eggs' | 'feed' = 'care') {
   const client = useQueryClient();
@@ -67,8 +89,16 @@ export function useGarden(initialPage: 'care' | 'eggs' | 'feed' = 'care') {
   const [prompt, setPrompt] = useState<Prompt>();
   const [receipt, setReceipt] = useState<Receipt>();
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const lock = useRef(false);
+  const canContinue = useRef(focus);
+  useEffect(() => {
+    canContinue.current = focus;
+    return () => {
+      canContinue.current = false;
+    };
+  }, [focus]);
   const catalog = catalogQuery.data;
   const active = garden?.companions.find((item) => item.active);
   const pet =
@@ -101,10 +131,36 @@ export function useGarden(initialPage: 'care' | 'eggs' | 'feed' = 'care') {
     // Page changes are local to the garden, not navigation history.
     return false;
   };
-  const ask: Controls['ask'] = (command, title, message, button) => {
-    if (lock.current || offline) return;
+  const ask: Controls['ask'] = (command, title, message, button, quote) => {
+    if (lock.current || offline || !garden) return;
     setError('');
-    setPrompt({ button, command, message, requestId: transactionId(), title });
+    const offer =
+      quote && command.type === 'buy' && command.kind !== 'skin'
+        ? {
+            ...quote,
+            balance: garden.balance,
+            limit:
+              quote.price === 0
+                ? batchLimit
+                : Math.max(
+                    1,
+                    Math.min(
+                      batchLimit,
+                      Math.floor(garden.balance / quote.price),
+                    ),
+                  ),
+            unit: command.kind === 'egg' ? 'trứng' : 'phần',
+            version: garden.catalogVersion,
+          }
+        : undefined;
+    setPrompt({
+      button,
+      command,
+      message,
+      offer,
+      requestId: transactionId(),
+      title,
+    });
   };
   const hatch: Controls['hatch'] = (eggId) => {
     if (
@@ -118,19 +174,71 @@ export function useGarden(initialPage: 'care' | 'eggs' | 'feed' = 'care') {
       return;
     void execute({ id: eggId, type: 'hatch' }, transactionId());
   };
-  async function confirm() {
-    if (prompt) await execute(prompt.command, prompt.requestId);
+  async function confirm(quantity = 1) {
+    if (!prompt || !garden) return;
+    if (offline || overview.isError || catalogQuery.isError) {
+      setPrompt(undefined);
+      return;
+    }
+    if (
+      prompt.offer &&
+      (prompt.offer.version !== garden.catalogVersion ||
+        prompt.offer.balance !== garden.balance)
+    ) {
+      setPrompt(undefined);
+      setError(
+        'Giá hoặc số dư đã thay đổi. Vui lòng kiểm tra lại trước khi mua.',
+      );
+      return;
+    }
+    const batch =
+      prompt.offer && Number.isSafeInteger(quantity) && quantity > 1
+        ? {
+            completed: [],
+            quantity: Math.min(quantity, prompt.offer.limit),
+            version: garden.catalogVersion,
+          }
+        : prompt.batch;
+    await execute(prompt.command, prompt.requestId, batch);
   }
-  async function execute(command: Command, requestId: string) {
+  async function execute(command: Command, requestId: string, batch?: Batch) {
     if (!account || lock.current || offline) return;
     lock.current = true;
     setBusy(true);
     const session = getAuthSessionVersion();
     setPrompt(undefined);
     setError('');
+    const completed = batch ? [...batch.completed] : [];
+    let currentId = requestId;
     try {
-      const result = await petsApi.execute(command, requestId);
-      if (session !== getAuthSessionVersion()) return;
+      let result: Result;
+      // Keep the same ID on an uncertain retry. Only a confirmed purchase
+      // advances the order and gets a fresh ID for the next item.
+      for (;;) {
+        if (batch)
+          setProgress(`Đang mua ${completed.length + 1}/${batch.quantity}`);
+        result = await petsApi.execute(command, currentId);
+        if (session !== getAuthSessionVersion()) return;
+        if (!batch) break;
+        completed.push(result);
+        if (completed.length >= batch.quantity) {
+          result = {
+            ...result,
+            discount: completed.reduce(
+              (sum, item) => sum + (item.discount ?? 0),
+              0,
+            ),
+            paid: totalPaid(completed),
+            quantity: completed.length,
+          };
+          break;
+        }
+        if (!canContinue.current || isOffline())
+          throw new Error('Đã dừng mua các món còn lại.');
+        if (result.catalogVersion !== batch.version)
+          throw new Error('Cửa hàng đã cập nhật. Vui lòng kiểm tra lại giá.');
+        currentId = transactionId();
+      }
       const changed = result.companion;
       if (changed) setSelected(changed.id);
       if (command.type === 'remove') setSelected(undefined);
@@ -160,19 +268,32 @@ export function useGarden(initialPage: 'care' | 'eggs' | 'feed' = 'care') {
         error_ instanceof Error
           ? error_.message
           : 'Không thể cập nhật linh thú.';
+      const paid = totalPaid(completed);
+      const summary =
+        batch && completed.length > 0
+          ? `Đã mua ${completed.length}/${batch.quantity}${paid === undefined ? '' : ' · Đã trả ' + formatLT(paid)}. `
+          : '';
+      await client.invalidateQueries({ queryKey: petKey(account) });
+      if (session !== getAuthSessionVersion()) return;
       if (error_ instanceof PetRequestError && error_.uncertain) {
         setPrompt({
+          batch: batch ? { ...batch, completed } : undefined,
           button: 'Thử lại',
           command,
-          message: reason,
-          requestId,
+          message:
+            summary +
+            reason +
+            (batch
+              ? ` Thử lại để kiểm tra món thứ ${completed.length + 1} và tiếp tục đơn hàng.`
+              : ''),
+          requestId: currentId,
           title: 'Kiểm tra giao dịch',
         });
-      } else setError(reason);
-      await client.invalidateQueries({ queryKey: petKey(account) });
+      } else setError(summary + reason);
     } finally {
       lock.current = false;
       setBusy(false);
+      setProgress('');
     }
   }
   const controls: Controls | undefined =
@@ -203,11 +324,17 @@ export function useGarden(initialPage: 'care' | 'eggs' | 'feed' = 'care') {
     offline,
     offset,
     page,
+    progress,
     prompt,
     receipt,
     reload,
     stale: overview.isError || catalogQuery.isError,
   };
+}
+
+function totalPaid(results: Result[]) {
+  if (results.some((item) => item.paid === undefined)) return;
+  return results.reduce((sum, item) => sum + (item.paid ?? 0), 0);
 }
 
 // The garden and floating companion must use the same versioned artwork,

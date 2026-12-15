@@ -105,7 +105,7 @@ export function Foods(controls: Controls) {
           >
             {garden.hasFedToday
               ? 'Hôm nay bạn đã cho linh thú ăn.'
-              : 'Mỗi ngày cho linh thú ăn một lần.'}
+              : 'Mỗi ngày cho linh thú ăn 1 phần.'}
           </Label>
         </View>
       </View>
@@ -134,7 +134,7 @@ export function Foods(controls: Controls) {
                   ask(
                     { code: food.code, id: active.id, type: 'feed' },
                     'Cho ' + active.design.species.name + ' ăn?',
-                    `Dùng ${food.name.toLocaleLowerCase('vi')} cho lượt ăn hôm nay?`,
+                    `Dùng 1 phần ${food.name.toLocaleLowerCase('vi')} trong ${count} phần đang có. Mỗi ngày chỉ cho ăn 1 lần.`,
                     'Cho ăn',
                   );
                 }}
@@ -237,7 +237,8 @@ function Offer({
 }) {
   const { active, ask, catalog, garden, now } = controls;
   const { code, name, price } = item;
-  const kind = 'exp' in item ? 'food' : 'skin';
+  const food = 'exp' in item ? item : undefined;
+  const kind = food ? 'food' : 'skin';
   // The API quotes the list price. Only the purchase response contains the actual discount.
   const discount =
     active?.design.species.skill === 'discount' &&
@@ -254,12 +255,15 @@ function Offer({
           ask(
             { code, kind, type: 'buy' },
             'Mua ' + name + '?',
-            discount
-              ? 'Giá niêm yết ' +
+            food
+              ? `+${food.exp} EXP mỗi phần · Có ${garden.food[code] ?? 0} phần`
+              : discount
+                ? 'Giá niêm yết ' +
                   formatLT(price) +
                   '. Ưu đãi đủ điều kiện sẽ được áp dụng khi mua.'
-              : 'Thanh toán ' + formatLT(price) + '.',
+                : 'Thanh toán ' + formatLT(price) + '.',
             'Mua ngay',
+            kind === 'food' ? { discount, price } : undefined,
           );
         }}
         small
@@ -447,8 +451,9 @@ function EggShop({
                   ask(
                     { code: selected.code, kind: 'egg', type: 'buy' },
                     'Mua trứng ' + species.name + '?',
-                    `${tierName[tier]} · ${selected.hours} giờ ấp. Trứng sẽ vào kho sau khi thanh toán ${formatLT(price)}.`,
+                    `${tierName[tier]} · ${selected.hours} giờ ấp mỗi trứng`,
                     'Mua trứng',
+                    { price },
                   );
                 }}
                 title={'Mua trứng · ' + formatLT(price)}
