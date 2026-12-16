@@ -4,8 +4,19 @@ import type {
 } from './types';
 
 import { instance } from '../instance';
+import { spiritStoneLeaderboardSchema } from './types';
 
 export const leaderboardApi = {
+  getSpiritStoneLeaderboard: async (signal?: AbortSignal) => {
+    const response = await instance
+      .get('leaderboard/streak', {
+        searchParams: { limit: 100, metric: 'spiritStones', timeframe: 'all' },
+        signal,
+      })
+      .json<unknown>();
+    return spiritStoneLeaderboardSchema.parse(response);
+  },
+
   getStreakLeaderboard: async (
     filters?: StreakLeaderboardFilters,
   ): Promise<StreakLeaderboardResponse> => {

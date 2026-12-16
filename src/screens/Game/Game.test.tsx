@@ -12,12 +12,14 @@ import { createMMKV } from 'react-native-mmkv';
 
 import { ThemeProvider } from '@/theme';
 
-import { leaderboardApi } from '@/services/leaderboard';
-
 import { GameContent } from './Game';
 
 const mockWalletBalance = 91;
-const mockTopBalance = 100;
+const mockTopEarned = 100;
+const mockRanking = jest.fn();
+const mockGet = jest.fn<{ json: typeof mockRanking }, unknown[]>();
+const outsideRank = 123;
+const outsideEarnings = 25;
 const turnTimeMs = 10_000;
 const mockAnswer = jest.fn();
 const mockReady = jest.fn();
@@ -28,6 +30,10 @@ let mockHskLevel = 1;
 const sampleNames = ['Ân', 'Mai', 'Vân', 'Phương'];
 let mockNames = sampleNames;
 let mockViewerInList = false;
+
+jest.mock('@/services/instance', () => ({
+  instance: { get: (...arguments_: unknown[]) => mockGet(...arguments_) },
+}));
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual<typeof import('@react-navigation/native')>(
@@ -146,18 +152,22 @@ beforeEach(() => {
   mockHskLevel = 1;
   mockNames = sampleNames;
   mockViewerInList = false;
-  jest.spyOn(leaderboardApi, 'getStreakLeaderboard').mockImplementation(() =>
+  mockGet.mockReturnValue({ json: mockRanking });
+  mockRanking.mockImplementation(() =>
     Promise.resolve({
       leaderboard: mockNames.map((fullName, index) => ({
-        currentStreak: 1,
         fullName,
         id: mockViewerInList && index === mockNames.length - 1 ? 1 : index + 2,
         level: 2,
-        spiritStoneBalance: mockViewerInList
-          ? mockTopBalance
-          : mockTopBalance - index,
+        rank: index + 1,
+        totalSpiritStones: mockTopEarned - index,
       })),
-      summary: { totalStudents: mockNames.length },
+      metric: 'spiritStones',
+      myRank: mockViewerInList ? mockNames.length : outsideRank,
+      myTotalSpiritStones: mockViewerInList
+        ? mockTopEarned - mockNames.length + 1
+        : outsideEarnings,
+      summary: { totalStudents: 500 },
     }),
   );
   mockState = { phase: 'connecting' };
@@ -172,6 +182,15 @@ test('shows the wallet balance, pages through real history and keeps the selecte
   expect(screen.getByText('Hòa')).toBeTruthy();
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
   expect(await screen.findByText('Ân')).toBeTruthy();
+  expect(mockGet).toHaveBeenCalledWith(
+    'leaderboard/streak',
+    expect.objectContaining({
+      searchParams: { limit: 100, metric: 'spiritStones', timeframe: 'all' },
+    }),
+  );
+  expect(screen.getByText('Hạng 123 · Level 2')).toBeTruthy();
+  expect(screen.getByText('25 LT')).toBeTruthy();
+  expect(screen.queryByText('91 LT')).toBeNull();
   expect(screen.getByText('100 LT')).toBeTruthy();
   expect(screen.getByText('97 LT')).toBeTruthy();
   expect(screen.queryByText(/EXP/)).toBeNull();
@@ -264,7 +283,7 @@ test('expands the leaderboard in batches and keeps personal rank and Linh Thạc
   showGame();
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
   expect(await screen.findByText('Hạng 19 · Level 2')).toBeTruthy();
-  expect(screen.getByText('91 LT')).toBeTruthy();
+  expect(screen.getByText('82 LT')).toBeTruthy();
   expect(screen.getByText('Học viên 7')).toBeTruthy();
   expect(screen.queryByText('Học viên 8')).toBeNull();
   fireEvent.press(screen.getByText('Xem thêm 10 người'));
@@ -279,13 +298,14 @@ test('expands the leaderboard in batches and keeps personal rank and Linh Thạc
   expect(screen.getByText('Xem thêm 10 người')).toBeTruthy();
 });
 
-test('keeps a zero wallet balance after spending', async () => {
+test('keeps lifetime stones on the leaderboard after the wallet is emptied', async () => {
   mockMyBalance = 0;
   mockViewerInList = true;
   showGame();
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
   expect(await screen.findByText('Hạng 4 · Level 2')).toBeTruthy();
-  expect(screen.getAllByText('0 LT')).toHaveLength(2);
+  expect(screen.getAllByText('97 LT')).toHaveLength(2);
+  expect(screen.queryByText('0 LT')).toBeNull();
   expect(screen.queryByText('91 LT')).toBeNull();
   expect(screen.queryByText(/EXP/)).toBeNull();
 });
@@ -300,7 +320,7 @@ test('does not label EXP or streak positions as LT if the API only returns the o
     rank: 1,
     totalExp: 3095,
   };
-  jest.mocked(leaderboardApi.getStreakLeaderboard).mockResolvedValueOnce({
+  mockRanking.mockResolvedValueOnce({
     leaderboard: [
       legacyRow,
       { currentStreak: 1, fullName: 'Mai', id: 1, level: 2 },
@@ -309,53 +329,54 @@ test('does not label EXP or streak positions as LT if the API only returns the o
   });
   showGame();
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
-  expect(
-    await screen.findByText('Chưa đủ dữ liệu để xếp hạng Linh Thạch.'),
-  ).toBeTruthy();
-  expect(screen.getByText('91 LT')).toBeTruthy();
+  expect(await screen.findByText('Không thể tải bảng xếp hạng.')).toBeTruthy();
+  expect(screen.getByText('— LT')).toBeTruthy();
   expect(screen.queryByText(/Hạng \d|EXP|3.095 LT|95 LT/)).toBeNull();
+  fireEvent.press(screen.getByText('Thử lại'));
+  expect(await screen.findByText('Hạng 123 · Level 2')).toBeTruthy();
 });
 
 test('never treats the top streak subset as the full LT ranking', async () => {
-  jest.mocked(leaderboardApi.getStreakLeaderboard).mockResolvedValueOnce({
+  mockRanking.mockResolvedValueOnce({
     leaderboard: [{ currentStreak: 3, fullName: 'Mai', id: 1, level: 2 }],
     summary: { totalStudents: 1000 },
   });
   showGame();
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
-  expect(
-    await screen.findByText('Chưa đủ dữ liệu để xếp hạng Linh Thạch.'),
-  ).toBeTruthy();
+  expect(await screen.findByText('Không thể tải bảng xếp hạng.')).toBeTruthy();
   expect(screen.queryByText(/Hạng \d/)).toBeNull();
 });
 
-test('matches the wallet by ID and ranks by LT rather than the order of the streak list', async () => {
-  jest.mocked(leaderboardApi.getStreakLeaderboard).mockResolvedValueOnce({
+test('keeps the server rank on ties and renders zero lifetime earnings', async () => {
+  mockRanking.mockResolvedValueOnce({
     leaderboard: [
-      { currentStreak: 8, fullName: 'Mai', id: 1, level: 2 },
       {
-        currentStreak: 6,
         fullName: 'Minh',
         id: 2,
         level: 1,
-        spiritStoneBalance: 135,
+        rank: 1,
+        totalSpiritStones: 135,
       },
+      { fullName: 'Mai', id: 1, level: 2, rank: 2, totalSpiritStones: 0 },
       {
-        currentStreak: 1,
         fullName: 'An',
         id: 3,
         level: 1,
-        spiritStoneBalance: 0,
+        rank: 3,
+        totalSpiritStones: 0,
       },
     ],
+    metric: 'spiritStones',
+    myRank: 2,
+    myTotalSpiritStones: 0,
     summary: { totalStudents: 3 },
   });
   showGame();
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
   expect(await screen.findByText('Hạng 2 · Level 2')).toBeTruthy();
   expect(screen.getByText('135 LT')).toBeTruthy();
-  expect(screen.getByText('0 LT')).toBeTruthy();
-  expect(screen.getAllByText('91 LT')).toHaveLength(2);
+  expect(screen.getAllByText('0 LT')).toHaveLength(3);
+  expect(screen.queryByText('91 LT')).toBeNull();
 });
 
 test('only submits once per turn, reveals the server answer and asks before forfeiting', () => {

@@ -104,7 +104,6 @@ export function HomeContent({
           userId={profile?.id}
         />
         <HomeLeaderboardCard
-          balance={garden?.balance}
           onSeeAll={() => {
             onSwitchTab('game', {
               targetView: 'leaderboard',

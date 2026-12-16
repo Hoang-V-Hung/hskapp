@@ -13,7 +13,6 @@ import { formatLT } from '@/services/companions';
 import { useSpiritStoneLeaderboard } from '@/services/leaderboard';
 
 type HomeLeaderboardCardProps = {
-  readonly balance?: number;
   readonly onSeeAll: () => void;
   readonly profile: undefined | User;
 };
@@ -21,27 +20,26 @@ type HomeLeaderboardCardProps = {
 const visibleRanks = 3;
 
 export function HomeLeaderboardCard({
-  balance = undefined,
   onSeeAll,
   profile,
 }: HomeLeaderboardCardProps) {
   const { backgrounds, colors, fonts, layout } = useTheme();
   const focused = useIsFocused();
   const { data, isError, isLoading, message, refetch } =
-    useSpiritStoneLeaderboard(profile?.id, focused, balance);
+    useSpiritStoneLeaderboard(profile?.id, focused);
   const [anonymous] = useProfilePreference(profile?.id, 'anonymousActivity');
   const anonymousUserId = anonymous ? profile?.id : undefined;
   const top = data?.leaderboard.slice(0, visibleRanks) ?? [];
   const rank = data?.myRank;
-  const ownBalance = balance ?? data?.myBalance;
-  const showOwnBalance = profile && !top.some((row) => row.id === profile.id);
+  const earned = data?.myTotalSpiritStones;
+  const outsideTop = profile && !top.some((row) => row.id === profile.id);
   return (
     <SectionCard
       actionLabel="Xem tất cả bảng xếp hạng"
       dense
       icon="trophy"
       onPress={onSeeAll}
-      title="Bảng xếp hạng"
+      title="Xếp hạng Linh Thạch"
     >
       {isLoading ? (
         <ActivityIndicator
@@ -67,12 +65,13 @@ export function HomeLeaderboardCard({
         <LeaderboardRow
           anonymous={entry.id === anonymousUserId}
           first={index === 0}
+          isViewer={entry.id === profile?.id}
           item={entry}
           key={entry.id}
           podiumIndex={index}
         />
       ))}
-      {showOwnBalance && ownBalance !== undefined ? (
+      {outsideTop && earned != undefined ? (
         <View
           style={[
             layout.row,
@@ -84,11 +83,11 @@ export function HomeLeaderboardCard({
         >
           <Text style={[fonts.primaryAction, fonts.weight_700]}>
             {rank == undefined
-              ? 'Linh Thạch của bạn'
+              ? 'Chưa xếp hạng'
               : 'Hạng của bạn · ' + String(rank)}
           </Text>
           <Text style={[fonts.primaryAction, fonts.weight_700]}>
-            {formatLT(ownBalance)}
+            {formatLT(earned)}
           </Text>
         </View>
       ) : undefined}

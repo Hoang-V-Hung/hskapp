@@ -75,14 +75,10 @@ export function GameContent({
 
   const profileQuery = useProfile();
   const profile = profileQuery.data;
-  const { data: garden } = usePetOverview(
-    1,
-    isFocused && (viewState === 'main' || viewState === 'leaderboard'),
-  );
+  const { data: garden } = usePetOverview(1, isFocused && viewState === 'main');
   const leaderboard = useSpiritStoneLeaderboard(
     profile?.id,
     isFocused && viewState === 'leaderboard',
-    garden?.balance,
   );
   const [historyPage, setHistoryPage] = useState(1);
   const history = usePkHistory(
@@ -217,8 +213,8 @@ export function GameContent({
         onBack={handleReturnToLobby}
         player={{
           ...player,
-          balance: garden?.balance ?? leaderboard.data?.myBalance,
           rank: leaderboard.data?.myRank,
+          spiritStones: leaderboard.data?.myTotalSpiritStones,
         }}
         query={leaderboard}
       />
@@ -232,7 +228,7 @@ export function GameContent({
         <GameArt name="controller" />
       </IllustratedTabHeader>
       <View style={{ gap: 10, paddingHorizontal: 11 }}>
-        <PlayerCard player={{ ...player, balance: garden?.balance }} />
+        <PlayerCard player={{ ...player, spiritStones: garden?.balance }} />
         <GameMatchCard
           onRules={() => {
             setViewState('rules');

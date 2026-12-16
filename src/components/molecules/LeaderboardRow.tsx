@@ -11,6 +11,7 @@ import { formatLT } from '@/services/companions';
 type Props = {
   readonly anonymous?: boolean;
   readonly first: boolean;
+  readonly isViewer: boolean;
   readonly item: SpiritStoneLeaderboardItem;
   readonly podiumIndex?: number;
 };
@@ -20,6 +21,7 @@ const portrait = { compact: 34, regular: 36 };
 export function LeaderboardRow({
   anonymous = false,
   first,
+  isViewer,
   item,
   podiumIndex = undefined,
 }: Props) {
@@ -101,8 +103,13 @@ export function LeaderboardRow({
             {anonymous ? 'Ẩn danh' : name}
           </Text>
           <Text
-            style={[fonts.inkMuted, compact ? fonts.size_12 : { fontSize: 13 }]}
+            numberOfLines={1}
+            style={[
+              isViewer ? fonts.primaryAction : fonts.inkMuted,
+              compact ? fonts.size_12 : { fontSize: 13 },
+            ]}
           >
+            {isViewer ? 'Bạn · ' : ''}
             {compact
               ? `HSK ${item.currentHskLevel ?? '—'}`
               : `Level ${item.level || 1}`}
@@ -112,12 +119,12 @@ export function LeaderboardRow({
           adjustsFontSizeToFit
           numberOfLines={1}
           style={[
-            fonts.inkMuted,
+            isViewer ? fonts.primaryAction : fonts.inkMuted,
             compact ? fonts.weight_700 : fonts.weight_800,
             { fontSize: 15, maxWidth: '35%' },
           ]}
         >
-          {formatLT(item.balance)}
+          {formatLT(item.totalSpiritStones)}
         </Text>
       </View>
     </View>

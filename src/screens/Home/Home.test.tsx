@@ -18,7 +18,7 @@ let mockCurrentStreak: number | undefined;
 let mockRecentSeconds: number[] | undefined;
 let mockStreakLoading = false;
 let mockOutsidePodium = false;
-const mockTopBalance = 1234;
+const mockTopEarned = 1234;
 const mockOtherRank = 123;
 const mockOtherId = 3;
 const studySeconds = 360;
@@ -75,22 +75,22 @@ jest.mock('@/services/offline/drafts', () => ({
     key === 'reading:22' ? { currentIndex: 1 } : {},
 }));
 jest.mock('@/screens/Companion/useGarden', () => ({
-  usePetOverview: () => ({ data: { streak: mockRewardStreak } }),
+  usePetOverview: () => ({ data: { balance: 15, streak: mockRewardStreak } }),
 }));
 jest.mock('@/services/leaderboard', () => ({
   useSpiritStoneLeaderboard: () => ({
     data: {
       leaderboard: [
         {
-          balance: mockTopBalance,
           currentHskLevel: 2,
           fullName: 'Mai',
           id: mockOutsidePodium ? mockOtherId : 2,
           rank: 1,
+          totalSpiritStones: mockTopEarned,
         },
       ],
-      myBalance: mockOutsidePodium ? 0 : mockTopBalance,
       myRank: mockOutsidePodium ? mockOtherRank : 1,
+      myTotalSpiritStones: mockOutsidePodium ? 0 : mockTopEarned,
     },
   }),
   useStreakLeaderboard: () => ({
@@ -158,6 +158,8 @@ test('shows account data and opens the corresponding profile, statistics and ran
   expect(screen.getByText('37 từ')).toBeTruthy();
   expect(screen.getByLabelText('Đã học, 37 từ')).toBeTruthy();
   expect(screen.getByLabelText('Cần ôn, 2 từ')).toBeTruthy();
+  expect(screen.getByText('Xếp hạng Linh Thạch')).toBeTruthy();
+  expect(screen.getByText('Bạn · HSK 2')).toBeTruthy();
   expect(screen.getByText('1.234 LT')).toBeTruthy();
   expect(screen.queryByText(/EXP/)).toBeNull();
   expect(screen.queryByText(/Hạng của bạn/)).toBeNull();

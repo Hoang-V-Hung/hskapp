@@ -14,11 +14,11 @@ import { formatLT } from '@/services/companions';
 import { GameHeaderArt, type HeaderIllustration } from './GameHeaderArt';
 
 export type PlayerSummary = {
-  readonly balance?: number;
   readonly level: number;
   readonly name: string;
   readonly photoUrl?: null | string;
   readonly rank?: null | number;
+  readonly spiritStones?: null | number;
 };
 
 export function BackAction({ onPress }: { readonly onPress: () => void }) {
@@ -268,9 +268,11 @@ export function PlayerCard({ player }: { readonly player: PlayerSummary }) {
           </Text>
         </View>
         <Text style={[fonts.inkNavy, { fontSize: 13 }]}>
-          {player.rank == undefined
-            ? `Level ${player.level}`
-            : `Hạng ${player.rank} · Level ${player.level}`}
+          {player.rank === null
+            ? 'Chưa xếp hạng'
+            : player.rank === undefined
+              ? `Level ${player.level}`
+              : `Hạng ${player.rank} · Level ${player.level}`}
         </Text>
       </View>
       <View
@@ -289,7 +291,9 @@ export function PlayerCard({ player }: { readonly player: PlayerSummary }) {
           numberOfLines={1}
           style={[fonts.inkNavy, fonts.weight_800, { fontSize: 15 }]}
         >
-          {player.balance === undefined ? '— LT' : formatLT(player.balance)}
+          {player.spiritStones == undefined
+            ? '— LT'
+            : formatLT(player.spiritStones)}
         </Text>
       </View>
     </View>

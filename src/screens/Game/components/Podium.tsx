@@ -227,7 +227,7 @@ function PodiumStep({ item }: { readonly item: SpiritStoneLeaderboardItem }) {
           numberOfLines={1}
           style={[fonts.inkNavy, fonts.weight_800, { fontSize: 14 }]}
         >
-          {formatLT(item.balance)}
+          {formatLT(item.totalSpiritStones)}
         </Text>
       </View>
     </View>

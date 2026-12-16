@@ -1,10 +1,25 @@
-export type SpiritStoneLeaderboardItem = {
-  balance: number;
-  rank: number;
-} & Pick<
-  StreakLeaderboardItem,
-  'currentHskLevel' | 'fullName' | 'id' | 'level' | 'photo'
->;
+import { z } from 'zod';
+
+// The streak and lifetime rankings share a route. Only accept the LT payload.
+const spiritStonePlayer = z.object({
+  currentHskLevel: z.number().nullish(),
+  fullName: z.string(),
+  id: z.int().positive(),
+  level: z.int().positive(),
+  photo: z.object({ path: z.string() }).nullish(),
+  rank: z.int().positive(),
+  totalSpiritStones: z.int().nonnegative(),
+});
+
+export const spiritStoneLeaderboardSchema = z.object({
+  leaderboard: z.array(spiritStonePlayer),
+  metric: z.literal('spiritStones'),
+  myRank: z.int().positive().nullable(),
+  myTotalSpiritStones: z.int().nonnegative().nullable(),
+  summary: z.object({ totalStudents: z.int().nonnegative() }),
+});
+
+export type SpiritStoneLeaderboardItem = z.infer<typeof spiritStonePlayer>;
 
 export type StreakLeaderboardFilters = {
   hskLevel?: number;
@@ -23,7 +38,6 @@ export type StreakLeaderboardItem = {
   level: number;
   longestStreak?: number;
   photo?: { id?: string; path: string } | null;
-  spiritStoneBalance?: number;
   streakStatus?: string;
   studentCode?: null | number;
   targetHskLevel?: null | number;

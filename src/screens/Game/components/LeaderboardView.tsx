@@ -7,6 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
 
+import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
 import { LeaderboardRow } from '@/components/molecules/LeaderboardRow';
 
 import { GameArt } from './GameArt';
@@ -82,6 +83,25 @@ export function LeaderboardView({ onBack, player, query }: Props) {
         </View>
       </View>
       <View style={{ gap: 10, paddingHorizontal: 10 }}>
+        <View
+          style={[
+            layout.row,
+            layout.itemsCenter,
+            backgrounds.blueTint,
+            { borderRadius: 12, gap: 8, padding: 10 },
+          ]}
+        >
+          <SpiritStoneIcon size={28} />
+          <Text
+            style={[
+              layout.flex_1,
+              fonts.inkNavy,
+              { fontSize: 13, lineHeight: 18 },
+            ]}
+          >
+            Xếp hạng theo tổng Linh Thạch đã nhận, kể cả phần đã tiêu.
+          </Text>
+        </View>
         {podium}
         {remaining.length > 0 ? (
           <View
@@ -94,7 +114,12 @@ export function LeaderboardView({ onBack, player, query }: Props) {
             }}
           >
             {visible.map((entry, index) => (
-              <LeaderboardRow first={index === 0} item={entry} key={entry.id} />
+              <LeaderboardRow
+                first={index === 0}
+                isViewer={entry.rank === data?.myRank}
+                item={entry}
+                key={entry.id}
+              />
             ))}
           </View>
         ) : undefined}
@@ -148,6 +173,14 @@ export function LeaderboardView({ onBack, player, query }: Props) {
               </TouchableOpacity>
             ) : undefined}
           </View>
+        ) : undefined}
+        {data &&
+        nextCount === 0 &&
+        data.summary.totalStudents > entries.length ? (
+          <Text style={[fonts.inkMuted, fonts.alignCenter, fonts.size_12]}>
+            Đang hiển thị {entries.length} học viên dẫn đầu trong số{' '}
+            {data.summary.totalStudents.toLocaleString('vi-VN')} học viên.
+          </Text>
         ) : undefined}
       </View>
     </GameScreen>
