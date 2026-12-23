@@ -203,6 +203,89 @@ test('shows the wallet balance, pages through real history and keeps the selecte
   expect(screen.getByText('Chế độ thi đấu')).toBeTruthy();
 });
 
+test('switches between the two rankings from match history and keeps the selected PK page', async () => {
+  const firstPage = {
+    leaderboard: [
+      {
+        draws: 1,
+        fullName: 'Hoa',
+        id: 2,
+        losses: 1,
+        rank: 1,
+        winRate: 60,
+        wins: 3,
+      },
+      {
+        draws: 1,
+        fullName: 'Mai',
+        id: 1,
+        losses: 0,
+        rank: 2,
+        winRate: 50,
+        wins: 1,
+      },
+    ],
+    page: 1,
+    total: 3,
+    totalPages: 2,
+  };
+  const nextPage = {
+    ...firstPage,
+    leaderboard: [{ ...firstPage.leaderboard[1], fullName: 'Linh', id: 3 }],
+    page: 2,
+  };
+  const readPkRanking = jest
+    .fn()
+    .mockResolvedValueOnce(firstPage)
+    .mockResolvedValue(nextPage);
+  mockGet.mockImplementation((path) => ({
+    json: path === 'leaderboard/game' ? readPkRanking : mockRanking,
+  }));
+
+  showGame();
+  expect(screen.queryByRole('button', { name: 'Bảng xếp hạng PK' })).toBeNull();
+  fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
+  expect(await screen.findByText('100 LT')).toBeTruthy();
+  expect(
+    screen.getByRole('tab', { name: 'Linh Thạch', selected: true }),
+  ).toBeTruthy();
+  expect(readPkRanking).not.toHaveBeenCalled();
+
+  fireEvent.press(screen.getByRole('tab', { name: 'Thành tích PK' }));
+  expect(await screen.findByText('Hoa')).toBeTruthy();
+  expect(
+    screen.getByRole('tab', { name: 'Thành tích PK', selected: true }),
+  ).toBeTruthy();
+  expect(screen.getAllByText('Thắng')).toHaveLength(2);
+  expect(screen.getAllByText('Thua')).toHaveLength(2);
+  expect(screen.getAllByText('Hòa')).toHaveLength(2);
+  expect(screen.getByText('60%')).toBeTruthy();
+  expect(screen.getByText('50%')).toBeTruthy();
+  expect(screen.getByLabelText('Hạng 2')).toBeTruthy();
+  expect(screen.getByText('Bạn')).toBeTruthy();
+  expect(mockGet).toHaveBeenCalledWith(
+    'leaderboard/game',
+    expect.objectContaining({
+      searchParams: { limit: 20, metric: 'wins', page: 1, timeframe: 'all' },
+    }),
+  );
+  fireEvent.press(screen.getByLabelText('Trang sau bảng xếp hạng PK'));
+  expect(await screen.findByText('Linh')).toBeTruthy();
+  expect(screen.getByLabelText('Hạng 2')).toBeTruthy();
+  expect(screen.getByText('Trang 2/2')).toBeTruthy();
+  expect(screen.queryByText('Bạn')).toBeNull();
+
+  fireEvent.press(screen.getByRole('tab', { name: 'Linh Thạch' }));
+  expect(await screen.findByText('100 LT')).toBeTruthy();
+  expect(screen.queryByText('Linh')).toBeNull();
+  fireEvent.press(screen.getByRole('tab', { name: 'Thành tích PK' }));
+  expect(screen.getByText('Trang 2/2')).toBeTruthy();
+
+  fireEvent.press(screen.getByLabelText('Quay lại'));
+  fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
+  expect(await screen.findByText('100 LT')).toBeTruthy();
+});
+
 // Numeric fixtures cover every HSK reward bracket.
 /* eslint-disable no-magic-numbers */
 test.each([

@@ -25,6 +25,9 @@ import Login from './Login';
 
 const mockForgot = jest.fn();
 const mockReset = jest.fn();
+jest.mock('@/navigation/useReducedMotion', () => ({
+  useReducedMotion: () => true,
+}));
 jest.mock('@/services/auth/useAuth', () => ({
   useForgotPassword: () => ({ isPending: false, mutateAsync: mockForgot }),
   useResetPassword: () => ({ isPending: false, mutateAsync: mockReset }),

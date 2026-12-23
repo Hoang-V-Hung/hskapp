@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-const sizes = { compact: 48, regular: 62 };
+const sizes = { compact: 30, regular: 36 };
 
 export function AuthDivider({ compact }: { readonly compact: boolean }) {
   const { backgrounds, fonts, layout } = useTheme();
@@ -13,11 +13,11 @@ export function AuthDivider({ compact }: { readonly compact: boolean }) {
       style={[
         layout.row,
         layout.itemsCenter,
-        { gap: 16, minHeight: compact ? sizes.compact : sizes.regular },
+        { gap: 12, minHeight: compact ? sizes.compact : sizes.regular },
       ]}
     >
       <View style={line} />
-      <Text style={[fonts.inkMuted, fonts.size_16]}>Hoặc</Text>
+      <Text style={[fonts.inkMuted, { fontSize: 14 }]}>Hoặc</Text>
       <View style={line} />
     </View>
   );

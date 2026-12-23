@@ -4,9 +4,26 @@ import type {
 } from './types';
 
 import { instance } from '../instance';
-import { spiritStoneLeaderboardSchema } from './types';
+import { pkLeaderboardSchema, spiritStoneLeaderboardSchema } from './types';
+
+const pkPageSize = 20;
 
 export const leaderboardApi = {
+  getPkLeaderboard: async (page: number, signal: AbortSignal) => {
+    const response = await instance
+      .get('leaderboard/game', {
+        searchParams: {
+          limit: pkPageSize,
+          metric: 'wins',
+          page,
+          timeframe: 'all',
+        },
+        signal,
+      })
+      .json<unknown>();
+    return pkLeaderboardSchema.parse(response);
+  },
+
   getSpiritStoneLeaderboard: async (signal?: AbortSignal) => {
     const response = await instance
       .get('leaderboard/streak', {

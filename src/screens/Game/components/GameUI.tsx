@@ -82,13 +82,18 @@ export function GameNotice({
 }
 
 const bottomInset = { regular: 22, withFooter: 8 };
+const screenWidth = 540;
 export function GameScreen({
   children = undefined,
   footer = undefined,
+  header = undefined,
   onActivity = undefined,
+  scrollKey = undefined,
 }: PropsWithChildren<{
   readonly footer?: ReactNode;
+  readonly header?: ReactNode;
   readonly onActivity?: () => void;
+  readonly scrollKey?: string;
 }>) {
   const { backgrounds, layout } = useTheme();
   return (
@@ -98,7 +103,19 @@ export function GameScreen({
       onTouchStart={onActivity}
       style={[layout.flex_1, backgrounds.white]}
     >
+      {header ? (
+        <View
+          style={[
+            layout.fullWidth,
+            { alignSelf: 'center', maxWidth: screenWidth },
+          ]}
+        >
+          {header}
+        </View>
+      ) : undefined}
       <TabScrollView
+        key={scrollKey}
+        maxWidth={screenWidth}
         paddingBottom={footer ? bottomInset.withFooter : bottomInset.regular}
       >
         {children}
@@ -107,7 +124,7 @@ export function GameScreen({
         <View
           style={[
             layout.fullWidth,
-            { alignSelf: 'center', maxWidth: 540, padding: 10 },
+            { alignSelf: 'center', maxWidth: screenWidth, padding: 10 },
           ]}
         >
           {footer}

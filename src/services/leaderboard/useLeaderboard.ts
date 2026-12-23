@@ -6,6 +6,8 @@ import { isAuthenticated } from '../storage';
 import { leaderboardApi } from './api';
 
 export const LEADERBOARD_QUERY_KEYS = {
+  pk: (userId: number | undefined, page: number) =>
+    ['leaderboard', 'pk', userId, page] as const,
   spiritStones: (userId?: number) =>
     ['leaderboard', 'spiritStones', userId] as const,
   streak: (filters?: StreakLeaderboardFilters) =>
@@ -13,6 +15,19 @@ export const LEADERBOARD_QUERY_KEYS = {
 };
 
 const streakFreshMs = 120_000;
+
+export function usePkLeaderboard(
+  userId: number | undefined,
+  page: number,
+  enabled: boolean,
+) {
+  return useQuery({
+    enabled: enabled && isAuthenticated(),
+    queryFn: ({ signal }) => leaderboardApi.getPkLeaderboard(page, signal),
+    queryKey: LEADERBOARD_QUERY_KEYS.pk(userId, page),
+    retry: false,
+  });
+}
 
 export const useStreakLeaderboard = (
   filters?: StreakLeaderboardFilters,

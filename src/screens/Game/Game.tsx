@@ -22,7 +22,6 @@ import {
   usePkHistory,
 } from '@/services/game/pkHistory';
 import { usePkGame } from '@/services/game/usePkGame';
-import { useSpiritStoneLeaderboard } from '@/services/leaderboard';
 
 import { GameBattleView } from './Battle';
 import { GameArt } from './components/GameArt';
@@ -76,10 +75,6 @@ export function GameContent({
   const profileQuery = useProfile();
   const profile = profileQuery.data;
   const { data: garden } = usePetOverview(1, isFocused && viewState === 'main');
-  const leaderboard = useSpiritStoneLeaderboard(
-    profile?.id,
-    isFocused && viewState === 'leaderboard',
-  );
   const [historyPage, setHistoryPage] = useState(1);
   const history = usePkHistory(
     profile?.id,
@@ -210,13 +205,10 @@ export function GameContent({
   if (viewState === 'leaderboard')
     return (
       <LeaderboardView
+        active={isFocused}
         onBack={handleReturnToLobby}
-        player={{
-          ...player,
-          rank: leaderboard.data?.myRank,
-          spiritStones: leaderboard.data?.myTotalSpiritStones,
-        }}
-        query={leaderboard}
+        player={player}
+        userId={profile?.id}
       />
     );
   return (

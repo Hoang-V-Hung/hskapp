@@ -1,6 +1,15 @@
+import { StyleSheet } from 'react-native';
+
 import type { useAuthForm } from '@/hooks/useAuthForm';
 
 import { InputField } from '@/components/molecules';
+
+const styles = StyleSheet.create({
+  field: {
+    backgroundColor: '#DFF1FC',
+    borderRadius: 12,
+  },
+});
 
 type Props = {
   readonly busy: boolean;
@@ -14,8 +23,8 @@ export function AuthFields({ busy, field, mode, onSubmit }: Props) {
   const common = {
     autoCapitalize: 'none',
     autoCorrect: false,
-    compact: registering,
     editable: !busy,
+    style: styles.field,
   } as const;
   const submit = { onSubmitEditing: onSubmit, returnKeyType: 'done' } as const;
   return (

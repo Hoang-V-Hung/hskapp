@@ -21,6 +21,27 @@ export const spiritStoneLeaderboardSchema = z.object({
 
 export type SpiritStoneLeaderboardItem = z.infer<typeof spiritStonePlayer>;
 
+const maxWinRate = 100;
+const pkLeaderboardPlayer = z.object({
+  draws: z.int().nonnegative(),
+  fullName: z.string(),
+  id: z.int().positive(),
+  losses: z.int().nonnegative(),
+  photo: z.object({ path: z.string() }).nullish(),
+  rank: z.int().positive(),
+  winRate: z.number().min(0).max(maxWinRate),
+  wins: z.int().nonnegative(),
+});
+
+export const pkLeaderboardSchema = z.object({
+  leaderboard: z.array(pkLeaderboardPlayer),
+  page: z.int().positive(),
+  total: z.int().nonnegative(),
+  totalPages: z.int().nonnegative(),
+});
+
+export type PkLeaderboardItem = z.infer<typeof pkLeaderboardPlayer>;
+
 export type StreakLeaderboardFilters = {
   hskLevel?: number;
   limit?: number;
