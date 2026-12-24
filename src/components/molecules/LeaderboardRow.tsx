@@ -1,4 +1,4 @@
-import type { SpiritStoneLeaderboardItem } from '@/services/leaderboard';
+import type { LeaderboardEntry } from '@/services/leaderboard';
 
 import { Text, View } from 'react-native';
 
@@ -7,12 +7,13 @@ import { useTheme } from '@/theme';
 import { UserAvatar } from '@/components/atoms/UserAvatar';
 
 import { formatLT } from '@/services/companions';
+import { pkWinRate } from '@/services/leaderboard';
 
 type Props = {
   readonly anonymous?: boolean;
   readonly first: boolean;
   readonly isViewer: boolean;
-  readonly item: SpiritStoneLeaderboardItem;
+  readonly item: LeaderboardEntry;
   readonly podiumIndex?: number;
 };
 
@@ -33,6 +34,12 @@ export function LeaderboardRow({
   };
   const rankColors = [colors.amber, colors.violet, colors.rankBronze];
   const name = playerName(item);
+  const pk = 'wins' in item;
+  const record = pk
+    ? `${item.wins} thắng · ${item.losses} thua · ${item.draws} hòa`
+    : compact
+      ? `HSK ${item.currentHskLevel ?? '—'}`
+      : `Level ${item.level || 1}`;
   return (
     <View
       style={[
@@ -62,6 +69,7 @@ export function LeaderboardRow({
         ]}
       >
         <Text
+          accessibilityLabel={`Hạng ${item.rank}`}
           adjustsFontSizeToFit
           numberOfLines={1}
           style={[
@@ -103,6 +111,7 @@ export function LeaderboardRow({
             {anonymous ? 'Ẩn danh' : name}
           </Text>
           <Text
+            adjustsFontSizeToFit={pk}
             numberOfLines={1}
             style={[
               isViewer ? fonts.primaryAction : fonts.inkMuted,
@@ -110,9 +119,7 @@ export function LeaderboardRow({
             ]}
           >
             {isViewer ? 'Bạn · ' : ''}
-            {compact
-              ? `HSK ${item.currentHskLevel ?? '—'}`
-              : `Level ${item.level || 1}`}
+            {record}
           </Text>
         </View>
         <Text
@@ -124,13 +131,13 @@ export function LeaderboardRow({
             { fontSize: 15, maxWidth: '35%' },
           ]}
         >
-          {formatLT(item.totalSpiritStones)}
+          {pk ? pkWinRate(item) : formatLT(item.totalSpiritStones)}
         </Text>
       </View>
     </View>
   );
 }
 
-export function playerName(item: SpiritStoneLeaderboardItem) {
+export function playerName(item: LeaderboardEntry) {
   return item.fullName || 'Học viên #' + String(item.id);
 }

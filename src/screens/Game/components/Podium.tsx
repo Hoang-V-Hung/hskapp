@@ -1,4 +1,4 @@
-import type { SpiritStoneLeaderboardItem } from '@/services/leaderboard';
+import type { LeaderboardEntry } from '@/services/leaderboard';
 
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, {
@@ -16,6 +16,7 @@ import { UserAvatar } from '@/components/atoms/UserAvatar';
 import { playerName } from '@/components/molecules/LeaderboardRow';
 
 import { formatLT } from '@/services/companions';
+import { pkWinRate } from '@/services/leaderboard';
 
 import { Waves } from './GameArt';
 
@@ -24,9 +25,9 @@ export function Podium({
   second,
   third,
 }: {
-  readonly first: SpiritStoneLeaderboardItem;
-  readonly second: SpiritStoneLeaderboardItem;
-  readonly third: SpiritStoneLeaderboardItem;
+  readonly first: LeaderboardEntry;
+  readonly second: LeaderboardEntry;
+  readonly third: LeaderboardEntry;
 }) {
   const { backgrounds, layout } = useTheme();
   return (
@@ -83,8 +84,9 @@ function Laurels() {
   );
 }
 
-function PodiumStep({ item }: { readonly item: SpiritStoneLeaderboardItem }) {
+function PodiumStep({ item }: { readonly item: LeaderboardEntry }) {
   const { colors, fonts, layout } = useTheme();
+  const pk = 'wins' in item;
   const first = item.rank === 1;
   const second = item.rank === 2;
   const metal = first
@@ -100,12 +102,12 @@ function PodiumStep({ item }: { readonly item: SpiritStoneLeaderboardItem }) {
   const size = first
     ? { avatar: 70, crownHeight: 25, crownWidth: 44, shade: 0.43 }
     : { avatar: 52, crownHeight: 19, crownWidth: 32, shade: 0.19 };
-  const gradient = 'podium' + String(item.rank);
+  const gradient = 'podium' + String(item.id);
   return (
     <View
       style={[
         layout.itemsCenter,
-        { marginBottom: 4, width: '33%' },
+        { flexShrink: 1, marginBottom: 4, width: '33%' },
         first && { marginBottom: 0, width: '37%', zIndex: 1 },
       ]}
     >
@@ -153,7 +155,10 @@ function PodiumStep({ item }: { readonly item: SpiritStoneLeaderboardItem }) {
             },
           ]}
         >
-          <Text style={[fonts.inkNavy, fonts.weight_900, fonts.size_16]}>
+          <Text
+            accessibilityLabel={`Hạng ${item.rank}`}
+            style={[fonts.inkNavy, fonts.weight_900, fonts.size_16]}
+          >
             {item.rank}
           </Text>
         </View>
@@ -219,15 +224,23 @@ function PodiumStep({ item }: { readonly item: SpiritStoneLeaderboardItem }) {
         >
           {playerName(item)}
         </Text>
-        <Text style={[fonts.inkNavy, fonts.size_12]}>
-          Level {item.level || 1}
+        <Text
+          adjustsFontSizeToFit
+          numberOfLines={1}
+          style={[fonts.inkNavy, fonts.size_12]}
+        >
+          {pk
+            ? `${item.losses} thua · ${item.draws} hòa`
+            : `Level ${item.level || 1}`}
         </Text>
         <Text
           adjustsFontSizeToFit
           numberOfLines={1}
           style={[fonts.inkNavy, fonts.weight_800, { fontSize: 14 }]}
         >
-          {formatLT(item.totalSpiritStones)}
+          {pk
+            ? `${item.wins} thắng · ${pkWinRate(item)}`
+            : formatLT(item.totalSpiritStones)}
         </Text>
       </View>
     </View>

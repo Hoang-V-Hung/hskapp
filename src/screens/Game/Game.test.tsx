@@ -203,7 +203,17 @@ test('shows the wallet balance, pages through real history and keeps the selecte
   expect(screen.getByText('Chế độ thi đấu')).toBeTruthy();
 });
 
-test('switches between the two rankings from match history and keeps the selected PK page', async () => {
+test('uses the same expandable list on both tabs and keeps the PK podium across API pages', async () => {
+  const firstOpponentId = 10;
+  const otherPlayers = Array.from({ length: 16 }, (_, index) => ({
+    draws: 0,
+    fullName: `Đối thủ ${index + 1}`,
+    id: index + firstOpponentId,
+    losses: 3,
+    rank: 5,
+    totalMatches: 3,
+    wins: 0,
+  }));
   const firstPage = {
     leaderboard: [
       {
@@ -212,7 +222,7 @@ test('switches between the two rankings from match history and keeps the selecte
         id: 2,
         losses: 1,
         rank: 1,
-        winRate: 60,
+        totalMatches: 5,
         wins: 3,
       },
       {
@@ -221,26 +231,56 @@ test('switches between the two rankings from match history and keeps the selecte
         id: 1,
         losses: 0,
         rank: 2,
-        winRate: 50,
+        totalMatches: 2,
         wins: 1,
       },
+      {
+        draws: 0,
+        fullName: 'Lan',
+        id: 7,
+        losses: 2,
+        rank: 3,
+        totalMatches: 3,
+        wins: 1,
+      },
+      {
+        draws: 0,
+        fullName: 'An',
+        id: 8,
+        losses: 2,
+        rank: 3,
+        totalMatches: 3,
+        wins: 1,
+      },
+      ...otherPlayers,
     ],
+    limit: 20,
     page: 1,
-    total: 3,
+    total: 21,
     totalPages: 2,
   };
   const nextPage = {
     ...firstPage,
-    leaderboard: [{ ...firstPage.leaderboard[1], fullName: 'Linh', id: 3 }],
+    leaderboard: [
+      {
+        draws: 0,
+        fullName: 'Linh',
+        id: 3,
+        losses: 4,
+        rank: 21,
+        totalMatches: 4,
+        wins: 0,
+      },
+    ],
     page: 2,
   };
-  const readPkRanking = jest
-    .fn()
-    .mockResolvedValueOnce(firstPage)
-    .mockResolvedValue(nextPage);
-  mockGet.mockImplementation((path) => ({
-    json: path === 'leaderboard/game' ? readPkRanking : mockRanking,
-  }));
+  const readPkRanking = jest.fn().mockResolvedValue(firstPage);
+  const readMore = jest.fn().mockResolvedValue(nextPage);
+  mockGet.mockImplementation((path, options) => {
+    if (path !== 'leaderboard/game/record') return { json: mockRanking };
+    const { searchParams } = options as { searchParams: { page: number } };
+    return { json: searchParams.page === 1 ? readPkRanking : readMore };
+  });
 
   showGame();
   expect(screen.queryByRole('button', { name: 'Bảng xếp hạng PK' })).toBeNull();
@@ -256,34 +296,115 @@ test('switches between the two rankings from match history and keeps the selecte
   expect(
     screen.getByRole('tab', { name: 'Thành tích PK', selected: true }),
   ).toBeTruthy();
-  expect(screen.getAllByText('Thắng')).toHaveLength(2);
-  expect(screen.getAllByText('Thua')).toHaveLength(2);
-  expect(screen.getAllByText('Hòa')).toHaveLength(2);
-  expect(screen.getByText('60%')).toBeTruthy();
-  expect(screen.getByText('50%')).toBeTruthy();
+  expect(screen.getByText('3 thắng · 60%')).toBeTruthy();
+  expect(screen.getByText('1 thua · 1 hòa')).toBeTruthy();
+  expect(screen.getByText('1 thắng · 2 thua · 0 hòa')).toBeTruthy();
+  expect(screen.getAllByLabelText('Hạng 3')).toHaveLength(2);
+  expect(screen.getByText('Hạng 2 · 2 trận')).toBeTruthy();
+  expect(screen.getByText('1 thắng · 50%')).toBeTruthy();
   expect(screen.getByLabelText('Hạng 2')).toBeTruthy();
-  expect(screen.getByText('Bạn')).toBeTruthy();
+  expect(screen.getByText('50% thắng')).toBeTruthy();
   expect(mockGet).toHaveBeenCalledWith(
-    'leaderboard/game',
+    'leaderboard/game/record',
     expect.objectContaining({
-      searchParams: { limit: 20, metric: 'wins', page: 1, timeframe: 'all' },
+      searchParams: { limit: 20, page: 1, timeframe: 'all' },
     }),
   );
-  fireEvent.press(screen.getByLabelText('Trang sau bảng xếp hạng PK'));
+  expect(screen.queryByText('Đối thủ 4')).toBeNull();
+  fireEvent.press(screen.getByText('Xem thêm 10 người'));
+  expect(screen.getByText('Đối thủ 13')).toBeTruthy();
+  expect(readMore).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText('Xem thêm 4 người'));
   expect(await screen.findByText('Linh')).toBeTruthy();
-  expect(screen.getByLabelText('Hạng 2')).toBeTruthy();
-  expect(screen.getByText('Trang 2/2')).toBeTruthy();
-  expect(screen.queryByText('Bạn')).toBeNull();
+  expect(mockGet).toHaveBeenCalledWith(
+    'leaderboard/game/record',
+    expect.objectContaining({
+      searchParams: { limit: 20, page: 2, timeframe: 'all' },
+    }),
+  );
+  expect(screen.getByLabelText('Hạng 21')).toBeTruthy();
+  expect(screen.getByText('3 thắng · 60%')).toBeTruthy();
+  expect(await screen.findByText('Hạng 2 · 2 trận')).toBeTruthy();
 
   fireEvent.press(screen.getByRole('tab', { name: 'Linh Thạch' }));
   expect(await screen.findByText('100 LT')).toBeTruthy();
   expect(screen.queryByText('Linh')).toBeNull();
   fireEvent.press(screen.getByRole('tab', { name: 'Thành tích PK' }));
-  expect(screen.getByText('Trang 2/2')).toBeTruthy();
+  expect(screen.getByText('Linh')).toBeTruthy();
+  fireEvent.press(screen.getByText('Thu gọn'));
+  expect(screen.queryByText('Linh')).toBeNull();
+  expect(screen.getByText('Xem thêm 10 người')).toBeTruthy();
 
   fireEvent.press(screen.getByLabelText('Quay lại'));
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
   expect(await screen.findByText('100 LT')).toBeTruthy();
+});
+
+test('pins the signed-in player’s API rank when their page has not been opened', async () => {
+  const personal = { draws: 3, losses: 10, totalMatches: 21, wins: 8 };
+  const leaders = Array.from({ length: 20 }, (_, index) => ({
+    draws: 0,
+    fullName: `Người chơi ${index + 2}`,
+    id: index + 2,
+    losses: 0,
+    rank: 1,
+    totalMatches: 10,
+    wins: 10,
+  }));
+  const response = { leaderboard: leaders, page: 1, total: 21, totalPages: 2 };
+  const second = {
+    ...response,
+    leaderboard: [{ ...personal, fullName: 'Mai', id: 1, rank: 21 }],
+    page: 2,
+  };
+  const ranking = jest
+    .fn()
+    .mockResolvedValueOnce(response)
+    .mockResolvedValueOnce(second);
+  mockGet.mockImplementation((path) => ({
+    json:
+      path === 'leaderboard/game/record'
+        ? ranking
+        : path === 'game/pk/record'
+          ? jest.fn().mockResolvedValue(personal)
+          : mockRanking,
+  }));
+
+  showGame();
+  fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
+  fireEvent.press(screen.getByRole('tab', { name: 'Thành tích PK' }));
+  expect(await screen.findByText('Hạng 21 · 21 trận')).toBeTruthy();
+  expect(screen.getByText('38,1% thắng')).toBeTruthy();
+  expect(screen.getByText('Người chơi 2')).toBeTruthy();
+  expect(screen.getByText('Xem thêm 10 người')).toBeTruthy();
+  expect(mockGet).toHaveBeenCalledWith(
+    'leaderboard/game/record',
+    expect.objectContaining({
+      searchParams: { limit: 20, page: 2, timeframe: 'all' },
+    }),
+  );
+});
+
+test('shows the empty PK leaderboard and the actual zero-match record', async () => {
+  const empty = { leaderboard: [], page: 1, total: 0, totalPages: 0 };
+  const personal = { draws: 0, losses: 0, totalMatches: 0, wins: 0 };
+  mockGet.mockImplementation((path) => ({
+    json:
+      path === 'leaderboard/game/record'
+        ? jest.fn().mockResolvedValue(empty)
+        : path === 'game/pk/record'
+          ? jest.fn().mockResolvedValue(personal)
+          : mockRanking,
+  }));
+  showGame();
+  fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
+  fireEvent.press(screen.getByRole('tab', { name: 'Thành tích PK' }));
+  expect(
+    await screen.findByText('Chưa có trận PK đã hoàn tất để xếp hạng.'),
+  ).toBeTruthy();
+  expect(await screen.findByText('0 trận')).toBeTruthy();
+  expect(screen.queryByText(/% thắng/)).toBeNull();
+  expect(screen.queryByLabelText('Hạng 1')).toBeNull();
 });
 
 // Numeric fixtures cover every HSK reward bracket.

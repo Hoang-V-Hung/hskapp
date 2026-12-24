@@ -1,3 +1,4 @@
+import type { PkRecord } from '@/services/leaderboard';
 import type { PropsWithChildren, ReactNode } from 'react';
 
 import { Text, TouchableOpacity, View } from 'react-native';
@@ -10,6 +11,7 @@ import { UserAvatar } from '@/components/atoms/UserAvatar';
 import { TabScrollView } from '@/components/templates/TabScrollView';
 
 import { formatLT } from '@/services/companions';
+import { pkWinRate } from '@/services/leaderboard';
 
 import { GameHeaderArt, type HeaderIllustration } from './GameHeaderArt';
 
@@ -17,6 +19,7 @@ export type PlayerSummary = {
   readonly level: number;
   readonly name: string;
   readonly photoUrl?: null | string;
+  readonly pkRecord?: PkRecord;
   readonly rank?: null | number;
   readonly spiritStones?: null | number;
 };
@@ -251,6 +254,20 @@ export function OpponentAvatar({
 
 export function PlayerCard({ player }: { readonly player: PlayerSummary }) {
   const { backgrounds, fonts, layout } = useTheme();
+  const { level, name, photoUrl, pkRecord, rank, spiritStones } = player;
+  const rankLabel = rank ? `Hạng ${rank} · ` : '';
+  const detail = pkRecord
+    ? `${rankLabel}${pkRecord.totalMatches.toLocaleString('vi-VN')} trận`
+    : rank === null
+      ? 'Chưa xếp hạng'
+      : `${rankLabel}Level ${level}`;
+  const score = pkRecord
+    ? pkRecord.totalMatches
+      ? `${pkWinRate(pkRecord)} thắng`
+      : '—'
+    : spiritStones == undefined
+      ? '— LT'
+      : formatLT(spiritStones);
   return (
     <View
       style={[
@@ -267,7 +284,7 @@ export function PlayerCard({ player }: { readonly player: PlayerSummary }) {
         },
       ]}
     >
-      <UserAvatar photoUrl={player.photoUrl} size={44} />
+      <UserAvatar photoUrl={photoUrl} size={44} />
       <View style={[layout.flex_1, { gap: 2 }]}>
         <View style={[layout.row, layout.itemsCenter, { gap: 4 }]}>
           <Text
@@ -278,19 +295,13 @@ export function PlayerCard({ player }: { readonly player: PlayerSummary }) {
               { flexShrink: 1, fontSize: 17 },
             ]}
           >
-            {player.name}
+            {name}
           </Text>
           <Text style={[fonts.streakRed, fonts.weight_800, { fontSize: 16 }]}>
             (Bạn)
           </Text>
         </View>
-        <Text style={[fonts.inkNavy, { fontSize: 13 }]}>
-          {player.rank === null
-            ? 'Chưa xếp hạng'
-            : player.rank === undefined
-              ? `Level ${player.level}`
-              : `Hạng ${player.rank} · Level ${player.level}`}
-        </Text>
+        <Text style={[fonts.inkNavy, { fontSize: 13 }]}>{detail}</Text>
       </View>
       <View
         style={[
@@ -308,9 +319,7 @@ export function PlayerCard({ player }: { readonly player: PlayerSummary }) {
           numberOfLines={1}
           style={[fonts.inkNavy, fonts.weight_800, { fontSize: 15 }]}
         >
-          {player.spiritStones == undefined
-            ? '— LT'
-            : formatLT(player.spiritStones)}
+          {score}
         </Text>
       </View>
     </View>

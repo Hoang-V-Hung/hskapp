@@ -4,17 +4,20 @@ import type {
 } from './types';
 
 import { instance } from '../instance';
-import { pkLeaderboardSchema, spiritStoneLeaderboardSchema } from './types';
+import {
+  pkLeaderboardSchema,
+  pkRecordSchema,
+  spiritStoneLeaderboardSchema,
+} from './types';
 
 const pkPageSize = 20;
 
 export const leaderboardApi = {
   getPkLeaderboard: async (page: number, signal: AbortSignal) => {
     const response = await instance
-      .get('leaderboard/game', {
+      .get('leaderboard/game/record', {
         searchParams: {
           limit: pkPageSize,
-          metric: 'wins',
           page,
           timeframe: 'all',
         },
@@ -23,6 +26,11 @@ export const leaderboardApi = {
       .json<unknown>();
     return pkLeaderboardSchema.parse(response);
   },
+
+  getPkRecord: async (signal: AbortSignal) =>
+    pkRecordSchema.parse(
+      await instance.get('game/pk/record', { signal }).json(),
+    ),
 
   getSpiritStoneLeaderboard: async (signal?: AbortSignal) => {
     const response = await instance

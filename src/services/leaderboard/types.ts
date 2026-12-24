@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
+const playerPhoto = z.object({ path: z.string() }).nullish();
+
 // The streak and lifetime rankings share a route. Only accept the LT payload.
 const spiritStonePlayer = z.object({
   currentHskLevel: z.number().nullish(),
   fullName: z.string(),
   id: z.int().positive(),
   level: z.int().positive(),
-  photo: z.object({ path: z.string() }).nullish(),
+  photo: playerPhoto,
   rank: z.int().positive(),
   totalSpiritStones: z.int().nonnegative(),
 });
@@ -21,16 +23,17 @@ export const spiritStoneLeaderboardSchema = z.object({
 
 export type SpiritStoneLeaderboardItem = z.infer<typeof spiritStonePlayer>;
 
-const maxWinRate = 100;
-const pkLeaderboardPlayer = z.object({
+export const pkRecordSchema = z.object({
   draws: z.int().nonnegative(),
+  losses: z.int().nonnegative(),
+  totalMatches: z.int().nonnegative(),
+  wins: z.int().nonnegative(),
+});
+const pkLeaderboardPlayer = pkRecordSchema.extend({
   fullName: z.string(),
   id: z.int().positive(),
-  losses: z.int().nonnegative(),
-  photo: z.object({ path: z.string() }).nullish(),
+  photo: playerPhoto,
   rank: z.int().positive(),
-  winRate: z.number().min(0).max(maxWinRate),
-  wins: z.int().nonnegative(),
 });
 
 export const pkLeaderboardSchema = z.object({
@@ -40,7 +43,10 @@ export const pkLeaderboardSchema = z.object({
   totalPages: z.int().nonnegative(),
 });
 
+export type LeaderboardEntry = PkLeaderboardItem | SpiritStoneLeaderboardItem;
 export type PkLeaderboardItem = z.infer<typeof pkLeaderboardPlayer>;
+export type PkLeaderboardPage = z.infer<typeof pkLeaderboardSchema>;
+export type PkRecord = z.infer<typeof pkRecordSchema>;
 
 export type StreakLeaderboardFilters = {
   hskLevel?: number;
