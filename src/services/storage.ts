@@ -87,6 +87,7 @@ export const isAuthenticated = (): boolean => {
 
 export const APP_STORAGE_KEYS = {
   BEFORE_STARTER_EGG: 'app.before_starter_egg',
+  CHECK_IN_DATES: 'app.check_in_dates',
   HAS_COMPLETED_SURVEY: 'app.has_completed_survey',
   SURVEY_DATA: 'app.survey_data',
   SURVEY_PENDING: 'app.survey_pending',
@@ -97,8 +98,25 @@ export const APP_STORAGE_KEYS = {
 export const getLastCheckInDate = (userId: number | string): string | null =>
   authStorage.getString(`${APP_STORAGE_KEYS.LAST_CHECK_IN_DATE}.${userId}`) ?? null;
 
+// The dashboard only reports today's attendance. Keep the last seven
+// confirmations per account, including the one stored by older app versions.
+const checkInHistorySize = 7;
+export const getCheckInDates = (userId: number | string): string[] => {
+  const dates =
+    authStorage.getString(`${APP_STORAGE_KEYS.CHECK_IN_DATES}.${userId}`) ??
+    getLastCheckInDate(userId);
+  return dates ? dates.split(',') : [];
+};
+
 export const saveLastCheckInDate = (userId: number | string, date: string): void => {
-  authStorage.set(`${APP_STORAGE_KEYS.LAST_CHECK_IN_DATE}.${userId}`, date);
+  const dates = getCheckInDates(userId);
+  if (dates.includes(date)) return;
+  const recent = [...dates, date].slice(-checkInHistorySize);
+  authStorage.set(`${APP_STORAGE_KEYS.CHECK_IN_DATES}.${userId}`, recent.join(','));
+  const lastDate = getLastCheckInDate(userId);
+  if (!lastDate || date > lastDate) {
+    authStorage.set(`${APP_STORAGE_KEYS.LAST_CHECK_IN_DATE}.${userId}`, date);
+  }
 };
 
 export const getPendingPkRoomId = (userId: number): string | null =>

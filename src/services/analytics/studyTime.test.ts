@@ -1,4 +1,5 @@
 import {
+  checkInWeek,
   recentStudyStreak,
   studyDateKey,
   studyWeekSeconds,
@@ -6,6 +7,48 @@ import {
   untilStudyReset,
   weekDayIndex,
 } from './studyTime';
+
+it('marks today only when confirmed, and never marks future or previous-week dates', () => {
+  const dates = ['2026-12-20', '2026-12-21', '2026-12-24', '2026-12-25'];
+  const today = '2026-12-24';
+  expect(
+    checkInWeek(today, dates, true)
+      .filter((day) => day.active)
+      .map((day) => day.label),
+  ).toEqual(['T2', 'T5']);
+  expect(
+    checkInWeek(today, dates, false)
+      .filter((day) => day.active)
+      .map((day) => day.label),
+  ).toEqual(['T2']);
+});
+
+it('leaves the check-in on the correct weekday across midnight and New Year', () => {
+  const dates = ['2026-12-31'];
+  const friday = studyDateKey(new Date('2026-12-31T17:00:00Z'));
+  expect(
+    checkInWeek(friday, dates, false)
+      .filter((day) => day.active)
+      .map((day) => day.label),
+  ).toEqual(['T5']);
+  expect(
+    checkInWeek('2027-01-04', dates, false).some((day) => day.active),
+  ).toBe(false);
+});
+
+it('moves the current check-in to the new week at midnight in Vietnam', () => {
+  const sunday = studyDateKey(new Date('2026-12-13T16:59:59Z'));
+  const monday = studyDateKey(new Date('2026-12-13T17:00:00Z'));
+  expect(checkInWeek(sunday, [], true).find((day) => day.active)?.label).toBe(
+    'CN',
+  );
+  expect(
+    checkInWeek(monday, [sunday], true).find((day) => day.active)?.label,
+  ).toBe('T2');
+  expect(checkInWeek(monday, [sunday], false).some((day) => day.active)).toBe(
+    false,
+  );
+});
 
 it('keeps the check-in and chart on the same day at midnight in Vietnam', () => {
   const sunday = studyDateKey(new Date('2026-12-13T16:59:59Z'));

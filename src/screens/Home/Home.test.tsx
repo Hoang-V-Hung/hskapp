@@ -5,7 +5,11 @@ import { createMMKV } from 'react-native-mmkv';
 import { ThemeProvider } from '@/theme';
 
 import { weekDays } from '@/services/analytics/studyTime';
-import { authStorage } from '@/services/storage';
+import {
+  authStorage,
+  getCheckInDates,
+  saveLastCheckInDate,
+} from '@/services/storage';
 
 import { HomeContent } from './Home';
 
@@ -35,7 +39,6 @@ jest.mock('@/services/storage', () => ({
   ...jest.requireActual<typeof import('@/services/storage')>(
     '@/services/storage',
   ),
-  getLastCheckInDate: () => undefined,
   subscribeAuthSession: jest.fn(),
 }));
 jest.mock('@/services/auth/useAuth', () => ({
@@ -271,11 +274,46 @@ test('shows a confirmed check-in without counting it as study time', () => {
   expect(screen.getByText('4 ngày liên tiếp')).toBeTruthy();
   expect(screen.getByText('Đã điểm danh hôm nay')).toBeDisabled();
   expect(screen.queryAllByLabelText(/, đã học$/)).toHaveLength(0);
+  expect(screen.getByLabelText(/, đã điểm danh$/)).toBeTruthy();
   expect(screen.getAllByLabelText(/, chưa ghi nhận$/)).toHaveLength(
-    weekDays.length,
+    weekDays.length - 1,
   );
   fireEvent.press(screen.getByText('Kỷ lục: 9 ngày'));
   expect(switchTab).toHaveBeenCalledWith('stats');
+});
+
+test('shows the day of check-in even if the only study session was two days ago', () => {
+  jest.useFakeTimers({ now: new Date('2026-12-24T13:45:00Z') });
+  try {
+    mockCheckedIn = true;
+    mockCurrentStreak = 0;
+    mockRecentSeconds = [0, 0, 0, 0, studySeconds, 0, 0];
+    showHome();
+    expect(screen.getByLabelText('T3, chưa ghi nhận')).toBeTruthy();
+    expect(screen.getByLabelText('T5, đã điểm danh')).toBeTruthy();
+    expect(screen.getAllByLabelText(/, đã điểm danh$/)).toHaveLength(1);
+    expect(screen.queryAllByLabelText(/, đã học$/)).toHaveLength(0);
+    expect(screen.queryByText('24/12')).toBeNull();
+    expect(screen.getByText('0 ngày liên tiếp')).toBeTruthy();
+    expect(screen.getByText('Đã điểm danh hôm nay')).toBeDisabled();
+    expect(getCheckInDates(2)).toEqual(['2026-12-24']);
+    expect(getCheckInDates(3)).toEqual([]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('retains the legacy check-in and stores at most seven distinct days per account', () => {
+  authStorage.set('app.last_check_in_date.2', '2026-12-20');
+  saveLastCheckInDate(2, '2026-12-21');
+  saveLastCheckInDate(2, '2026-12-21');
+  expect(getCheckInDates(2)).toEqual(['2026-12-20', '2026-12-21']);
+  const endDay = 27;
+  for (let day = 22; day <= endDay; day++) {
+    saveLastCheckInDate(2, `2026-12-${day}`);
+  }
+  expect(getCheckInDates(2)).toHaveLength(weekDays.length);
+  expect(getCheckInDates(2)).not.toContain('2026-12-20');
 });
 
 test('masks only the current account in the local leaderboard when the privacy switch is enabled', () => {

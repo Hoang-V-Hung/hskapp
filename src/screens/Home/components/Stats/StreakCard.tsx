@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -19,16 +19,14 @@ import {
   type useDashboardStats,
 } from '@/services/analytics';
 import {
+  checkInWeek,
   recentStudyStreak,
   studyDateKey,
   studyWeekSeconds,
-  todayStudySeconds,
-  weekDayIndex,
-  weekDays,
 } from '@/services/analytics/studyTime';
 import { AppAlert } from '@/services/feedback/appAlert';
 import { useStreakLeaderboard } from '@/services/leaderboard';
-import { getLastCheckInDate } from '@/services/storage';
+import { getCheckInDates, saveLastCheckInDate } from '@/services/storage';
 
 const unauthorized = 401;
 const dayCheckInterval = 30_000;
@@ -95,13 +93,16 @@ export function StreakCard({
   } = dashboard;
   const busy = useRef(false);
   const [localDate, setLocalDate] = useState(() => studyDateKey());
-  const snapshotIsCurrent =
-    studyDateKey(new Date(dashboardUpdatedAt)) === localDate;
-  const todayKey =
-    snapshotIsCurrent && dashboardData?.studyDate
-      ? dashboardData.studyDate
-      : localDate;
+  const dashboardDate =
+    dashboardData?.studyDate ?? studyDateKey(new Date(dashboardUpdatedAt));
+  const snapshotIsCurrent = dashboardDate === localDate;
   const checkInMutation = useCheckIn();
+
+  useEffect(() => {
+    if (userId && dashboardData?.checkedInToday && dashboardDate <= localDate) {
+      saveLastCheckInDate(userId, dashboardDate);
+    }
+  }, [dashboardData?.checkedInToday, dashboardDate, localDate, userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -148,10 +149,9 @@ export function StreakCard({
       ?.currentStreak;
   const recentSeconds = studyWeekSeconds(dashboardData);
   const waiting = loadingStreak || userId === undefined;
-  const recentStreak =
-    snapshotIsCurrent && todayKey === localDate
-      ? recentStudyStreak(recentSeconds)
-      : undefined;
+  const recentStreak = snapshotIsCurrent
+    ? recentStudyStreak(recentSeconds)
+    : undefined;
   const fallbackStreak =
     rewardStreak !== undefined && rewardStreak > 0
       ? rewardStreak
@@ -164,25 +164,12 @@ export function StreakCard({
     currentStreak ?? 0,
   );
 
-  // Learning maintains the streak; only the server check-in flag confirms the bonus.
-  const hasCurrentCheckInStatus =
-    snapshotIsCurrent && typeof dashboardData?.checkedInToday === 'boolean';
-  const isCheckedInToday = hasCurrentCheckInStatus
-    ? dashboardData.checkedInToday
-    : !!userId && getLastCheckInDate(userId) === localDate;
-  // The calendar shows recorded activity. Only the server can validate a streak day.
-  const isTodayStudied =
-    snapshotIsCurrent && todayStudySeconds(dashboardData) > 0;
-  const currentWeekDayIndex = weekDayIndex(todayKey);
-  const computedDays = weekDays.map((label, index) => {
-    const daysAgo = currentWeekDayIndex - index;
-    const active =
-      daysAgo === 0
-        ? isTodayStudied
-        : daysAgo > 0 &&
-          (recentSeconds[weekDays.length - 1 - daysAgo] ?? 0) > 0;
-    return { active, label };
-  });
+  const savedDates = userId ? getCheckInDates(userId) : [];
+  const isCheckedInToday =
+    snapshotIsCurrent && typeof dashboardData?.checkedInToday === 'boolean'
+      ? dashboardData.checkedInToday
+      : savedDates.includes(localDate);
+  const computedDays = checkInWeek(localDate, savedDates, isCheckedInToday);
 
   const handleCheckIn = () => {
     if (busy.current || checkInMutation.isPending) return;
@@ -321,7 +308,7 @@ export function StreakCard({
       <View style={[layout.row, { marginBottom: 14, marginTop: 10 }]}>
         {computedDays.map(({ active, label }, index) => (
           <View
-            accessibilityLabel={`${label}, ${active ? 'đã học' : 'chưa ghi nhận'}`}
+            accessibilityLabel={`${label}, ${active ? 'đã điểm danh' : 'chưa ghi nhận'}`}
             accessible
             key={label}
             style={[layout.itemsCenter, layout.flex_1, { gap: 6 }]}

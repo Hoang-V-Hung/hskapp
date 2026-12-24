@@ -18,15 +18,15 @@ export function fromHours(hours = 0) {
   return hours * secondsPerHour;
 }
 
-const studyDateFormatter = new Intl.DateTimeFormat('en-CA', {
-  day: '2-digit',
-  month: '2-digit',
-  timeZone: 'Asia/Ho_Chi_Minh',
-  year: 'numeric',
-});
-
+// Vietnam uses UTC+7 year round. Locale formatting on Android can reorder the
+// month and day, so build the same ISO calendar key as analytics/dashboard.
+const vietnamOffsetHours = 7;
+const millisecondsPerHour = 3_600_000;
+const isoDayLength = 10;
+const isoDay = (time: number) =>
+  new Date(time).toISOString().slice(0, isoDayLength);
 export const studyDateKey = (date = new Date()) =>
-  studyDateFormatter.format(date);
+  isoDay(date.getTime() + vietnamOffsetHours * millisecondsPerHour);
 
 const dayMs = 86_400_000;
 export function untilStudyReset(serverTime: number) {
@@ -67,4 +67,22 @@ export function todayStudySeconds(
 export function weekDayIndex(date: string) {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay();
   return (day + weekDays.length - 1) % weekDays.length;
+}
+
+// Attendance is separate from study time and the leaderboard streak.
+export function checkInWeek(
+  today: string,
+  savedDates: readonly string[],
+  checkedInToday: boolean,
+) {
+  const todayIndex = weekDayIndex(today);
+  const todayMs = Date.parse(today + 'T00:00:00Z');
+  return weekDays.map((label, index) => {
+    const daysAgo = todayIndex - index;
+    const active =
+      daysAgo === 0
+        ? checkedInToday
+        : daysAgo > 0 && savedDates.includes(isoDay(todayMs - daysAgo * dayMs));
+    return { active, label };
+  });
 }
