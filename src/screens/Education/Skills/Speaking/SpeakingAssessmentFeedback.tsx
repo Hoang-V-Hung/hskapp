@@ -62,6 +62,18 @@ export function SpeakingAssessmentFeedback({
         </TouchableOpacity>
       </View>
     );
+  const metrics: [string, null | number][] = [
+    ['Phát âm', assessment.accuracyScore],
+    ['Trôi chảy', assessment.fluencyScore],
+    ['Đọc đủ câu', assessment.completenessScore],
+  ];
+  if (assessment.provider === 'toneperfect') {
+    metrics.push(
+      ['Thanh điệu', assessment.toneScore],
+      ['Thanh mẫu', assessment.initialScore],
+      ['Vận mẫu', assessment.finalScore],
+    );
+  }
   return (
     <View style={{ width: '100%', marginBottom: vs(16), gap: vs(12) }}>
       <View
@@ -73,11 +85,12 @@ export function SpeakingAssessmentFeedback({
           gap: vs(8),
         }}
       >
-        {[
-          ['Phát âm', assessment.accuracyScore],
-          ['Trôi chảy', assessment.fluencyScore],
-          ['Đọc đủ câu', assessment.completenessScore],
-        ].map(([label, value]) => (
+        {assessment.provider === 'toneperfect' && (
+          <Text style={{ color: colors.primaryAction, fontSize: ms(13), fontWeight: '700' }}>
+            TonePerfect · Tiếng Trung
+          </Text>
+        )}
+        {metrics.filter(([, value]) => typeof value === 'number').map(([label, value]) => (
           <View
             key={label}
             style={{ flexDirection: 'row', justifyContent: 'space-between' }}
@@ -129,20 +142,40 @@ export function SpeakingAssessmentFeedback({
               style={{
                 fontSize: ms(16),
                 color:
-                  word.errorType === 'Omission' ||
-                  word.errorType === 'Insertion' ||
-                  (word.accuracyScore ?? 0) < 60
-                    ? colors.red500
-                    : colors.success,
+                  word.errorType === 'Uncertain' ||
+                  word.errorType === 'Unassessed'
+                    ? colors.inkMuted
+                    : word.errorType === 'Omission' ||
+                        word.errorType === 'Insertion' ||
+                        word.errorType === 'Mispronunciation' ||
+                        (assessment.provider === 'azure-speech' &&
+                          (word.accuracyScore ?? 0) < 60)
+                      ? colors.red500
+                      : colors.success,
               }}
             >
-              {word.word} ·{' '}
+              {word.word}
+              {word.pinyin ? ' ' + word.pinyin : ''} ·{' '}
               {word.errorType === 'Omission'
                 ? 'Đọc thiếu'
                 : word.errorType === 'Insertion'
                   ? 'Đọc thêm'
-                  : `${word.accuracyScore ?? '—'}/100`}
+                  : typeof word.accuracyScore === 'number'
+                    ? `${word.accuracyScore}/100`
+                    : 'Chưa chấm'}
             </Text>
+            {typeof word.toneScore === 'number' &&
+              word.errorType !== 'Omission' && (
+                <Text
+                  style={{
+                    color: colors.inkMuted,
+                    fontSize: ms(12),
+                    marginTop: vs(3),
+                  }}
+                >
+                  Thanh điệu {word.toneScore}/100
+                </Text>
+              )}
           </View>
         ))}
       </View>

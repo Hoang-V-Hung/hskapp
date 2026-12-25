@@ -4,33 +4,52 @@ import { instance } from '../instance';
 import { isOffline } from '../offline/store';
 import type { VoiceRecordingAudio } from '../audio/VoiceRecorder';
 
-const score = z.number().min(0).max(100);
-const assessmentSchema = z.object({
-  provider: z.literal('azure-speech'),
+const maxScore = 100;
+const maxWords = 5000;
+const score = z.number().min(0).max(maxScore);
+const word = z.object({
+  accuracyScore: score.nullable(),
+  errorType: z.string(),
+  pinyin: z.string().optional(),
+  toneScore: score.nullish(),
+  word: z.string().min(1),
+});
+const common = z.object({
+  feedback: z.string(),
   locale: z.literal('zh-CN'),
   score,
-  accuracyScore: score,
-  fluencyScore: score,
-  completenessScore: score,
-  recognizedText: z.string(),
-  feedback: z.string(),
-  words: z.array(z.object({
-    word: z.string(),
-    accuracyScore: score.nullable(),
-    errorType: z.string(),
-  })).min(1).max(5000),
+  words: z.array(word).min(1).max(maxWords),
 });
+export const assessmentSchema = z.discriminatedUnion('provider', [
+  common.extend({
+    accuracyScore: score,
+    completenessScore: score,
+    fluencyScore: score,
+    provider: z.literal('azure-speech'),
+    recognizedText: z.string(),
+  }),
+  common.extend({
+    accuracyScore: score.nullable(),
+    completenessScore: score.nullable(),
+    finalScore: score.nullable(),
+    fluencyScore: score.nullable(),
+    initialScore: score.nullable(),
+    provider: z.literal('toneperfect'),
+    recognizedText: z.null(),
+    toneScore: score.nullable(),
+  }),
+]);
 
 export type PronunciationAssessment = z.infer<typeof assessmentSchema>;
 
 export async function assessPronunciation(audio: VoiceRecordingAudio, referenceText: string, signal: AbortSignal): Promise<PronunciationAssessment> {
-  if (isOffline()) throw new Error('Đang học ngoại tuyến. Bạn có thể ghi âm và nghe lại; kết nối mạng để chấm phát âm Azure.');
+  if (isOffline()) throw new Error('Bạn vẫn có thể ghi âm và nghe lại. Hãy kết nối mạng để chấm phát âm.');
   if (!referenceText.trim()) throw new Error('Câu này chưa có nội dung tiếng Trung để đối chiếu.');
   const form = new FormData();
   // React Native's multipart uploader supports data URIs on Android and iOS.
   // This keeps the WAV in memory and lets the shared client handle JWT refresh.
   form.append('audio', audio as unknown as Blob);
-  form.append('referenceText', referenceText);
+  form.append('referenceText', referenceText.trim());
   try {
     const response = await instance.post('ai/speaking/pronunciation-assessment', {
       body: form, signal, timeout: 45000, retry: 0,
