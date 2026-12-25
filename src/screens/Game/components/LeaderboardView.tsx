@@ -6,6 +6,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+import { PkRecordLegend } from '@/components/atoms/PkRecordText';
 import { SpiritStoneIcon } from '@/components/atoms/SpiritStoneIcon';
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 import { LeaderboardRow } from '@/components/molecules/LeaderboardRow';
@@ -179,9 +180,21 @@ export function LeaderboardView({ active, onBack, player, userId }: Props) {
     layout.justifyCenter,
     { borderRadius: 12, minHeight: 44, paddingHorizontal: 6 },
   ];
+  const playerCard = viewer ? <PlayerCard player={viewer} /> : undefined;
+  const showLegend =
+    !showStones && (entries.length > 0 || !!standing.record?.totalMatches);
   return (
     <GameScreen
-      footer={viewer ? <PlayerCard player={viewer} /> : undefined}
+      footer={
+        showLegend ? (
+          <View style={{ gap: 8 }}>
+            <PkRecordLegend />
+            {playerCard}
+          </View>
+        ) : (
+          playerCard
+        )
+      }
       header={header}
       scrollKey={tab}
     >

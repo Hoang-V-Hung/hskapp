@@ -12,6 +12,7 @@ import Svg, {
 
 import { useTheme } from '@/theme';
 
+import { PkRecordText } from '@/components/atoms/PkRecordText';
 import { UserAvatar } from '@/components/atoms/UserAvatar';
 import { playerName } from '@/components/molecules/LeaderboardRow';
 
@@ -224,23 +225,23 @@ function PodiumStep({ item }: { readonly item: LeaderboardEntry }) {
         >
           {playerName(item)}
         </Text>
-        <Text
-          adjustsFontSizeToFit
-          numberOfLines={1}
-          style={[fonts.inkNavy, fonts.size_12]}
-        >
-          {pk
-            ? `${item.losses} thua · ${item.draws} hòa`
-            : `Level ${item.level || 1}`}
-        </Text>
+        {pk ? (
+          <PkRecordText record={item} />
+        ) : (
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={[fonts.inkNavy, fonts.size_12]}
+          >
+            Level {item.level || 1}
+          </Text>
+        )}
         <Text
           adjustsFontSizeToFit
           numberOfLines={1}
           style={[fonts.inkNavy, fonts.weight_800, { fontSize: 14 }]}
         >
-          {pk
-            ? `${item.wins} thắng · ${pkWinRate(item)}`
-            : formatLT(item.totalSpiritStones)}
+          {pk ? pkWinRate(item) : formatLT(item.totalSpiritStones)}
         </Text>
       </View>
     </View>

@@ -7,10 +7,12 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { createMMKV } from 'react-native-mmkv';
 
 import { ThemeProvider } from '@/theme';
+import { config } from '@/theme/_config';
 
 import { GameContent } from './Game';
 
@@ -217,13 +219,13 @@ test('uses the same expandable list on both tabs and keeps the PK podium across 
   const firstPage = {
     leaderboard: [
       {
-        draws: 1,
+        draws: 2,
         fullName: 'Hoa',
         id: 2,
-        losses: 1,
+        losses: 10,
         rank: 1,
-        totalMatches: 5,
-        wins: 3,
+        totalMatches: 20,
+        wins: 8,
       },
       {
         draws: 1,
@@ -296,12 +298,30 @@ test('uses the same expandable list on both tabs and keeps the PK podium across 
   expect(
     screen.getByRole('tab', { name: 'Thành tích PK', selected: true }),
   ).toBeTruthy();
-  expect(screen.getByText('3 thắng · 60%')).toBeTruthy();
-  expect(screen.getByText('1 thua · 1 hòa')).toBeTruthy();
-  expect(screen.getByText('1 thắng · 2 thua · 0 hòa')).toBeTruthy();
+  const record = screen.getByLabelText(
+    '8 trận thắng, 10 trận thua, 2 trận hòa',
+  );
+  expect(record).toHaveTextContent('8/10/2');
+  const result = within(record);
+  expect(result.getByText('8')).toHaveStyle({ color: config.colors.rankWin });
+  expect(result.getByText('10')).toHaveStyle({ color: config.colors.rankLoss });
+  expect(result.getByText('2')).toHaveStyle({ color: config.colors.inkMuted });
+  expect(screen.getByText('40%')).toBeTruthy();
+  expect(screen.getByText('Trận thắng')).toHaveStyle({
+    color: config.colors.rankWin,
+  });
+  expect(screen.getByText('Trận thua')).toHaveStyle({
+    color: config.colors.rankLoss,
+  });
+  expect(screen.getByText('Trận hòa')).toHaveStyle({
+    color: config.colors.inkMuted,
+  });
+  expect(screen.getAllByText('1/2/0')).toHaveLength(2);
+  expect(screen.getAllByText('33,3%')).toHaveLength(2);
   expect(screen.getAllByLabelText('Hạng 3')).toHaveLength(2);
   expect(screen.getByText('Hạng 2 · 2 trận')).toBeTruthy();
-  expect(screen.getByText('1 thắng · 50%')).toBeTruthy();
+  expect(screen.getAllByText('1/0/1')).toHaveLength(2);
+  expect(screen.getByText('50%')).toBeTruthy();
   expect(screen.getByLabelText('Hạng 2')).toBeTruthy();
   expect(screen.getByText('50% thắng')).toBeTruthy();
   expect(mockGet).toHaveBeenCalledWith(
@@ -323,12 +343,15 @@ test('uses the same expandable list on both tabs and keeps the PK podium across 
     }),
   );
   expect(screen.getByLabelText('Hạng 21')).toBeTruthy();
-  expect(screen.getByText('3 thắng · 60%')).toBeTruthy();
+  expect(screen.getByText('8/10/2')).toBeTruthy();
+  expect(screen.getByText('0/4/0')).toBeTruthy();
   expect(await screen.findByText('Hạng 2 · 2 trận')).toBeTruthy();
 
   fireEvent.press(screen.getByRole('tab', { name: 'Linh Thạch' }));
   expect(await screen.findByText('100 LT')).toBeTruthy();
   expect(screen.queryByText('Linh')).toBeNull();
+  expect(screen.queryByText('Trận thắng')).toBeNull();
+  expect(screen.queryByText('8/10/2')).toBeNull();
   fireEvent.press(screen.getByRole('tab', { name: 'Thành tích PK' }));
   expect(screen.getByText('Linh')).toBeTruthy();
   fireEvent.press(screen.getByText('Thu gọn'));
@@ -374,6 +397,7 @@ test('pins the signed-in player’s API rank when their page has not been opened
   fireEvent.press(screen.getByText('Xem bảng xếp hạng'));
   fireEvent.press(screen.getByRole('tab', { name: 'Thành tích PK' }));
   expect(await screen.findByText('Hạng 21 · 21 trận')).toBeTruthy();
+  expect(screen.getByText('8/10/3')).toBeTruthy();
   expect(screen.getByText('38,1% thắng')).toBeTruthy();
   expect(screen.getByText('Người chơi 2')).toBeTruthy();
   expect(screen.getByText('Xem thêm 10 người')).toBeTruthy();
@@ -403,6 +427,8 @@ test('shows the empty PK leaderboard and the actual zero-match record', async ()
     await screen.findByText('Chưa có trận PK đã hoàn tất để xếp hạng.'),
   ).toBeTruthy();
   expect(await screen.findByText('0 trận')).toBeTruthy();
+  expect(screen.queryByText('0/0/0')).toBeNull();
+  expect(screen.queryByText('Trận thắng')).toBeNull();
   expect(screen.queryByText(/% thắng/)).toBeNull();
   expect(screen.queryByLabelText('Hạng 1')).toBeNull();
 });

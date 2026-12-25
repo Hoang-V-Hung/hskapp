@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
 
+import { PkRecordText } from '@/components/atoms/PkRecordText';
 import { StudyIcon } from '@/components/atoms/StudyIcon';
 import { UserAvatar } from '@/components/atoms/UserAvatar';
 import { TabScrollView } from '@/components/templates/TabScrollView';
@@ -302,6 +303,9 @@ export function PlayerCard({ player }: { readonly player: PlayerSummary }) {
           </Text>
         </View>
         <Text style={[fonts.inkNavy, { fontSize: 13 }]}>{detail}</Text>
+        {pkRecord && pkRecord.totalMatches > 0 ? (
+          <PkRecordText record={pkRecord} />
+        ) : undefined}
       </View>
       <View
         style={[

@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+import { PkRecordText } from '@/components/atoms/PkRecordText';
 import { UserAvatar } from '@/components/atoms/UserAvatar';
 
 import { formatLT } from '@/services/companions';
@@ -35,11 +36,6 @@ export function LeaderboardRow({
   const rankColors = [colors.amber, colors.violet, colors.rankBronze];
   const name = playerName(item);
   const pk = 'wins' in item;
-  const record = pk
-    ? `${item.wins} thắng · ${item.losses} thua · ${item.draws} hòa`
-    : compact
-      ? `HSK ${item.currentHskLevel ?? '—'}`
-      : `Level ${item.level || 1}`;
   return (
     <View
       style={[
@@ -110,17 +106,22 @@ export function LeaderboardRow({
           >
             {anonymous ? 'Ẩn danh' : name}
           </Text>
-          <Text
-            adjustsFontSizeToFit={pk}
-            numberOfLines={1}
-            style={[
-              isViewer ? fonts.primaryAction : fonts.inkMuted,
-              compact ? fonts.size_12 : { fontSize: 13 },
-            ]}
-          >
-            {isViewer ? 'Bạn · ' : ''}
-            {record}
-          </Text>
+          {pk ? (
+            <PkRecordText isViewer={isViewer} record={item} />
+          ) : (
+            <Text
+              numberOfLines={1}
+              style={[
+                isViewer ? fonts.primaryAction : fonts.inkMuted,
+                compact ? fonts.size_12 : { fontSize: 13 },
+              ]}
+            >
+              {isViewer ? 'Bạn · ' : ''}
+              {compact
+                ? `HSK ${item.currentHskLevel ?? '—'}`
+                : `Level ${item.level || 1}`}
+            </Text>
+          )}
         </View>
         <Text
           adjustsFontSizeToFit
